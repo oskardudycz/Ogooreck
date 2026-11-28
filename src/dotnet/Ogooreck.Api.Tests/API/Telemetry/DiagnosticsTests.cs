@@ -75,6 +75,17 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
+    public async Task EverySpanOfARun_NamesTheTest_SoASpanWhoseRunNeverEndedStillDoes()
+    {
+        await api.Given(AddProduct(cartId, "socks")).When(GetCart(cartId)).Then([ExpectResponse(OK)], TestContext.Current.CancellationToken);
+
+        var run = RunOf($"When request GET /carts/{cartId}");
+        var test = $"{typeof(DiagnosticsTests).FullName}.{nameof(EverySpanOfARun_NamesTheTest_SoASpanWhoseRunNeverEndedStillDoes)}";
+        Assert.All(spans.Stopped.Where(span => span.TraceId == run.TraceId),
+            span => Assert.Equal(test, span.GetTagItem("test.case.name")));
+    }
+
+    [Fact]
     public async Task Run_NestsUnderTheSpanOfTheTest()
     {
         using var testSpans = new ActivityListener

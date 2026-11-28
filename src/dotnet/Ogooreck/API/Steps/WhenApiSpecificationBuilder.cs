@@ -43,6 +43,7 @@ public sealed class WhenApiSpecificationBuilder
     {
         using var run = Diagnostics.Start("Ogooreck Given/When/Then", Diagnostics.Runs)
             .Tag("code.function.name", caller.Test)
+            .Tag(Diagnostics.TestCaseName, caller.Test)
             .Tag("code.file.path", caller.File)
             .Tag("code.line.number", caller.Line);
         SpecificationSettings.Running = settings;
