@@ -15,6 +15,7 @@ public class RepeatedTestRunTests(McpServer server): IClassFixture<McpServer>
         var run = await server.TestRun(Fixture, repeat: 3);
 
         Assert.Equal(1, run.Attempts);
+        Assert.Equal("failed", run.Status);
         Assert.Equal(FailingTest, Assert.Single(run.FailedTests).Name);
         Assert.Equal(run.Spans, (await server.TestRunSpans()).Length);
     }
@@ -26,5 +27,51 @@ public class RepeatedTestRunTests(McpServer server): IClassFixture<McpServer>
 
         Assert.Equal(2, run.Attempts);
         Assert.Equal(new TestCounts(1, 1, 0, 0), run.Tests);
+        Assert.Equal("passed", run.Status);
+        Assert.Empty(run.RunErrors);
+    }
+
+    [Fact]
+    public async Task TestRun_RepeatedFor_RunsAgainWhileTheTestsPassAndTimeIsLeft()
+    {
+        var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~RespondsWithCreated"], repeat: 2,
+            repeatFor: 600);
+
+        Assert.Equal(2, run.Attempts);
+    }
+
+    [Fact]
+    public async Task TestRun_RepeatedFor_StopsOnceTheTimeHasPassed()
+    {
+        var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~RespondsWithCreated"], repeatFor: 0.05);
+
+        Assert.Equal(1, run.Attempts);
+        Assert.Equal(0, run.ExitCode);
+    }
+
+    [Fact]
+    public async Task TestRun_RepeatedFor_StopsAtTheFirstRunWithAFailedTest()
+    {
+        var run = await server.TestRun(Fixture, repeatFor: 600);
+
+        Assert.Equal(1, run.Attempts);
+        Assert.Equal(FailingTest, Assert.Single(run.FailedTests).Name);
+    }
+
+    [Fact]
+    public async Task TestRun_RepeatedUntil_StopsAtTheFirstFailureThatMatches()
+    {
+        var run = await server.TestRun(Fixture, repeat: 3, repeatUntil: "RespondsWithOk");
+
+        Assert.Equal(1, run.Attempts);
+    }
+
+    [Fact]
+    public async Task TestRun_RepeatedUntil_RunsAgainAfterAFailureThatDoesNotMatch()
+    {
+        var run = await server.TestRun(Fixture, repeat: 2, repeatUntil: "a failure that never happens");
+
+        Assert.Equal(2, run.Attempts);
+        Assert.Equal(FailingTest, Assert.Single(run.FailedTests).Name);
     }
 }

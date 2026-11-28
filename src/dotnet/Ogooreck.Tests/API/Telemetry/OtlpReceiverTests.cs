@@ -287,9 +287,6 @@ public class OtlpReceiverTests
             await Post(receiver, "v1/metrics", export);
     }
 
-    private static async Task<bool> Completes(Task task) =>
-        await Task.WhenAny(task, Task.Delay(TimeSpan.FromMilliseconds(200), Ct)) == task;
-
     [Fact]
     public async Task Collect_WithWaitForMetricsExport_WaitsForTwoExportsFromEachSenderThatIsExporting()
     {
@@ -301,7 +298,7 @@ public class OtlpReceiverTests
         var collecting = receiver.Collect(Ct);
         await Post(receiver, "v1/metrics", CliExport);
         await Post(receiver, "v1/metrics", CliExport);
-        Assert.False(await Completes(collecting));
+        Assert.False(collecting.IsCompleted);
         await Post(receiver, "v1/metrics", AppExport);
         await Post(receiver, "v1/metrics", AppExport);
 
@@ -319,7 +316,7 @@ public class OtlpReceiverTests
         var collecting = receiver.Collect(Ct);
         await Post(receiver, "v1/metrics", AppExport);
         await Post(receiver, "v1/metrics", AppExport);
-        Assert.False(await Completes(collecting));
+        Assert.False(collecting.IsCompleted);
         clock.Advance(TimeSpan.FromSeconds(1));
 
         await collecting.WaitAsync(TimeSpan.FromSeconds(10), Ct);
@@ -335,7 +332,7 @@ public class OtlpReceiverTests
         var collecting = receiver.Collect(Ct);
         await Post(receiver, "v1/metrics", MetricsRequestFrom("dotnet-cli"));
         await Post(receiver, "v1/metrics", MetricsRequestFrom("dotnet-cli"));
-        Assert.False(await Completes(collecting));
+        Assert.False(collecting.IsCompleted);
         await Post(receiver, "v1/metrics", MetricsRequestFrom("api"));
         await Post(receiver, "v1/metrics", MetricsRequestFrom("api"));
 

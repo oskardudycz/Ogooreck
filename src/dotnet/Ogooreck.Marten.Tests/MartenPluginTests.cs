@@ -103,7 +103,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
             shop.Given().When(AddProduct(cartId, "socks")).Then([], ct));
 
         Assert.StartsWith(
-            $"The application kept producing messages for longer than 00:00:00.5000000 after the When request POST /carts/{cartId}/products.",
+            $"When request POST /carts/{cartId}/products: catch-up function 1 of 1 failed: The projection shards",
             error.Message);
         Assert.IsType<TimeoutException>(error.InnerException);
     }

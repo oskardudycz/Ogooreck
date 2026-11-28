@@ -11,6 +11,13 @@ public static class TrxResults
         Directory.EnumerateFiles(directory, "*.trx", SearchOption.TopDirectoryOnly)
             .SelectMany(file => ResultsOf(XDocument.Load(file))).ToArray();
 
+    public static string[] RunErrors(string directory) =>
+        Directory.EnumerateFiles(directory, "*.trx", SearchOption.TopDirectoryOnly)
+            .SelectMany(file => XDocument.Load(file).Descendants(Trx + "RunInfo"))
+            .Where(info => (string?)info.Attribute("outcome") == "Error")
+            .Select(info => ((string)info.Element(Trx + "Text")!).Trim())
+            .ToArray();
+
     private static IEnumerable<TrxResult> ResultsOf(XDocument trx)
     {
         var methods = trx.Descendants(Trx + "TestMethod").ToDictionary(

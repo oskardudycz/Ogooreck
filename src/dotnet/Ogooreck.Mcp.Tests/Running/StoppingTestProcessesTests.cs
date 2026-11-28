@@ -43,8 +43,7 @@ public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServ
                 ["arguments"] = new[] { "--no-build", "--configuration", Configuration, "--filter", "FullyQualifiedName~NeverComes", "--", "xUnit.Explicit=on" }
             },
             cancellationToken: cancel.Token).AsTask();
-        await Until(() => Process.GetProcessesByName(Fixture)
-            .Any(process => DateTime.Now - process.StartTime > TimeSpan.FromSeconds(3)), TimeSpan.FromMinutes(2));
+        await Until(() => Process.GetProcessesByName(Fixture).Length > 0, TimeSpan.FromMinutes(2));
 
         await cancel.CancelAsync();
 

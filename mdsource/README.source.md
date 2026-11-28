@@ -484,14 +484,14 @@ The server sets `OTEL_EXPORTER_OTLP_ENDPOINT` for the test run and receives the 
 
 | Tool | What it does |
 |---|---|
-| `ogooreck_test_run` | Runs a test project, VSTest or Microsoft.Testing.Platform, with extra arguments such as a filter or `--framework`. Returns the counts, the frameworks the tests ran on, the slowest tests, build errors, and each failed test with its message and the file and line of its When step. `repeat` runs it until the first failure, for a flaky test; `hangTimeout` aborts a hanging run and names the test and the spans that never ended; `coverage` names a library and returns its uncovered lines and partly covered branches per file, collected with Microsoft's code coverage; `coverageFiles`, `coverageTop` and `coverageSort` pick which files it lists and in what order. |
+| `ogooreck_test_run` | Runs a test project, VSTest or Microsoft.Testing.Platform, or a whole solution in one `dotnet test --solution`, with extra arguments such as a filter or `--framework`. Returns the status, the counts, the frameworks the tests ran on, the slowest tests, build errors, errors the runner reported outside the tests, such as a fixture whose cleanup failed, and each failed test with its message, the file and line of its When step and the span id of its run. `repeat` and `repeatFor` run it until the first failure, at most that many times or for that many seconds, for a flaky test, and `repeatUntil` stops only at a failure that matches; `hangTimeout` aborts a hanging VSTest run and names the test and the spans that never ended; `coverage` names a library and returns its uncovered lines and partly covered branches per file, collected with coverlet, in Release the same as the build counts; `coverageFiles`, `coverageTop` and `coverageSort` pick which files it lists and in what order. |
 | `ogooreck_test_spans` | The span tree of a test: Before, Given, When and Then with their catch-ups and expectations, and the app's spans under them. |
 | `ogooreck_scenario_diagram` | A Mermaid sequence diagram of a test's steps and the messages they caused, one per test process, so a test run on two frameworks gets two. |
-| `ogooreck_find_spans` | Searches the spans by name, error or attribute. |
-| `ogooreck_concurrent_spans` | What else ran during a span, also in other tests, for races. |
+| `ogooreck_find_spans` | Searches the spans by name, error or attribute, and returns each with its span id. |
+| `ogooreck_concurrent_spans` | What else ran during a span, also in other tests, for races. The span is picked by name or by its span id. |
 | `ogooreck_slowest_steps` | The slowest steps, catch-ups, app starts and expectations. |
-| `ogooreck_export_spans` | Writes all spans to a JSON file. |
-| `ogooreck_import_spans` | Reads the spans of a CI run from the Collector's file, for the other tools. |
+| `ogooreck_export_spans` | Writes all spans to a JSON file, to keep the run. |
+| `ogooreck_import_spans` | Reads the spans of a CI run from the Collector's file, or of a run saved with `ogooreck_export_spans`, for the other tools. |
 
 ## Agent skill
 

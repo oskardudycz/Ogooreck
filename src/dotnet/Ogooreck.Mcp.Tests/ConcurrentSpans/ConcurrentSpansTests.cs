@@ -27,6 +27,33 @@ public class ConcurrentSpansTests(SharedRuns runs)
     }
 
     [Fact]
+    public async Task ConcurrentSpans_OfTheSpanIdOfAFailedRun_AreThoseDuringThatRun()
+    {
+        var (server, run) = await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithOk");
+        var failed = Assert.Single(Assert.Single(run.FailedTests).Runs);
+
+        var found = Structured<Mcp.ConcurrentSpans>(await server.Call("ogooreck_concurrent_spans",
+            new() { ["pattern"] = failed.SpanId }));
+
+        Assert.Equal(1, found.Matches);
+        Assert.Equal("Ogooreck Given/When/Then", found.Span.Name);
+        Assert.Equal(FailingTest, found.Span.Test);
+    }
+
+    [Fact]
+    public async Task ConcurrentSpans_OfTheSpanIdOfAFoundSpan_AreThoseDuringThatSpan()
+    {
+        var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithOk")).Server;
+        var step = Assert.Single(Structured<Mcp.FoundSpans>(await server.Call("ogooreck_find_spans",
+            new() { ["pattern"] = "^When request POST" })).Spans, span => span.Name == "When request POST /api/products");
+
+        var found = Structured<Mcp.ConcurrentSpans>(await server.Call("ogooreck_concurrent_spans",
+            new() { ["pattern"] = step.SpanId }));
+
+        Assert.Equal("When request POST /api/products", found.Span.Name);
+    }
+
+    [Fact]
     public async Task ConcurrentSpans_LeaveOutTheParentsAndTheSpansUnderTheSpan()
     {
         var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithOk")).Server;
