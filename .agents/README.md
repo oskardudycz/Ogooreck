@@ -6,7 +6,7 @@ The `.agents` folder holds the skills and hooks that coding agents use in this r
 
 The skill body lives in `.agents/skills/<name>/SKILL.md`. Codex and OpenCode read it from there. Claude Code does not, so `.claude/commands/<name>.md` holds a pointer that tells it to read the skill file. OpenCode also gets a pointer in `.opencode/commands/<name>.md`, which gives the `/name` slash command.
 
-To add a skill, write `SKILL.md` with `name` and `description` in the front matter. Then copy an existing pointer in both `commands` folders and change the name and description.
+To add a skill, write `SKILL.md` with `name` and `description` in the front matter. Then copy an existing pointer in both `commands` folders and change the name and description. A skill that ships in a package, such as `ogooreck-api-tests` in the Ogooreck package, keeps its body in the package, and its `.agents/skills/<name>/SKILL.md` only points to that file.
 
 ## Change check
 

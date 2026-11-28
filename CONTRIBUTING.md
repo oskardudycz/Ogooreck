@@ -158,7 +158,7 @@ Alongside formatting, `./build.sh test` checks two more things: full test covera
 
 ### Tests and the README
 
-Tests use [xUnit v3](https://xunit.net/), and the F# samples add [FsCheck](https://fscheck.github.io/FsCheck/) properties. Each test reads as a Given / When / Then scenario through Ogooreck's own API, the same way calling code uses it. The sample test projects are both tests and documentation: [`BankAccountTests`](./src/dotnet/Ogooreck.BusinessLogic.Tests/Deciders/BankAccountTests.cs) is a good place to start.
+Tests use [xUnit v3](https://xunit.net/), and the F# samples add [FsCheck](https://fscheck.github.io/FsCheck/) properties. Each test reads as a Given / When / Then scenario through Ogooreck's own API, the same way calling code uses it. What goes in each part, and why, is in the README's [How to test with Given / When / Then](./README.md#how-to-test-with-given--when--then): the samples follow it, because readers copy them. The sample test projects are both tests and documentation: [`BankAccountTests`](./src/dotnet/Ogooreck.BusinessLogic.Tests/Deciders/BankAccountTests.cs) is a good place to start.
 
 The `README.md` is generated. Its code samples come from the sample tests through [MarkdownSnippets](https://github.com/SimonCropp/MarkdownSnippets), so edit [`mdsource/README.source.md`](./mdsource/README.source.md) and the tests, never `README.md` directly. The build regenerates `README.md`, and so does `./build.sh docs`.
 

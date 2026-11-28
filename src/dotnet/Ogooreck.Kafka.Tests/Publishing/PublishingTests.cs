@@ -33,8 +33,7 @@ public class PublishingTests(KafkaBroker broker)
             .When(Fixtures.ShopRequests.GetCart(id))
             .Then([
                 ExpectResponse(System.Net.HttpStatusCode.OK,
-                    Body(new { cartId = id, shipped = true })),
-                ExpectNothingPublished()
+                    Body(new { cartId = id, shipped = true }))
             ], ct);
     }
 
