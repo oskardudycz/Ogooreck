@@ -12,24 +12,26 @@ public sealed class StoppingTestProcessesCollection;
 public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServer>
 {
     [Fact]
-    public async Task TestRun_WithAHangTimeout_NamesTheHungTestAndTheSpansThatNeverEnded()
+    public async Task TestRun_WithAHangTimeout_StopsTheRunAfterThatLongWithoutSpans_AndNamesTheHungTest()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~NeverComes", "--", "xUnit.Explicit=on"],
-            hangTimeout: 10);
+            hangTimeout: 0.1);
 
-        Assert.NotEqual(0, run.ExitCode);
+        Assert.Equal("hung", run.Status);
         Assert.Equal([HangingTest], run.RunningWhenAborted);
-        var neverEnded = Assert.Single(run.NeverEnded);
-        Assert.Equal(["Before", "Given"], neverEnded.EndedChildren);
+        Assert.Contains("Before", Assert.Single(run.NeverEnded).EndedChildren);
+        Assert.Empty(Process.GetProcessesByName(Fixture));
     }
 
     [Fact]
-    public async Task TestRun_WithAHangTimeout_LeavesNoTestProcessRunning()
+    public async Task TestRun_WithAHangTimeout_StopsAHungTestOfATestingPlatformProject()
     {
-        await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~NeverComes", "--", "xUnit.Explicit=on"],
-            hangTimeout: 10);
+        var run = await server.TestRun(TestingPlatformProject,
+            ["--framework", "net11.0", "--treenode-filter", "/*/*/ProductTests/WaitingForAResponseThatNeverComes"], hangTimeout: 0.1);
 
-        Assert.Empty(Process.GetProcessesByName(Fixture));
+        Assert.Equal("hung", run.Status);
+        Assert.Equal([$"{TestingPlatformProject}.ProductTests.WaitingForAResponseThatNeverComes"], run.RunningWhenAborted);
+        Assert.Empty(Process.GetProcessesByName(TestingPlatformProject));
     }
 
     [Fact]

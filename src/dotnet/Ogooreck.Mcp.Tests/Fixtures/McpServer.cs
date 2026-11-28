@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -8,6 +9,8 @@ namespace Ogooreck.Mcp.Tests.Fixtures;
 
 public sealed class McpServer: IAsyncLifetime
 {
+    private static readonly ActivitySource Calls = new("Ogooreck.Mcp.Tests");
+
     private readonly DirectoryInfo files = Directory.CreateTempSubdirectory("ogooreck-mcp-tests-");
 
     public McpClient Client { get; private set; } = null!;
@@ -37,6 +40,8 @@ public sealed class McpServer: IAsyncLifetime
     {
         if (tool is "ogooreck_test_run" or "ogooreck_import_spans")
             lastRun = null;
+        using var call = Calls.StartActivity($"call {tool}");
+        call?.SetTag("test.case.name", TestContext.Current.Test?.TestDisplayName);
         await using var project = tool == "ogooreck_test_run" ? await ProjectFiles(arguments) : null;
         var result = await Client.CallToolAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
         if (result.StructuredContent is { } content)
@@ -46,10 +51,13 @@ public sealed class McpServer: IAsyncLifetime
 
     private static async Task<FileStream> ProjectFiles(Dictionary<string, object?> run)
     {
-        var rewritesFiles = run.GetValueOrDefault("coverage") is not null
-                            || run.GetValueOrDefault("arguments") is not string[] arguments
-                            || !arguments.Contains("--no-build");
-        var path = Path.Combine(Path.GetTempPath(), $"ogooreck-mcp-tests-{Path.GetFileNameWithoutExtension($"{run["project"]}")}.lock");
+        var arguments = run.GetValueOrDefault("arguments") as string[] ?? [];
+        var rewritesFiles = (run.GetValueOrDefault("coverage") is not null || !arguments.Contains("--no-build"))
+                            && !arguments.Contains("--artifacts-path");
+        var project = ProjectName($"{run["project"]}");
+        using var waiting = Calls.StartActivity($"wait for the files of {project}");
+        waiting?.SetTag("ogooreck.mcp.tests.exclusive", rewritesFiles);
+        var path = Path.Combine(Path.GetTempPath(), $"ogooreck-mcp-tests-{project}.lock");
         while (true)
             try
             {
@@ -60,6 +68,12 @@ public sealed class McpServer: IAsyncLifetime
             {
                 await Task.Delay(100, TestContext.Current.CancellationToken);
             }
+    }
+
+    private static string ProjectName(string project)
+    {
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(project));
+        return Path.GetExtension(name) is ".slnx" or ".sln" or ".csproj" or ".fsproj" ? Path.GetFileNameWithoutExtension(name) : name;
     }
 
     private async Task<JsonElement> OutputSchemaOf(string tool)
@@ -86,7 +100,7 @@ public sealed class McpServer: IAsyncLifetime
                 AssertHasEveryRequiredProperty(items, item, $"{path}[]");
     }
 
-    public async Task<TestRunResult> TestRun(string project, string[]? arguments = null, int? repeat = null, double? repeatFor = null, string? repeatUntil = null, int? hangTimeout = null,
+    public async Task<TestRunResult> TestRun(string project, string[]? arguments = null, int? repeat = null, double? repeatFor = null, string? repeatUntil = null, double? hangTimeout = null,
         bool build = false, string? coverage = null, string? coverageFiles = null, int coverageTop = 25, string coverageSort = "uncovered")
     {
         string[] configured = ["--configuration", Configuration, .. arguments ?? []];

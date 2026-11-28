@@ -44,14 +44,4 @@ public class SolutionTestRunTests(McpServer server): IClassFixture<McpServer>
             folder.Delete(true);
         }
     }
-
-    [Fact]
-    public async Task TestRun_OfASolution_WithAHangTimeout_IsAnError()
-    {
-        var result = await server.Call("ogooreck_test_run",
-            new() { ["project"] = TestingPlatformSolution, ["hangTimeout"] = 1 });
-
-        Assert.True(result.IsError);
-        Assert.Contains("hangTimeout works only for VSTest projects", Text(result));
-    }
 }

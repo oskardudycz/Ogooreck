@@ -11,7 +11,7 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
     public const string VSTest = "VSTest";
     public const string TestingPlatform = "Microsoft.Testing.Platform";
 
-    public async Task<TestProcess> Run(string project, string[] arguments, string results, int? hangTimeout,
+    public async Task<TestProcess> Run(string project, string[] arguments, string results, double? hangTimeout,
         string? coverage, CancellationToken ct)
     {
         if (!File.Exists(project) && !Directory.Exists(project))
@@ -21,44 +21,31 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
         if (Path.GetExtension(project) is ".slnx" or ".sln")
             return await RunSolution(project, arguments, results, hangTimeout, coverage, ct);
 
-        var (runner, projectDirectory, assemblyName) = await RunnerOf(project, ct);
-        if (runner == TestingPlatform && hangTimeout is not null)
-            throw HangTimeoutOnTestingPlatform();
-        string[] blame = hangTimeout is { } seconds
-            ? ["--blame-hang-timeout", $"{seconds}s", "--blame-hang-dump-type", "none"]
-            : [];
+        var (runner, projectDirectory) = await RunnerOf(project, ct);
         string[] command = runner == TestingPlatform
-            ? [
-                "test", "--project", project, "--report-trx", "--results-directory", results, .. Coverlet(coverage),
-                .. arguments
-            ]
+            ? ["test", "--project", project, "--report-trx", "--results-directory", results, .. Coverlet(coverage), .. arguments]
             : [
-                "test", project, "--logger", "trx", "--results-directory", results, .. blame,
+                "test", project, "--logger", "trx", "--results-directory", results,
                 .. coverage is null ? [] : new[] { "--collect", $"XPlat Code Coverage;Format=json;Include=[{coverage}]*" },
                 .. arguments
             ];
         var workingDirectory = await WithTestRunner(runner, projectDirectory, results, ct);
-        var started = DateTime.Now;
-        var (exitCode, output) = await Dotnet(command, ct, workingDirectory);
-        if (hangTimeout is not null)
-            StopTestProcessesLeftAfterAbort(assemblyName, started);
-        return new TestProcess(runner, exitCode, output);
+        var test = await Dotnet(command, ct, workingDirectory, hangTimeout);
+        return new TestProcess(runner, test.ExitCode, test.Output, test.Span, test.Hung);
     }
 
-    private async Task<TestProcess> RunSolution(string solution, string[] arguments, string results, int? hangTimeout,
+    private async Task<TestProcess> RunSolution(string solution, string[] arguments, string results, double? hangTimeout,
         string? coverage, CancellationToken ct)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(solution))!;
         if (!SelectsTestingPlatform(directory))
             throw new McpException(
                 $"ogooreck_test_run runs a solution only in the Microsoft.Testing.Platform mode, which no global.json of {directory} selects. Run each test project of the solution on its own, or select the mode with \"test\": {{ \"runner\": \"Microsoft.Testing.Platform\" }} in global.json.");
-        if (hangTimeout is not null)
-            throw HangTimeoutOnTestingPlatform();
 
-        var (exitCode, output) = await Dotnet(
+        var test = await Dotnet(
             ["test", "--solution", solution, "--report-trx", "--results-directory", results, .. Coverlet(coverage), .. arguments],
-            ct, directory);
-        return new TestProcess(TestingPlatform, exitCode, output);
+            ct, directory, hangTimeout);
+        return new TestProcess(TestingPlatform, test.ExitCode, test.Output, test.Span, test.Hung);
     }
 
     private static bool SelectsTestingPlatform(string directory)
@@ -80,13 +67,10 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
     private static string[] Coverlet(string? coverage) =>
         coverage is null ? [] : ["--coverlet", "--coverlet-output-format", "json", "--coverlet-include", $"[{coverage}]*"];
 
-    private static McpException HangTimeoutOnTestingPlatform() =>
-        new("hangTimeout works only for VSTest projects. For a Microsoft.Testing.Platform project, reference Microsoft.Testing.Extensions.HangDump and pass [\"--hangdump\", \"--hangdump-timeout\", \"30s\"] in arguments.");
-
     private async Task<string> WithTestRunner(string runner, string projectDirectory, string results,
         CancellationToken ct)
     {
-        var (_, version) = await Dotnet(["--version"], ct, projectDirectory);
+        var (_, version, _, _) = await Dotnet(["--version"], ct, projectDirectory);
         var directory = Directory.CreateDirectory(Path.Combine(results, "dotnet-test")).FullName;
         var test = runner == TestingPlatform ? $$""", "test": { "runner": "{{TestingPlatform}}" }""" : "";
         await File.WriteAllTextAsync(Path.Combine(directory, "global.json"),
@@ -94,32 +78,19 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
         return directory;
     }
 
-    private static void StopTestProcessesLeftAfterAbort(string assemblyName, DateTime started)
+    private async Task<(string Runner, string ProjectDirectory)> RunnerOf(string project, CancellationToken ct)
     {
-        foreach (var process in Process.GetProcessesByName(assemblyName))
-            using (process)
-                if (process.StartTime >= started)
-                    process.Kill(entireProcessTree: true);
-    }
-
-    private async Task<(string Runner, string ProjectDirectory, string AssemblyName)> RunnerOf(string project,
-        CancellationToken ct)
-    {
-        var (exitCode, output) = await Dotnet(
-        [
-            "msbuild", project, "-getProperty:IsTestingPlatformApplication", "-getProperty:MSBuildProjectDirectory",
-            "-getProperty:AssemblyName"
-        ], ct);
+        var (exitCode, output, _, _) = await Dotnet(
+            ["msbuild", project, "-getProperty:IsTestingPlatformApplication", "-getProperty:MSBuildProjectDirectory"], ct);
         if (exitCode != 0)
             throw new McpException($"Cannot read the test runner of {project}: {string.Join('\n', output.TakeLast(10))}");
         var properties = JsonDocument.Parse(string.Join('\n', output)).RootElement.GetProperty("Properties");
         return (properties.GetProperty("IsTestingPlatformApplication").GetString() == "true" ? TestingPlatform : VSTest,
-            properties.GetProperty("MSBuildProjectDirectory").GetString()!,
-            properties.GetProperty("AssemblyName").GetString()!);
+            properties.GetProperty("MSBuildProjectDirectory").GetString()!);
     }
 
-    private async Task<(int ExitCode, string[] Output)> Dotnet(string[] arguments, CancellationToken ct,
-        string? workingDirectory = null)
+    private async Task<(int ExitCode, string[] Output, CollectedSpan Span, bool Hung)> Dotnet(string[] arguments,
+        CancellationToken ct, string? workingDirectory = null, double? hangTimeout = null)
     {
         var start = new ProcessStartInfo("dotnet", arguments)
         {
@@ -141,12 +112,39 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
         await using var _ = ct.Register(() => process.Kill(entireProcessTree: true));
         var output = process.StandardOutput.ReadToEndAsync(ct);
         var errors = process.StandardError.ReadToEndAsync(ct);
-        await process.WaitForExitAsync(ct);
+        var exited = process.WaitForExitAsync(ct);
+        var hung = hangTimeout is { } seconds && await StoppedWhenSilent(process, exited, TimeSpan.FromSeconds(seconds), ct);
+        await exited;
         var lines = ((await output) + (await errors)).Split('\n', StringSplitOptions.TrimEntries);
         activity.SetTag("process.exit.code", process.ExitCode);
         activity.Stop();
-        collected.Add([SpanOf(activity, commandArguments, process.ExitCode)]);
-        return (process.ExitCode, lines);
+        var span = SpanOf(activity, commandArguments, process.ExitCode);
+        collected.Add([span]);
+        return (process.ExitCode, lines, span, hung);
+    }
+
+    private async Task<bool> StoppedWhenSilent(Process process, Task exited, TimeSpan limit, CancellationToken ct)
+    {
+        var silence = Timeout.InfiniteTimeSpan;
+        while (true)
+        {
+            var received = receiver.Received;
+            using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var silent = Task.Delay(silence, timer.Token);
+            var first = await Task.WhenAny(exited, received, silent);
+            await timer.CancelAsync();
+            if (first == exited)
+                return false;
+            if (first == silent)
+            {
+                ct.ThrowIfCancellationRequested();
+                process.Kill(entireProcessTree: true);
+                return true;
+            }
+
+            if (collected.All().Any(span => span.Scope == "Ogooreck"))
+                silence = limit;
+        }
     }
 
     private static CollectedSpan SpanOf(Activity activity, string[] commandArguments, int exitCode) =>
@@ -160,4 +158,4 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
             });
 }
 
-public sealed record TestProcess(string Runner, int ExitCode, string[] Output);
+public sealed record TestProcess(string Runner, int ExitCode, string[] Output, CollectedSpan Span, bool Hung);

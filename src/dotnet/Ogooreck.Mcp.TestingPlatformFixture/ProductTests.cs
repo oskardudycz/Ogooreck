@@ -19,6 +19,20 @@ public class ProductTests
             .Then([ExpectResponse(Created)], ct);
     }
 
+    [Test, Explicit]
+    public async Task WaitingForAResponseThatNeverComes(CancellationToken ct)
+    {
+        await using var api = For<Program>();
+
+        await api.Given()
+            .When(Request(async client =>
+            {
+                await Task.Delay(Timeout.Infinite, ct);
+                return await client.GetAsync("/api/products", ct);
+            }))
+            .Then([ExpectResponse(OK)], ct);
+    }
+
     [Test]
     public async Task ExpectingTheWrongStatus_FailsWithOgooreckMessageAsAPlainException(CancellationToken ct)
     {
