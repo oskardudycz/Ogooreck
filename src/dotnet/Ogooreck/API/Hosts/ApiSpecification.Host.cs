@@ -299,7 +299,12 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable
     /// <summary>Sets how <c>AppendToStream</c> steps save events to a stream. The Marten plugin configures this automatically.</summary>
     /// <example>
     /// <code>
-    /// spec.AppendingToStream((request, ct) =&gt; store.AppendToStream(request, ct))
+    /// Api().AppendingToStream((request, token) =&gt;
+    /// {
+    ///     token.ThrowIfCancellationRequested();
+    ///     appended = request;
+    ///     return Task.CompletedTask;
+    /// })
     /// </code>
     /// </example>
     public ApiSpecification AppendingToStream(Func<AppendToStreamRequest, CancellationToken, Task> append)

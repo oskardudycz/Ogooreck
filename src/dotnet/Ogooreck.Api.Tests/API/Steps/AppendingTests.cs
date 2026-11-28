@@ -46,21 +46,4 @@ public class AppendingTests
 
         Assert.Equal(["opened"], appended);
     }
-
-    [Fact]
-    public async Task ASecondAppendFunction_IsRejected()
-    {
-        await using var api = For<Program>().AppendingToStream((_, _) => Task.CompletedTask);
-
-        Assert.Throws<InvalidOperationException>(() => api.AppendingToStream((_, _) => Task.CompletedTask));
-    }
-
-    [Fact]
-    public async Task AppendingAfterTheFirstStep_IsRejected()
-    {
-        await using var api = For<Program>();
-        await api.Given().When(Action(_ => Task.CompletedTask)).Then([], ct);
-
-        Assert.Throws<InvalidOperationException>(() => api.AppendingToStream((_, _) => Task.CompletedTask));
-    }
 }

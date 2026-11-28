@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ogooreck.API;
 using RabbitMQ.Client;
 
@@ -79,21 +80,21 @@ public sealed partial class RabbitMQPlugin: IDerivedPlugin
     public RabbitMQPlugin MessageTypes(Func<string, Type?> lookupType) =>
         With(settings with { Reader = settings.Reader.MessageTypes(lookupType) });
 
-    /// <summary>Returns a plugin that shares <see cref="Published"/> and reads the app's own header names.</summary>
+    /// <summary>Returns a plugin that shares <see cref="Published"/>, reads the app's own header names and publishes with them.</summary>
     /// <example>
     /// <code>
     /// Messaging.RabbitMQ.Headers(new MessageHeaders { MessageType = "message-type" })
     /// </code>
     /// </example>
-    public RabbitMQPlugin Headers(MessageHeaders names) => With(settings with { Reader = settings.Reader.Headers(names) });
+    public RabbitMQPlugin Headers(MessageHeaders names) => With(settings with { Reader = settings.Reader.Headers(names), Headers = names });
 
-    /// <summary>Returns a plugin that shares <see cref="Published"/> and reads the body with the app's JSON options.</summary>
+    /// <summary>Returns a plugin that shares <see cref="Published"/>, reads the body with the app's JSON options and publishes with them. The default is <see cref="JsonSerializerOptions.Web"/>.</summary>
     /// <example>
     /// <code>
     /// Messaging.RabbitMQ.Json(new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower })
     /// </code>
     /// </example>
-    public RabbitMQPlugin Json(JsonSerializerOptions options) => With(settings with { Reader = settings.Reader.Json(options) });
+    public RabbitMQPlugin Json(JsonSerializerOptions options) => With(settings with { Reader = settings.Reader.Json(options), Json = options });
 
     /// <summary>Returns a plugin that shares <see cref="Published"/> and reads each message with your own function, replacing the header reader.</summary>
     /// <example>
@@ -121,13 +122,20 @@ public sealed partial class RabbitMQPlugin: IDerivedPlugin
             var host = new HostState(Published);
             services.AddKeyedSingleton(Origin, host);
             services.Decorate<IConnection>(host.Decorate);
+            if (settings.Publishing is { } publishing)
+                services.TryAddScoped<IRabbitMQPublisher>(provider =>
+                    new RabbitMQPublisher(provider.GetRequiredService<IConnection>(), publishing, settings));
         });
         registration.Recording(Published, Observe, settings.CatchUp ?? (ct =>
             new RabbitMQCatchUp(registration.AppServices.GetRequiredKeyedService<HostState>(Origin), registration).Run(ct)));
-        if (settings.Publishing is { } publish)
+        if (settings.Publishing is { } publishing)
             registration.Publishing(async (request, ct) =>
             {
-                await publish(registration.AppServices.GetRequiredService<IConnection>(), request, registration.Json, ct);
+                await using var scope = registration.AppServices.CreateAsyncScope();
+                var services = scope.ServiceProvider;
+                var publisher = services.GetService<IMessagePublisher>()
+                                ?? new RabbitMQPublisher(services.GetRequiredService<IConnection>(), publishing, settings);
+                await publisher.Publish(request, ct);
             });
     }
 

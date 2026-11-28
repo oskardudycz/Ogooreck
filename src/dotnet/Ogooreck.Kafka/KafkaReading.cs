@@ -6,12 +6,21 @@ namespace Ogooreck.Kafka;
 
 internal sealed record KafkaReading<TKey, TValue>(
     MessageReader Reader,
+    MessageHeaders Headers,
+    JsonSerializerOptions Json,
     Func<KafkaMessage<TKey, TValue>, Observed>? Custom)
 {
-    public static KafkaReading<TKey, TValue> Default { get; } = new(new MessageReader(), null);
+    public static KafkaReading<TKey, TValue> Default { get; } =
+        new(new MessageReader(), new MessageHeaders(), JsonSerializerOptions.Web, null);
 
     public KafkaReading<TKey, TValue> With(Func<MessageReader, MessageReader> change) =>
         this with { Reader = change(Reader) };
+
+    public KafkaReading<TKey, TValue> WithHeaders(MessageHeaders names) =>
+        this with { Reader = Reader.Headers(names), Headers = names };
+
+    public KafkaReading<TKey, TValue> WithJson(JsonSerializerOptions options) =>
+        this with { Reader = Reader.Json(options), Json = options };
 
     public Observed Read(KafkaMessage<TKey, TValue> recorded)
     {

@@ -301,7 +301,7 @@ public class ApiSpecification<TProgram>: IDisposable, IAsyncDisposable where TPr
     /// <remarks>A new async scope surrounds each step. Use <c>With(...)</c> to override an existing publish function on the same running app.</remarks>
     /// <example>
     /// <code>
-    /// shop.With(spec =&gt; spec.PublishingWith&lt;AppPublisher&gt;((publisher, request, ct) =&gt; publisher.Publish(request, ct)))
+    /// For&lt;Program&gt;(host).PublishingWith&lt;AppPublisher&gt;((publisher, request, token) =&gt; publisher.Publish(request, token))
     /// </code>
     /// </example>
     public ApiSpecification<TProgram> PublishingWith<TPublisher>(
@@ -312,10 +312,24 @@ public class ApiSpecification<TProgram>: IDisposable, IAsyncDisposable where TPr
             await publish(scope.ServiceProvider.GetRequiredService<TPublisher>(), request, ct);
         });
 
+    /// <summary>Uses the <see cref="IMessagePublisher"/> registered in the app's services for each <c>Publish</c> step, without a callback.</summary>
+    /// <example>
+    /// <code>
+    /// For&lt;Program&gt;().PublishingWith&lt;IMessagePublisher&gt;()
+    /// </code>
+    /// </example>
+    public ApiSpecification<TProgram> PublishingWith<TPublisher>() where TPublisher : class, IMessagePublisher =>
+        PublishingWith<TPublisher>((publisher, request, ct) => publisher.Publish(request, ct));
+
     /// <summary>Sets how <c>AppendToStream</c> steps save events to a stream. The Marten plugin configures this automatically.</summary>
     /// <example>
     /// <code>
-    /// spec.AppendingToStream((request, ct) =&gt; store.AppendToStream(request, ct))
+    /// Api().AppendingToStream((request, token) =&gt;
+    /// {
+    ///     token.ThrowIfCancellationRequested();
+    ///     appended = request;
+    ///     return Task.CompletedTask;
+    /// })
     /// </code>
     /// </example>
     public ApiSpecification<TProgram> AppendingToStream(Func<AppendToStreamRequest, CancellationToken, Task> append)
@@ -329,7 +343,13 @@ public class ApiSpecification<TProgram>: IDisposable, IAsyncDisposable where TPr
     /// <remarks>A new async scope surrounds each step. Use <c>With(...)</c> to override an existing append function, such as Marten's, on the same running app.</remarks>
     /// <example>
     /// <code>
-    /// shop.With(spec =&gt; spec.AppendingToStreamWith&lt;AppAppender&gt;((store, request, ct) =&gt; store.AppendToStream(request, ct)))
+    /// shop.With(spec =&gt; spec.AppendingToStreamWith&lt;IDocumentStore&gt;(async (store, request, token) =&gt;
+    /// {
+    ///     await using var session = store.LightweightSession();
+    ///     session.SetHeader("traceparent", request.Traceparent);
+    ///     session.Events.Append((Guid)request.StreamId, request.Events);
+    ///     await session.SaveChangesAsync(token);
+    /// }))
     /// </code>
     /// </example>
     public ApiSpecification<TProgram> AppendingToStreamWith<TAppender>(
@@ -340,14 +360,14 @@ public class ApiSpecification<TProgram>: IDisposable, IAsyncDisposable where TPr
             await append(scope.ServiceProvider.GetRequiredService<TAppender>(), request, ct);
         });
 
-    /// <summary>Uses an <see cref="IEventStore"/> adapter from the app's services for each <c>AppendToStream</c> step, without a callback.</summary>
+    /// <summary>Uses an <see cref="IStreamAppender"/> adapter from the app's services for each <c>AppendToStream</c> step, without a callback.</summary>
     /// <example>
     /// <code>
-    /// api.AppendingToStreamWith&lt;IEventStore&gt;()
+    /// api.AppendingToStreamWith&lt;IStreamAppender&gt;()
     /// </code>
     /// </example>
-    public ApiSpecification<TProgram> AppendingToStreamWith<TEventStore>() where TEventStore : class, IEventStore =>
-        AppendingToStreamWith<TEventStore>((store, request, ct) => store.AppendToStream(request, ct));
+    public ApiSpecification<TProgram> AppendingToStreamWith<TAppender>() where TAppender : class, IStreamAppender =>
+        AppendingToStreamWith<TAppender>((appender, request, ct) => appender.AppendToStream(request, ct));
 
     /// <summary>Sets the bound that makes a waiting operation fail, 30 seconds by default. It never makes a passing test wait.</summary>
     /// <example>

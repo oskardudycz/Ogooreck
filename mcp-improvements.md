@@ -112,3 +112,15 @@ Change: when the reports have no lines for the library, return the modules they 
 ### C. Coverage from the MCP server and from the build count differently (fixed)
 
 Seen, and fixed in this change: the server used Microsoft's collector and took the largest branch count per line, and the build used coverlet and summed hits per branch. Both now use coverlet and the same merge, which is a narrower version of item 4 above. The repository-wide suite definition isn't needed: each test project names its library in `CoveredLibrary`, and `Coverage/<library>.testconfig.json` keeps the report to that library.
+
+### D. The filter example in `ogooreck_test_run` doesn't work for xUnit v3
+
+Seen: the `arguments` description gives `--treenode-filter "/*/*/CartTests/*"` as the filter "for a Microsoft.Testing.Platform project". Every xUnit project here runs on Microsoft.Testing.Platform now, and xUnit v3 rejects it: `dotnet test --project Ogooreck.BusinessLogic.Tests --framework net11.0 --treenode-filter '/*/*/BankAccountTests/*'` exits with 5 and "Unknown option '--treenode-filter'". `--filter-class '*BankAccountTests'` runs the 3 tests. `--treenode-filter` belongs to TUnit and MSTest.
+
+Change: name the filter per framework in the description: `--filter-class`, `--filter-method` or `--filter-query` for xUnit v3, `--treenode-filter` for TUnit and MSTest. The tool already reads the project's runner, so it could also return the framework's filter options when the run ends with "Unknown option".
+
+### E. A failing custom `Read(...)` doesn't say which message it read
+
+Seen: two tests derived their plugin from the shared `Messaging.Kafka` and `Messaging.RabbitMQ`, so their `Read(...)` also got other tests' messages, such as the RabbitMQ catch-up probes, which have no `traceparent` header. The failure was a bare `NullReferenceException` inside the test's lambda, called from `RecordingSource.For`, with nothing about the message that broke it.
+
+Change: this is a general troubleshooting aid in Ogooreck, not in the MCP server. When a recorder's read function throws, wrap the exception with the recorder and a short description of the message (for Kafka the topic and header names, for RabbitMQ the exchange and routing key). The span of the expectation then carries it too, so `ogooreck_find_spans` finds it.

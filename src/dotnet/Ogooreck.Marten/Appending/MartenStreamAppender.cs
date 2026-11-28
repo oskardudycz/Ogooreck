@@ -3,7 +3,7 @@ using Ogooreck.API;
 
 namespace Ogooreck.Marten;
 
-internal sealed class MartenEventStore(IDocumentStore store): IEventStore
+internal sealed class MartenStreamAppender(IDocumentStore store): IStreamAppender
 {
     public async Task AppendToStream(AppendToStreamRequest request, CancellationToken ct)
     {

@@ -30,20 +30,38 @@ public class CustomPublishingAndAppendingTests
     }
 
     [Fact]
+    public async Task PublishingWith_AMessagePublisherFromTheAppsServices_PublishesEachBatchThroughIt()
+    {
+        var seen = new List<(Guid Publisher, PublishRequest Request)>();
+        var disposed = new List<Guid>();
+        await using var api = For<Program>(factory => factory.WithWebHostBuilder(builder =>
+                builder.ConfigureServices(services => services.AddScoped<IMessagePublisher>(_ => new AppPublisher(seen, disposed)))))
+            .PublishingWith<IMessagePublisher>();
+
+        await api.Given(Publish("opened"))
+            .When(Publish("shipped"))
+            .Then([], ct);
+
+        Assert.Equal(["opened"], seen[0].Request.Messages);
+        Assert.Equal(["shipped"], seen[1].Request.Messages);
+        Assert.Equal(seen.Select(item => item.Publisher), disposed);
+    }
+
+    [Fact]
     public async Task AppendingToStreamWith_CanReplaceTheAppenderWithoutChangingTheRunningApp()
     {
         var seen = new List<AppendToStreamRequest>();
         var original = new List<object>();
         var disposed = 0;
         await using var app = For<Program>(factory => factory.WithWebHostBuilder(builder =>
-                builder.ConfigureServices(services => services.AddScoped<IEventStore>(_ => new AppAppender(seen, () => disposed++)))))
+                builder.ConfigureServices(services => services.AddScoped<IStreamAppender>(_ => new AppAppender(seen, () => disposed++)))))
             .AppendingToStream((request, _) =>
             {
                 original.AddRange(request.Events);
                 return Task.CompletedTask;
             });
         await using var api = app.With(spec => spec
-            .AppendingToStreamWith<IEventStore>());
+            .AppendingToStreamWith<IStreamAppender>());
 
         await api.Given().When(AppendToStream("cart", "opened", "confirmed")).Then([], ct);
         await app.Given().When(AppendToStream("cart", "shipped")).Then([], ct);
@@ -55,7 +73,7 @@ public class CustomPublishingAndAppendingTests
     }
 
     private sealed class AppPublisher(List<(Guid Publisher, PublishRequest Request)> seen, List<Guid> disposed)
-        : IAsyncDisposable
+        : IMessagePublisher, IAsyncDisposable
     {
         private readonly Guid id = Guid.NewGuid();
 
@@ -73,7 +91,7 @@ public class CustomPublishingAndAppendingTests
         }
     }
 
-    private sealed class AppAppender(List<AppendToStreamRequest> seen, Action disposed): IEventStore, IAsyncDisposable
+    private sealed class AppAppender(List<AppendToStreamRequest> seen, Action disposed): IStreamAppender, IAsyncDisposable
     {
         public Task AppendToStream(AppendToStreamRequest request, CancellationToken ct)
         {

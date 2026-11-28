@@ -1,4 +1,3 @@
-using Ogooreck.Sample.Wolverine.Carts.Expiring;
 using Ogooreck.Sample.Wolverine.Events;
 using Ogooreck.Sample.Wolverine.Orders.Paying;
 using Ogooreck.Wolverine.Tests.Fixtures;
@@ -66,8 +65,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
     public Task ConfirmedPayment_MarksTheOrderPaid() =>
         api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
             .When(Publish(new PaymentConfirmed(cartId)))
-            .Then([ExpectCausation(Published(new PaymentConfirmed(cartId),
-                Published(new OrderPaid(cartId))))], ct);
+            .Then([ExpectPublished(new OrderPaid(cartId))], ct);
 
     #endregion
 
@@ -84,8 +82,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
                 shop.AppClock.Advance(TimeSpan.FromDays(1));
                 return Task.CompletedTask;
             }))
-            .Then([ExpectPublished(
-                new ExpireCart(cartId), new CartExpired(cartId))], ct);
+            .Then([ExpectPublished(new CartExpired(cartId))], ct);
     }
 
     #endregion

@@ -5,7 +5,6 @@ using Marten.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ogooreck.API;
-using IEventStore = Ogooreck.API.IEventStore;
 
 namespace Ogooreck.Marten;
 
@@ -86,12 +85,12 @@ public sealed class MartenPlugin: IDerivedPlugin
         CancellationToken ct)
     {
         await using var scope = registration.AppServices.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IEventStore>().AppendToStream(request, ct);
+        await scope.ServiceProvider.GetRequiredService<IStreamAppender>().AppendToStream(request, ct);
     }
 
     private void AddListener(IServiceCollection services)
     {
-        services.TryAddScoped<IEventStore, MartenEventStore>();
+        services.TryAddScoped<IStreamAppender, MartenStreamAppender>();
         services.ConfigureMarten(options =>
         {
             options.Listeners.Add(new AppendedEventsListener(Appended));

@@ -167,7 +167,7 @@ Each test gets its own ids and step arrays. The shared fixture reuses the runnin
 
 A Given step can call the API, publish messages, or append events directly to a stream. After each step, the configured plugins catch up before the next step runs. Messages and events from Given establish the setup; When expectations check only the When step's trace.
 
-`WolverinePlugin` configures `Publish(...)` automatically. Kafka and RabbitMQ configure publishing with `PublishingTo(...)`, using the app's DI producer or connection and its JSON options. `MartenPlugin` configures `AppendToStream(streamId, events...)` automatically. The [integration examples below](#messages-and-catching-up) show each plugin's setup.
+`WolverinePlugin` configures `Publish(...)` automatically. Kafka and RabbitMQ configure publishing with `PublishingTo(...)`, using the app's producer or connection and the plugin's header names and JSON options. `MartenPlugin` configures `AppendToStream(streamId, events...)` automatically. The [integration examples below](#messages-and-catching-up) show each plugin's setup.
 
 For Wolverine, publishing the setup events builds the view before the request reads it:
 
@@ -251,7 +251,7 @@ snippet: WolverineShopApi
 
 snippet: WolverineExpectPublished
 
-The Wolverine plugin also configures `Publish(...)`, so setup can publish events directly. Catch-up waits for the handlers before the next step reads their result. The messages from Given don't count in the When expectations:
+The Wolverine plugin also configures `Publish(...)`, so setup can publish events directly. Catch-up waits for the handlers before the next step reads their result, and the messages from Given don't count in the When expectations, as the [setup example](#setting-up-with-publish-and-append) shows.
 
 #### Marten
 
@@ -267,7 +267,7 @@ Catch-up waits for the async projections, so a read right after a write sees it:
 
 snippet: MartenProjectionCatchUp
 
-Use `AppendToStream(streamId, events...)` to set up a stream directly. `MartenPlugin` configures the append function: it opens a lightweight session on the app's store, writes the step's `traceparent` header, appends the events in order and saves them. It supports Guid and string stream ids, matching the app's Marten stream identity configuration. Projection catch-up runs after the append, so the next request sees the updated view:
+Use `AppendToStream(streamId, events...)` to set up a stream directly. `MartenPlugin` configures the append function: it opens a lightweight session on the app's store, writes the step's `traceparent` header, appends the events in order and saves them. It supports Guid and string stream ids, matching the app's Marten stream identity configuration. Projection catch-up runs after the append, so the next request sees the updated view, as the [setup example](#setting-up-with-publish-and-append) shows.
 
 `AppendToStream(...)` also works as a When step, where `ExpectAppended(...)` checks the events it saved. Events appended in Given establish the setup and don't count as events appended by When.
 
@@ -285,9 +285,7 @@ The When HTTP request places an order; the app publishes `OrderPlaced`, and its 
 
 snippet: KafkaCatchUp
 
-The specification above also calls `PublishingTo(topic)` so `Publish(...)` uses the app's registered producer. The built-in publisher accepts any message type and sends without a key by default. Use the `PublishingTo(topic, key)` overload when your app needs a Kafka key. The helper inherits the app's JSON options and writes the recommended message headers, including the step's `traceparent`, a new message id and its correlation id:
-
-JSON publishing supports string and UTF-8 byte-array values. It uses the app's request JSON options, or the specification's `Json(...)` override. Pass `json` or `headers` to `PublishingTo(...)` only when publishing needs different options, and configure the plugin's reader with matching `Json(...)` and `Headers(...)`. For other key or value types, use `PublishingTo(topic, key, value, headers)` on `KafkaPlugin<TKey, TValue>` and supply both conversion functions. The topic must already exist.
+The specification above also calls `PublishingTo(topic)`, so `Publish(...)` produces through the app's registered producer. It sends JSON without a key; use `PublishingTo(topic, key)` when your app needs a Kafka key. Each message carries the step's `traceparent`, a new message id and its correlation id under the plugin's header names, and its body uses the plugin's JSON options, so the plugin reads back what it publishes. Change them with `Headers(...)` and `Json(...)`. Values can be strings or UTF-8 bytes. For other key or value types, use `PublishingTo(topic, key, value)` on `KafkaPlugin<TKey, TValue>`. The topic must already exist.
 
 #### RabbitMQ
 
@@ -303,9 +301,7 @@ Catch-up sends a probe through each queue the app consumes and waits until it co
 
 snippet: RabbitMQCatchUp
 
-The specification above calls `PublishingTo("shop")` so `Publish(...)` uses the app's registered connection. It publishes JSON using the app's request options, or the specification's `Json(...)` override, to that existing exchange. It uses the message type's name as the routing key and writes the recommended message headers with the step's trace context:
-
-Pass `routingKey`, `json` or `headers` to `PublishingTo(...)` when the app uses other conventions. Configure the reader's `Json(...)` and `Headers(...)` to match. The helper uses publisher confirms; the exchange and queue bindings must already exist.
+The specification above calls `PublishingTo("shop")`, so `Publish(...)` publishes JSON through the app's registered connection to that exchange, with publisher confirms. The routing key is the message type's name unless you pass `routingKey`. As with Kafka, each message carries the step's trace context, a new message id and its correlation id under the plugin's header names, with the plugin's JSON options. The exchange and queue bindings must already exist.
 
 #### What each plugin waits for
 
@@ -333,9 +329,15 @@ snippet: WolverineAction
 
 #### Custom publishers and appenders
 
-Publishing and appending are core specification hooks, independent of the recording and catch-up plugins. Use `Publishing(...)` or `AppendingToStream(...)` with a function you already have. For a service registered in the app's DI container, `PublishingWith<TPublisher>(...)` and `AppendingToStreamWith<TAppender>(...)` resolve it in a new async scope per step and await its disposal after the step. `api.With(...)` overrides the existing function on the same running app.
+Publishing and appending are core specification hooks, independent of the recording and catch-up plugins. `Publishing(...)` and `AppendingToStream(...)` take a function you already have. For a service registered in the app's DI container, `PublishingWith<TPublisher>(...)` and `AppendingToStreamWith<TAppender>(...)` resolve it in a new async scope per step and await its disposal after the step. `api.With(...)` overrides the existing function on the same running app.
 
-The callback receives the whole `PublishRequest` or `AppendToStreamRequest`, including the step's `Traceparent`, and the cancellation token. It controls batching, native message options, routing and append transactions. Core Ogooreck also provides `IEventStore`, an optional adapter with an `AppendToStream` operation. Marten registers its default adapter only when the app has not registered its own `IEventStore`. `AppendingToStreamWith<IEventStore>()` uses that contract without a callback. Stores with other interfaces use the callback overload and retain their native capabilities. The existing plugins still record the results and catch up after the step.
+The callback receives the whole `PublishRequest` or `AppendToStreamRequest`, including the step's `Traceparent`, and the cancellation token. It controls batching, native message options, routing and append transactions. The plugins still record the results and catch up after the step.
+
+Core Ogooreck also defines two contracts: `IMessagePublisher`, with `Publish`, and `IStreamAppender`, with `AppendToStream`. `PublishingWith<IMessagePublisher>()` and `AppendingToStreamWith<IStreamAppender>()` use them without a callback. The plugins build on them. Wolverine registers its `IMessagePublisher` and Marten its `IStreamAppender`, each only when the app hasn't registered its own. The Kafka and RabbitMQ `Publish(...)` steps use the app's `IMessagePublisher` when it has one, and their own publisher otherwise. So to publish your app's way and keep the plugin, register your adapter in the app's services, for example `services.AddScoped<IMessagePublisher, ShopPublisher>()`.
+
+The Kafka and RabbitMQ plugins also register `IKafkaPublisher` and `IRabbitMQPublisher`, for a test that publishes to another topic or exchange than the one given to `PublishingTo(...)`. They use the settings of the plugin in the app's setup:
+
+snippet: KafkaPublishToTopic
 
 Here `EventPublisher` is the sample app's own DI service. It takes the exchange and routing rules from the app's configuration, so the test doesn't repeat them:
 
@@ -379,11 +381,11 @@ Measurements without a trace id can't be tied to a test: observable instruments,
 
 ### Writing a plugin
 
-A plugin implements `ISpecificationPlugin`. Its `Register` method adds services to the test host, recorders (`Recording`, `Appending`), catch-up and a publish function:
+A plugin implements `ISpecificationPlugin`. Its `Register` method adds services to the test host, recorders (`Recording`, `Appending`), catch-up, a publish function (`Publishing`) and an append function (`AppendingToStream`):
 
 snippet: FakeClockPlugin
 
-For another messaging tool, decorate the app's own service with `services.Decorate<TService>(...)`, record its calls with `CallRecorder.Wrap(...)`, and read the recommended headers with `MessageReader`.
+For another messaging tool, decorate the app's own service with `services.Decorate<TService>(...)`, record its calls with `CallRecorder.Wrap(...)`, and read the recommended headers with `MessageReader`. A plugin that publishes or appends can register its `IMessagePublisher` or `IStreamAppender` with `TryAdd`, as the Wolverine and Marten plugins do, so an app can replace it with its own.
 
 ### Apps out of process (Aspire)
 
