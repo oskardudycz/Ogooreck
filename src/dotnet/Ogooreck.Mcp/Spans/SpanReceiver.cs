@@ -25,7 +25,11 @@ public sealed class SpanReceiver: IAsyncDisposable
             .Single());
     }
 
+    private TaskCompletionSource received = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public Uri Endpoint { get; }
+
+    public Task Received => Volatile.Read(ref received).Task;
 
     public static SpanReceiver Start(CollectedSpans spans)
     {
@@ -42,6 +46,7 @@ public sealed class SpanReceiver: IAsyncDisposable
         using var body = new MemoryStream();
         await request.Body.CopyToAsync(body, request.HttpContext.RequestAborted);
         spans.Add(OtlpSpans.Decode(body.ToArray()));
+        Interlocked.Exchange(ref received, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
         return Results.Bytes([], "application/x-protobuf");
     }
 }

@@ -6,6 +6,7 @@
         <IsPackable>false</IsPackable>
         <CoveredLibrary>Ogooreck.Mcp</CoveredLibrary>
         <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+        <OnlyReferenceAndBuildProjectsEnabledInSolutionConfiguration>false</OnlyReferenceAndBuildProjectsEnabledInSolutionConfiguration>
     </PropertyGroup>
 
     <ItemGroup>
@@ -15,6 +16,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Ogooreck.Mcp\Ogooreck.Mcp.csproj" />
+        <ProjectReference Include="..\Ogooreck\Ogooreck.csproj" />
     </ItemGroup>
 
     <ItemGroup>

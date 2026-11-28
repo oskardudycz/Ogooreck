@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)Ogooreck/buildTransitive/Ogooreck.props"
-          Condition="($(MSBuildProjectName.EndsWith('.Tests')) and '$(MSBuildProjectName)' != 'Ogooreck.Mcp.Tests') or $(MSBuildProjectName.EndsWith('Fixture'))" />
+          Condition="$(MSBuildProjectName.EndsWith('.Tests')) or $(MSBuildProjectName.EndsWith('Fixture'))" />
 
   <Target Name="UseRepositoryGitHooks"
           BeforeTargets="Build"

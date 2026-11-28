@@ -5,6 +5,7 @@ internal sealed class SpanTree
     private const string OgooreckScope = "Ogooreck";
     private const string RunName = "Ogooreck Given/When/Then";
     private const string StepTraceId = "ogooreck.step.trace_id";
+    private const string TestCaseName = "test.case.name";
 
     private readonly Dictionary<string, CollectedSpan> byId;
     private readonly ILookup<string, CollectedSpan> childrenOf;
@@ -27,6 +28,36 @@ internal sealed class SpanTree
         span.Scope == OgooreckScope && Parent(span) is { Scope: OgooreckScope });
 
     public IEnumerable<CollectedSpan> ChildrenOf(CollectedSpan span) => childrenOf[span.SpanId];
+
+    public IEnumerable<CollectedSpan> PartsOf(CollectedSpan span) =>
+        IsTest(span) ? ChildrenOf(span).Concat(SpansOfTest(span)) : ChildrenOf(span);
+
+    public IEnumerable<CollectedSpan> SpansOfTest(CollectedSpan test) =>
+        Spans.Where(span => span.Attribute(TestCaseName) == test.Name && !IsTest(span)
+                            && Parent(span)?.Attribute(TestCaseName) != test.Name
+                            && span.Start < test.End && span.End > test.Start);
+
+    public TimeSpan CoveredBySpansOf(CollectedSpan test)
+    {
+        var covered = TimeSpan.Zero;
+        var cursor = test.Start;
+        foreach (var span in SpansOfTest(test).OrderBy(span => span.Start))
+        {
+            var from = new[] { span.Start, cursor }.Max();
+            var to = new[] { span.End, test.End }.Min();
+            covered += new[] { to - from, TimeSpan.Zero }.Max();
+            cursor = new[] { cursor, to }.Max();
+        }
+
+        return covered;
+    }
+
+    public string[] TestsRunningUnderSpansThatNeverEnded() =>
+        OgooreckSpansUnderSpansThatNeverEnded().SelectMany(children => children)
+            .Select(span => span.Attribute(TestCaseName)).OfType<string>().Distinct().ToArray();
+
+    public static bool IsTest(CollectedSpan span) =>
+        span.Scope == McpTracing.Source.Name && span.Attributes.ContainsKey("test.framework");
 
     public IEnumerable<CollectedSpan> AppRootsOf(CollectedSpan step) =>
         step.Attribute(StepTraceId) is { } traceId

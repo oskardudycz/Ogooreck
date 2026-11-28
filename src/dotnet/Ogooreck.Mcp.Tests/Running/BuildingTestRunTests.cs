@@ -12,14 +12,24 @@ public class BuildingTestRunTests(McpServer server): IClassFixture<McpServer>
     [Fact]
     public async Task TestRun_OfABuiltUnchangedProject_CompilesNothing()
     {
-        string[] arguments = ["--filter", "FullyQualifiedName~RespondsWithCreated"];
-        var assembly = new FileInfo(Path.Combine(SourceDirectory, Fixture, "bin", Configuration, "net11.0", $"{Fixture}.dll"));
-        var built = assembly.LastWriteTimeUtc;
+        var artifacts = Directory.CreateTempSubdirectory("ogooreck-mcp-artifacts-");
+        try
+        {
+            string[] arguments = ["--artifacts-path", artifacts.FullName, "--filter", "FullyQualifiedName~RespondsWithCreated"];
+            await server.TestRun(Fixture, arguments, build: true);
+            var assembly = new FileInfo(Directory.GetFiles(Path.Combine(artifacts.FullName, "bin", Fixture), $"{Fixture}.dll",
+                SearchOption.AllDirectories).Single());
+            var built = assembly.LastWriteTimeUtc;
 
-        await server.TestRun(Fixture, arguments, build: true);
+            await server.TestRun(Fixture, arguments, build: true);
 
-        assembly.Refresh();
-        Assert.Equal(built, assembly.LastWriteTimeUtc);
+            assembly.Refresh();
+            Assert.Equal(built, assembly.LastWriteTimeUtc);
+        }
+        finally
+        {
+            artifacts.Delete(true);
+        }
     }
 
     [Fact]

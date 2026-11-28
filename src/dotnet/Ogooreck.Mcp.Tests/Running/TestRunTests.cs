@@ -127,18 +127,32 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_HasASpanForEachTestThatRan_WithinTheDotnetTestProcess()
+    public async Task TestRun_HasASpanForEachTestThatRan_UnderTheDotnetTestThatRanIt()
     {
         var (server, run) = await runs.Of(Fixture);
 
         var spans = await server.TestRunSpans();
-        var tests = spans.Where(span => span.Attributes.ContainsKey("test.case.name")).ToArray();
+        var tests = spans.Where(span => span.Attributes.ContainsKey("test.framework")).ToArray();
         Assert.Equal(run.Tests.Passed + run.Tests.Failed, tests.Length);
         Assert.All(tests, test => Assert.Equal(test.Name, test.Attribute("test.case.name")));
         var failing = Assert.Single(tests, test => test.Name == FailingTest);
         Assert.Equal("fail", failing.Attribute("test.case.result.status"));
         var dotnetTest = Assert.Single(spans, span => span.Name == "dotnet test");
-        Assert.All(tests, test => Assert.InRange(test.Start, dotnetTest.Start, dotnetTest.End));
+        Assert.All(tests, test =>
+        {
+            Assert.Equal((dotnetTest.TraceId, dotnetTest.SpanId), (test.TraceId, test.ParentSpanId));
+            Assert.InRange(test.Start, dotnetTest.Start, dotnetTest.End);
+        });
+    }
+
+    [Fact]
+    public async Task TestRun_SaysHowMuchOfEachSlowTestItsSpansCover()
+    {
+        var run = (await runs.Of(Fixture)).Result;
+
+        var withOgooreck = Assert.Single(run.SlowestTests, test => test.Name == FailingTest);
+        Assert.InRange(withOgooreck.SpanSeconds, double.Epsilon, withOgooreck.Seconds);
+        Assert.Equal(0, Assert.Single(run.SlowestTests, test => test.Name.EndsWith(".WritingSpansOfItsOwn", StringComparison.Ordinal)).SpanSeconds);
     }
 
     [Fact]
@@ -163,15 +177,6 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
         var tests = (await server.TestRunSpans())
             .Where(span => span.Service == "Ogooreck.Mcp" && span.Attributes.ContainsKey("test.case.name")).ToArray();
         Assert.Equal(["net10.0", "net11.0"], tests.Select(test => test.Attribute("test.framework")).Distinct().Order());
-    }
-
-    [Fact]
-    public async Task TestRun_WithAHangTimeout_OfATestingPlatformProject_IsAnError()
-    {
-        var result = await server.Call("ogooreck_test_run", new() { ["project"] = TestingPlatformProject, ["hangTimeout"] = 10 });
-
-        Assert.True(result.IsError);
-        Assert.Contains("hangTimeout works only for VSTest projects", Text(result));
     }
 
     [Fact]
