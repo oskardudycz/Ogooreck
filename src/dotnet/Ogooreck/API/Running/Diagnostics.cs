@@ -6,6 +6,8 @@ namespace Ogooreck.API;
 
 internal sealed class Diagnostics: IDisposable
 {
+    public const string TestCaseName = "test.case.name";
+
     private static readonly ActivitySource Source = new("Ogooreck");
     private static readonly Meter Meter = new("Ogooreck");
 
@@ -54,6 +56,8 @@ internal sealed class Diagnostics: IDisposable
         var activity = Source.StartActivity(name, ActivityKind.Internal,
             parent is null ? previous?.Context ?? default : parent.activity.Context)!;
         Activity.Current = previous;
+        if (parent?.activity.GetTagItem(TestCaseName) is { } test)
+            activity.SetTag(TestCaseName, test);
         var tags = new TagList();
         if (phase is not null)
             tags.Add("ogooreck.phase", phase);
