@@ -40,7 +40,38 @@
         <None Include="$(RepositoryRoot)README.md" Pack="true" PackagePath="\" />
         <None Include="buildTransitive/Ogooreck.props" Pack="true" PackagePath="buildTransitive/" />
         <None Remove="skills/**" />
-        <None Include="skills/**/SKILL.md" Pack="true" PackagePath="skills/" />
     </ItemGroup>
+
+    <Target Name="PackSkillsWithoutSnippetMarkers" BeforeTargets="_GetPackageFiles">
+        <ItemGroup>
+            <GeneratedSkill Include="skills/**/SKILL.md" />
+        </ItemGroup>
+        <WriteSkillsWithoutSnippetMarkers Skills="@(GeneratedSkill)" Destination="$(IntermediateOutputPath)skills/" />
+        <ItemGroup>
+            <None Include="$(IntermediateOutputPath)skills/**/SKILL.md" Pack="true" PackagePath="skills/" />
+        </ItemGroup>
+    </Target>
+
+    <UsingTask TaskName="WriteSkillsWithoutSnippetMarkers" TaskFactory="RoslynCodeTaskFactory"
+               AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+        <ParameterGroup>
+            <Skills ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+            <Destination Required="true" />
+        </ParameterGroup>
+        <Task>
+            <Using Namespace="System.IO" />
+            <Using Namespace="System.Linq" />
+            <Code Type="Fragment" Language="cs"><![CDATA[
+                string[] markers = ["<!-- snippet:", "<!-- endSnippet", "<a id='snippet-", "<sup><a href="];
+                foreach (var skill in Skills)
+                {
+                    var target = Path.Combine(Destination, skill.GetMetadata("RecursiveDir"), "SKILL.md");
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    File.WriteAllLines(target, File.ReadAllLines(skill.ItemSpec)
+                        .Where(line => !markers.Any(marker => line.StartsWith(marker))));
+                }
+            ]]></Code>
+        </Task>
+    </UsingTask>
 
 </Project>

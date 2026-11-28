@@ -59,7 +59,8 @@ internal static class Collector
 
     private static async Task RunTheFixture(Uri endpoint, CancellationToken ct)
     {
-        using var process = Process.Start(new ProcessStartInfo("dotnet", ["test", Fixture, "--no-build", "--configuration", Configuration])
+        using var process = Process.Start(new ProcessStartInfo("dotnet",
+                   [Path.Combine(Fixture, "bin", Configuration, "net10.0", $"{Fixture}.dll")])
         {
             WorkingDirectory = SourceDirectory,
             RedirectStandardOutput = true,
@@ -67,8 +68,7 @@ internal static class Collector
             Environment =
             {
                 ["OTEL_EXPORTER_OTLP_ENDPOINT"] = endpoint.ToString().TrimEnd('/'),
-                ["OTEL_EXPORTER_OTLP_PROTOCOL"] = "http/protobuf",
-                ["MSBUILDDISABLENODEREUSE"] = "1"
+                ["OTEL_EXPORTER_OTLP_PROTOCOL"] = "http/protobuf"
             }
         })!;
         var output = process.StandardOutput.ReadToEndAsync(ct);

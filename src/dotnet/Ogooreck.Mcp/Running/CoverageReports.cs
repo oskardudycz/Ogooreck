@@ -1,26 +1,38 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
 
 namespace Ogooreck.Mcp;
 
-internal static partial class CoverageReports
+internal static class CoverageReports
 {
     public static Coverage Read(string results, string library, string? files, int top, CoverageSort sort, SourceFiles sources)
     {
-        var lines = Directory.EnumerateFiles(results, "*.cobertura.xml", SearchOption.AllDirectories)
-            .SelectMany(report => XDocument.Load(report).Descendants("package"))
-            .Where(package => package.Attribute("name")!.Value == library)
-            .SelectMany(package => package.Descendants("class"))
-            .SelectMany(type => type.Elements("lines").Elements("line")
-                .Select(line => (File: sources.Relative(type.Attribute("filename")!.Value), Line: line)))
-            .Where(entry => !entry.File.Contains("/obj/", StringComparison.Ordinal))
-            .Where(entry => entry.File.Contains(files ?? "", StringComparison.Ordinal))
-            .GroupBy(entry => (entry.File, Number: Number(entry.Line, "number")))
-            .Select(group => new CoveredLine(group.Key.File, group.Key.Number,
-                group.Max(entry => Number(entry.Line, "hits")) > 0,
-                group.Select(entry => BranchesOf(entry.Line)).MaxBy(branches => branches.Covered)!))
+        var methods = Directory.EnumerateFiles(results, "coverage*.json", SearchOption.AllDirectories)
+            .Select(report => JsonNode.Parse(File.ReadAllText(report))![$"{library}.dll"])
+            .OfType<JsonObject>()
+            .SelectMany(module => module)
+            .Select(file => (File: sources.Relative(file.Key), Classes: file.Value!.AsObject()))
+            .Where(file => !file.File.Contains("/obj/", StringComparison.Ordinal))
+            .Where(file => file.File.Contains(files ?? "", StringComparison.Ordinal))
+            .SelectMany(file => file.Classes.SelectMany(type => type.Value!.AsObject())
+                .Select(method => (file.File, Method: method.Value!)))
+            .ToArray();
+        var hits = methods
+            .SelectMany(method => method.Method["Lines"]!.AsObject()
+                .Select(line => (method.File, Number: int.Parse(line.Key, CultureInfo.InvariantCulture), Hits: line.Value!.GetValue<int>())))
+            .GroupBy(line => (line.File, line.Number), line => line.Hits)
+            .ToDictionary(line => line.Key, line => line.Sum());
+        var branches = methods
+            .SelectMany(method => method.Method["Branches"]!.AsArray().Select(branch => (method.File, Branch: branch!)))
+            .GroupBy(branch => (branch.File, Number: branch.Branch["Line"]!.GetValue<int>(),
+                Key: string.Join(':', new[] { "Offset", "EndOffset", "Path", "Ordinal" }.Select(key => branch.Branch[key]!.GetValue<int>()))),
+                branch => branch.Branch["Hits"]!.GetValue<int>())
+            .GroupBy(branch => (branch.Key.File, branch.Key.Number), branch => branch.Sum() > 0)
+            .ToDictionary(line => line.Key, line => new CoverageCounts(line.Count(covered => covered), line.Count()));
+        var lines = hits.Keys.Union(branches.Keys)
+            .Select(line => new CoveredLine(line.File, line.Number, hits.GetValueOrDefault(line) > 0,
+                branches.GetValueOrDefault(line, new CoverageCounts(0, 0))))
             .OrderBy(line => line.File, StringComparer.Ordinal).ThenBy(line => line.Number)
             .ToArray();
 
@@ -50,21 +62,6 @@ internal static partial class CoverageReports
                 ranges.Add((line.Number, line.Number));
         return ranges.Select(range => range.First == range.Last ? $"{range.First}" : $"{range.First}-{range.Last}");
     }
-
-    private static int Number(XElement line, string attribute) =>
-        int.Parse(line.Attribute(attribute)!.Value, CultureInfo.InvariantCulture);
-
-    private static CoverageCounts BranchesOf(XElement line)
-    {
-        var match = ConditionCoverage().Match(line.Attribute("condition-coverage")?.Value ?? "");
-        return match.Success
-            ? new CoverageCounts(int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
-                int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture))
-            : new CoverageCounts(0, 0);
-    }
-
-    [GeneratedRegex(@"\((\d+)/(\d+)\)")]
-    private static partial Regex ConditionCoverage();
 
     private sealed record CoveredLine(string File, int Number, bool Hit, CoverageCounts Branches);
 }

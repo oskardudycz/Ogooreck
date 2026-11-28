@@ -18,7 +18,9 @@ Each package is a separate build with its own CI workflow in `.github/workflows`
 ```
 src/dotnet/
 ├── Ogooreck.slnx                                the solution
-├── Directory.Build.props                        nullable, warnings as errors, implicit usings
+├── global.json                                  the SDK, and Microsoft.Testing.Platform as the dotnet test runner
+├── Directory.Build.props                        nullable, warnings as errors, implicit usings; coverlet, TRX and hang dumps for test projects
+├── Coverage/                                    coverlet settings per library: <library>.testconfig.json
 ├── .config/dotnet-tools.json                    local tools: MarkdownSnippets, Fantomas
 ├── build.sh, build.cmd, build.ps1               run the build program below
 ├── Ogooreck.Build/                              build targets (Bullseye): compile, verify-format, test, pack, docs
@@ -29,7 +31,8 @@ src/dotnet/
 ├── Ogooreck.RabbitMQ/                           the RabbitMQ plugin, published to NuGet as Ogooreck.RabbitMQ
 ├── Ogooreck.Mcp/                                MCP server that runs .NET tests and explains them with their spans, packed as the ogooreck-mcp dotnet tool
 ├── Ogooreck.Mcp.Tests/                          MCP server tests, run against the fixture below over stdio
-├── Ogooreck.Mcp.Fixture/                        test project the MCP tests run: passing, failing, skipped and hanging scenarios
+├── Ogooreck.Mcp.Fixture/                        VSTest project the MCP tests run: passing, failing, skipped and hanging scenarios
+├── Ogooreck.Mcp.TestingPlatformFixture/         TUnit project the MCP tests run on Microsoft.Testing.Platform
 ├── Ogooreck.Tests/                              library tests
 ├── Ogooreck.Sample.Api/                         sample API used by the API tests
 ├── Ogooreck.Api.Tests/                          API testing samples
@@ -45,7 +48,7 @@ src/dotnet/
 ├── Ogooreck.Marten.Tests/                       Marten samples (Testcontainers, needs Docker): appended events, projection catch-up
 ├── Ogooreck.NUnit.Tests/                        NUnit sample: one passing and one failing scenario
 ├── Ogooreck.MSTest.Tests/                       MSTest sample: one passing and one failing scenario
-├── Ogooreck.TUnit.Tests/                        TUnit sample: one passing and one failing scenario (runs with dotnet run)
+├── Ogooreck.TUnit.Tests/                        TUnit sample: one passing and one failing scenario
 ├── Ogooreck.BusinessLogic.Tests/                C# business logic testing samples
 └── Ogooreck.BusinessLogic.FSharp.Tests/         F# business logic testing samples
 ```
@@ -121,7 +124,7 @@ Tests use xUnit v3, and the F# samples add FsCheck properties. Each test reads a
 
 ### 100% line and branch coverage
 
-`./build.sh test` requires 100% line and branch coverage of the `Ogooreck`, `Ogooreck.Wolverine`, `Ogooreck.Marten`, `Ogooreck.Kafka` and `Ogooreck.RabbitMQ` libraries and of the `Ogooreck.Mcp` server, each from its own test projects: `Ogooreck` from `Ogooreck.Tests`, `Ogooreck.Api.Tests`, `Ogooreck.BusinessLogic.Tests`, `Ogooreck.BusinessLogic.FSharp.Tests`, `Ogooreck.NUnit.Tests`, `Ogooreck.MSTest.Tests` and `Ogooreck.Aspire.Tests`, `Ogooreck.Wolverine` from `Ogooreck.Wolverine.Tests` and `Ogooreck.Wolverine.FSharp.Tests`, and each other library from the test project of the same name. A plug library's tests don't count for `Ogooreck`, so a library can't rely on another's tests. [coverlet](https://github.com/coverlet-coverage/coverlet) collects the coverage, and the build program checks the result in [`Program.cs`](./src/dotnet/Ogooreck.Build/Program.cs). This does more than confirm the tests run the code they're meant to. It also surfaces code no test can reach. A branch you can't cover is often one that can't execute: a null check on a value that's never null, or a `default` case the type already rules out. When that's the case, the better fix is usually to remove the branch, not to write a test that only satisfies the check. So treat a coverage gap as a question about the code first, and the test second. To see a library's gaps without the full build, run its test project through the MCP server's `ogooreck_test_run` with `coverage` set to the library name. It uses Microsoft's collector, which counts some compiler-generated branches that coverlet skips, such as the null check of a `using var` on `StartActivity`, so the build's check stays the reference.
+`./build.sh test` requires 100% line and branch coverage of the `Ogooreck`, `Ogooreck.Wolverine`, `Ogooreck.Marten`, `Ogooreck.Kafka` and `Ogooreck.RabbitMQ` libraries and of the `Ogooreck.Mcp` server, each from its own test projects: `Ogooreck` from `Ogooreck.Tests`, `Ogooreck.Api.Tests`, `Ogooreck.BusinessLogic.Tests`, `Ogooreck.BusinessLogic.FSharp.Tests`, `Ogooreck.NUnit.Tests`, `Ogooreck.MSTest.Tests` and `Ogooreck.Aspire.Tests`, `Ogooreck.Wolverine` from `Ogooreck.Wolverine.Tests` and `Ogooreck.Wolverine.FSharp.Tests`, and each other library from the test project of the same name. A plug library's tests don't count for `Ogooreck`, so a library can't rely on another's tests. [coverlet](https://github.com/coverlet-coverage/coverlet) (`coverlet.MTP`) collects the coverage in every test project. Each test project names the library it covers in `CoveredLibrary`, and `src/dotnet/Coverage/<library>.testconfig.json` keeps its report to that library. The build program sums the reports per library and checks the result in [`Program.cs`](./src/dotnet/Ogooreck.Build/Program.cs). This does more than confirm the tests run the code they're meant to. It also surfaces code no test can reach. A branch you can't cover is often one that can't execute: a null check on a value that's never null, or a `default` case the type already rules out. When that's the case, the better fix is usually to remove the branch, not to write a test that only satisfies the check. So treat a coverage gap as a question about the code first, and the test second. To see a library's gaps without the full build, run its test project through the MCP server's `ogooreck_test_run` with `coverage` set to the library name. It uses coverlet with the project's `testconfig.json` and merges the reports the same way, so it counts what the build counts.
 
 We reach the coverage from the outside in. Tests drive the public API the same way calling code does: `Spec.Given(...).When(...).Then(...)`. The internals are covered because real usage runs through them, not because a test reaches into an internal method. Tests written this way survive refactors and read as examples of the API. [`BankAccountTests`](./src/dotnet/Ogooreck.BusinessLogic.Tests/Deciders/BankAccountTests.cs) is a good place to start for business logic, and [`CausationTests`](./src/dotnet/Ogooreck.Api.Tests/API/Messages/CausationTests.cs) for API specifications.
 
@@ -162,7 +165,7 @@ Start from the spans, not from the code. Ogooreck exists to explain test runs wi
 3. A test can pass through the MCP server and fail in a plain `dotnet test`. The MCP server sets `OTEL_EXPORTER_OTLP_ENDPOINT`, which makes Ogooreck export the spans and listen to every `ActivitySource`, and that can hide a bug in code that depends on having a listener. The .NET CI job sets an endpoint too, and the Dev Container CI job doesn't. So when a test fails only in the Dev Container job, or only without the MCP server, reproduce it with plain `dotnet test`.
 4. State the cause with that evidence, for example "the `catch-up` span after `GET /orders` overlaps 14 `publish OrderPlaced` spans of other tests". Then write the failing test and the fix.
 
-For a failed CI run, start from that run's spans: the .NET CI workflow sends the spans of every test to an OpenTelemetry Collector and, when the job fails or is cancelled, uploads them as the `spans-<framework>` artifact, for example `spans-net11.0`. Download it with `gh run download <run id> --name spans-net11.0`, then call `ogooreck_import_spans` with `spans.pb`, and the other tools read the spans of that run. A test that hangs fails the run after 5 minutes (`--blame-hang-timeout`), and the log names the test that was running.
+For a failed CI run, start from that run's spans: the .NET CI workflow sends the spans of every test to an OpenTelemetry Collector and, when the job fails or is cancelled, uploads them as the `spans-<framework>` artifact, for example `spans-net11.0`. Download it with `gh run download <run id> --name spans-net11.0`, then call `ogooreck_import_spans` with `spans.pb`, and the other tools read the spans of that run. A test that hangs fails the run after 5 minutes (`--hangdump-timeout`), and the log names the test that was running.
 
 Read the code and the logs only after that, to explain what the spans show. If a run has no spans that explain the failure, say so, and say what telemetry was missing.
 

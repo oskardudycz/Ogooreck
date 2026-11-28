@@ -4,17 +4,13 @@
         <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
         <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
+        <CoveredLibrary>Ogooreck.Mcp</CoveredLibrary>
         <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
         <PackageReference Include="Testcontainers" Version="4.16.0" />
-        <PackageReference Include="xunit.v3.mtp-off" Version="4.0.2" />
-        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
+        <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.2" />
     </ItemGroup>
 
     <ItemGroup>
@@ -22,7 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Ogooreck.Mcp.Fixture\Ogooreck.Mcp.Fixture.csproj;..\Ogooreck.TUnit.Tests\Ogooreck.TUnit.Tests.csproj;..\Ogooreck.Wolverine.Tests\Ogooreck.Wolverine.Tests.csproj;..\Ogooreck.Wolverine.FSharp.Tests\Ogooreck.Wolverine.FSharp.Tests.fsproj"
+        <ProjectReference Include="..\Ogooreck.Mcp.Fixture\Ogooreck.Mcp.Fixture.csproj;..\Ogooreck.Mcp.TestingPlatformFixture\Ogooreck.Mcp.TestingPlatformFixture.csproj;..\Ogooreck.Wolverine.Tests\Ogooreck.Wolverine.Tests.csproj;..\Ogooreck.Wolverine.FSharp.Tests\Ogooreck.Wolverine.FSharp.Tests.fsproj"
                           ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="TargetFramework" />
     </ItemGroup>
 

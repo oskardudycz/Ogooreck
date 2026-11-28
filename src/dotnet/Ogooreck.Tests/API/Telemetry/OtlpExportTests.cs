@@ -74,6 +74,11 @@ public class OtlpExportTests
             ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://127.0.0.1:4318/v1/traces"), ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"))));
 
     [Fact]
+    public void ForwardTo_WithAnEmptyEndpointBesideTheTracesEndpoint_IsNothing() =>
+        Assert.Null(OtlpExport.ForwardTo(Configuration(("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
+            ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://127.0.0.1:4318/v1/traces"), ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"))));
+
+    [Fact]
     public void ForwardTo_WithOgooreckExportTurnedOff_IsNothing() =>
         Assert.Null(OtlpExport.ForwardTo(Configuration(("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318"),
             ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"), ("OGOORECK_OTLP_EXPORT", "false"))));
