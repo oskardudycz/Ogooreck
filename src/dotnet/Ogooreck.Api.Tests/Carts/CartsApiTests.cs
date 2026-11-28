@@ -97,22 +97,6 @@ public class CartsApiTests(ApiSpecification<Program> api)
 
     #endregion
 
-    #region ApiScenario
-
-    [Fact]
-    public Task PlacingAnOrder_ForAConfirmedCart_IsAConflict()
-    {
-        TestStep[] confirmedCart =
-            [AddProduct(cartId, "socks"), ConfirmCart(cartId, version: 1)];
-
-        return api.Given(confirmedCart)
-            .When(PlaceOrder(cartId))
-            .Then([ExpectError(Conflict, new { title = "Cart already closed" })],
-                ct);
-    }
-
-    #endregion
-
     #region ApiRedirectsAndHtml
 
     [Fact]

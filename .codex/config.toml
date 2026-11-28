@@ -1,3 +1,6 @@
 [mcp_servers.ogooreck]
 command = "dotnet"
 args = ["run", "--project", "src/dotnet/Ogooreck.Mcp", "--framework", "net10.0"]
+
+[mcp_servers.ogooreck.tools.ogooreck_export_spans]
+approval_mode = "approve"

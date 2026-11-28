@@ -30,7 +30,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
                 shop.AppClock.Advance(TimeSpan.FromDays(1));
                 return Task.CompletedTask;
             }))
-            .Then([ExpectPublished(new CartExpired(cartId))], TestContext.Current.CancellationToken);
+            .Then([ExpectPublished(new ExpireCart(cartId), new CartExpired(cartId))], TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
                 using var scope = api.Services.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<IMessageBus>().PublishAsync(new ExpireCart(cartId));
             }))
-            .Then([ExpectPublished(new CartExpired(cartId))], TestContext.Current.CancellationToken);
+            .Then([ExpectPublished(new ExpireCart(cartId), new CartExpired(cartId))], TestContext.Current.CancellationToken);
 
     [Fact]
     public Task PublishStep_PutsAMessageOnTheBusCarryingTheTraceparent_AndTheAppReacts()
@@ -72,7 +72,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
 
         return api.Given()
             .When(Publish(new PaymentConfirmed(orderId)))
-            .Then([ExpectPublished(new OrderPaid(orderId))], TestContext.Current.CancellationToken);
+            .Then([ExpectPublished(new PaymentConfirmed(orderId), new OrderPaid(orderId))], TestContext.Current.CancellationToken);
     }
 
     [Fact]

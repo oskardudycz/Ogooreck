@@ -3,12 +3,14 @@ using Marten;
 using Marten.Events;
 using Marten.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ogooreck.API;
+using IEventStore = Ogooreck.API.IEventStore;
 
 namespace Ogooreck.Marten;
 
 /// <summary>
-/// Plugins Marten into a specification: it records each event the app appends, and catches up by waiting for the async projections.
+/// Plugins Marten into a specification: it records each event the app appends, configures <c>AppendToStream(...)</c> steps and catches up by waiting for the async projections.
 /// It registers a session listener in the test host, so it works in-process only.
 /// </summary>
 /// <remarks>
@@ -72,6 +74,7 @@ public sealed class MartenPlugin: IDerivedPlugin
     public void Register(SpecificationPluginRegistration registration)
     {
         registration.Services(AddListener);
+        registration.AppendingToStream((request, ct) => AppendToStream(registration, request, ct));
 
         if (catchUp)
             registration.Appending(Appended, Read, ct => WaitForProjections(registration, ct));
@@ -79,12 +82,22 @@ public sealed class MartenPlugin: IDerivedPlugin
             registration.Appending(Appended, Read);
     }
 
-    private void AddListener(IServiceCollection services) =>
+    private static async Task AppendToStream(SpecificationPluginRegistration registration, AppendToStreamRequest request,
+        CancellationToken ct)
+    {
+        await using var scope = registration.AppServices.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IEventStore>().AppendToStream(request, ct);
+    }
+
+    private void AddListener(IServiceCollection services)
+    {
+        services.TryAddScoped<IEventStore, MartenEventStore>();
         services.ConfigureMarten(options =>
         {
             options.Listeners.Add(new AppendedEventsListener(Appended));
             options.Events.UseListenNotifyForEventAppends = true;
         });
+    }
 
     private static async Task WaitForProjections(SpecificationPluginRegistration registration, CancellationToken ct)
     {

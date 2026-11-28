@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Ogooreck.API;
 
@@ -82,7 +83,7 @@ public class ApiSpecification<TProgram>: IDisposable, IAsyncDisposable where TPr
 
     /// <summary>
     /// Returns a specification that runs on this specification's app, with its test setup copied and then changed by <paramref name="configure"/>:
-    /// the deadline, recordings, catch-ups, publishing, telemetry, JSON options and plugin options. It starts no app of its own, and disposing it leaves the app running.
+    /// the deadline, recordings, catch-ups, publishing, appending, telemetry, JSON options and plugin options. It starts no app of its own, and disposing it leaves the app running.
     /// The host can't be changed here. A plugin that changes the app's services and isn't in the app's setup throws, saying to add it to the app's setup or to use <c>WithNewApp(...)</c>.
     /// </summary>
     /// <example>
@@ -295,6 +296,58 @@ public class ApiSpecification<TProgram>: IDisposable, IAsyncDisposable where TPr
         settings.SetPublishing(publish, null, "a direct Publishing(...) call");
         return this;
     }
+
+    /// <summary>Uses a publisher from the app's services for each <c>Publish</c> step. The callback receives the whole batch and its trace context, and owns routing, serialization and batching.</summary>
+    /// <remarks>A new async scope surrounds each step. Use <c>With(...)</c> to override an existing publish function on the same running app.</remarks>
+    /// <example>
+    /// <code>
+    /// shop.With(spec =&gt; spec.PublishingWith&lt;AppPublisher&gt;((publisher, request, ct) =&gt; publisher.Publish(request, ct)))
+    /// </code>
+    /// </example>
+    public ApiSpecification<TProgram> PublishingWith<TPublisher>(
+        Func<TPublisher, PublishRequest, CancellationToken, Task> publish) where TPublisher : class =>
+        Publishing(async (request, ct) =>
+        {
+            await using var scope = AppServices().CreateAsyncScope();
+            await publish(scope.ServiceProvider.GetRequiredService<TPublisher>(), request, ct);
+        });
+
+    /// <summary>Sets how <c>AppendToStream</c> steps save events to a stream. The Marten plugin configures this automatically.</summary>
+    /// <example>
+    /// <code>
+    /// spec.AppendingToStream((request, ct) =&gt; store.AppendToStream(request, ct))
+    /// </code>
+    /// </example>
+    public ApiSpecification<TProgram> AppendingToStream(Func<AppendToStreamRequest, CancellationToken, Task> append)
+    {
+        settings.EnsureConfigurable("AppendingToStream(...)");
+        settings.SetAppendingToStream(append, null, "a direct AppendingToStream(...) call");
+        return this;
+    }
+
+    /// <summary>Uses an appender from the app's services for each <c>AppendToStream</c> step. The callback receives the stream, whole event batch and trace context, and owns the append transaction.</summary>
+    /// <remarks>A new async scope surrounds each step. Use <c>With(...)</c> to override an existing append function, such as Marten's, on the same running app.</remarks>
+    /// <example>
+    /// <code>
+    /// shop.With(spec =&gt; spec.AppendingToStreamWith&lt;AppAppender&gt;((store, request, ct) =&gt; store.AppendToStream(request, ct)))
+    /// </code>
+    /// </example>
+    public ApiSpecification<TProgram> AppendingToStreamWith<TAppender>(
+        Func<TAppender, AppendToStreamRequest, CancellationToken, Task> append) where TAppender : class =>
+        AppendingToStream(async (request, ct) =>
+        {
+            await using var scope = AppServices().CreateAsyncScope();
+            await append(scope.ServiceProvider.GetRequiredService<TAppender>(), request, ct);
+        });
+
+    /// <summary>Uses an <see cref="IEventStore"/> adapter from the app's services for each <c>AppendToStream</c> step, without a callback.</summary>
+    /// <example>
+    /// <code>
+    /// api.AppendingToStreamWith&lt;IEventStore&gt;()
+    /// </code>
+    /// </example>
+    public ApiSpecification<TProgram> AppendingToStreamWith<TEventStore>() where TEventStore : class, IEventStore =>
+        AppendingToStreamWith<TEventStore>((store, request, ct) => store.AppendToStream(request, ct));
 
     /// <summary>Sets the bound that makes a waiting operation fail, 30 seconds by default. It never makes a passing test wait.</summary>
     /// <example>

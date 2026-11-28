@@ -1,0 +1,94 @@
+# MCP improvement proposals
+
+These are proposals from the publish/append development run, not implemented changes. The first priorities are suite runs with an explicit framework, structured cleanup errors, persistent runs and artifacts, and coverage that uses the same rules as CI.
+
+## 1. Run a suite with an explicit framework
+
+Extend `ogooreck_test_run` to accept exactly one of `project`, `solution`, or `projects`. Keep existing single-project calls working. Add first-class `framework` and `configuration` inputs instead of requiring them inside raw arguments.
+
+Example proposed call:
+
+```json
+{
+  "solution": "src/dotnet/Ogooreck.slnx",
+  "framework": "net11.0",
+  "configuration": "Release"
+}
+```
+
+- Inspect solution membership and each project's test runner and target frameworks before execution. The current runner inspects project properties with MSBuild; that operation cannot be applied directly to a solution.
+- Require an explicit framework when a suite has multiple target frameworks. Support `framework: "all"` only as an explicit choice. Reject conflicting framework options in raw arguments.
+- Build once, then execute the selected tests without rebuilding. Group execution by compatible runners, handling VSTest and Microsoft.Testing.Platform within one logical suite run.
+- Return the selected and excluded projects, exclusion reasons, resolved SDK version, requested and actual frameworks, commands, and per-project results alongside suite totals.
+- Keep fixture projects in the solution for builds and IDE navigation. A shared suite definition should mark an intentional failure/hang fixture as build-only; solution membership must not determine whether it runs as a top-level test suite or contributes coverage.
+- Handle runner-specific timeout capabilities explicitly. A mixed suite must not silently drop a requested timeout or reject the entire suite only after starting tests.
+
+Acceptance checks: one call runs the configured suite on .NET 11 only; a mixed-runner suite aggregates correctly; fixture dependencies build without executing their intentional failures as top-level tests; unsupported framework selections fail before test execution.
+
+## 2. Return structured errors outside test bodies
+
+Add `status` and `runErrors` to the result. Test counts alone do not describe whether execution succeeded: assertions can pass and fixture cleanup can still fail.
+
+Each run error should contain:
+
+- `phase`: `build`, `discovery`, `setup`, `test`, `cleanup`, or `process`.
+- `scope`: `test`, `class`, `collection`, `assembly`, or `process`, when known.
+- `project`, `framework`, optional `testName` and `fixtureType`.
+- Exception type, message, stack trace, and nested exceptions where available.
+- `traceId` and `spanId` when a corresponding span exists.
+- Evidence location: result file, diagnostic file, or output artifact with line references.
+
+Read run-level diagnostics as well as individual test results. Use runner-native structured data where available; preserve unclassified process errors and their raw evidence rather than guessing a cleanup phase from arbitrary log text.
+
+An assembly with all test bodies passing but failed cleanup must have `status: "failed"`, retain its passing test counts, and report the cleanup error separately. A nonzero exit without structured diagnostics must still produce an explicit process error.
+
+Acceptance checks: fixtures covering test failure, class/assembly cleanup failure after passing assertions, discovery failure, process crash, and cancellation. Distinguish missing telemetry from a known absence of related spans.
+
+## 3. Preserve runs and their artifacts
+
+Assign `runId` before execution. Persist each run in its own directory instead of deleting result files and replacing the only in-memory span collection.
+
+Persist:
+
+- Request, resolved execution plan, project/framework identities, commands, timestamps, and completion status.
+- Structured results and full stdout/stderr, separately.
+- Original TRX or other runner reports, collected spans, coverage reports, and available hang diagnostics.
+- Separate attempt directories for `repeat`, preserving earlier attempts as well as the first failure.
+
+Return an artifact manifest containing artifact kind, path, project, framework, and attempt. Write metadata atomically so an interrupted run can be recognized after restart. Store the repository root with each run so later queries resolve source locations correctly.
+
+Add optional `runId` to every span, diagram, export, and coverage query. Omission selects the latest run for compatibility. Importing CI spans should create a new persisted run and return its ID rather than overwrite another run.
+
+Add `ogooreck_list_runs` and `ogooreck_run_status`. Make retention configurable and provide explicit pruning; querying a missing or expired ID must report that clearly. Initially serialize run execution unless separate receivers can guarantee that late spans cannot leak into the next run.
+
+Acceptance checks: run A remains queryable after run B and a server restart; imports preserve existing runs; failed and cancelled runs retain diagnostics; repeat attempts do not overwrite each other.
+
+## 4. Make CI coverage reproducible through MCP
+
+The build currently uses Coverlet with library-specific test groups and merged reports. MCP uses Microsoft's collector and its own aggregation. These can count branches differently; matching percentages cannot be promised by relabeling a result.
+
+Introduce one repository-owned suite/coverage definition consumed by both the build and MCP. It should declare test projects, build-only fixtures, each library's contributing test projects, collector settings, exclusions, merge rules, and line/branch thresholds. Keep this optional for other repositories and retain ordinary single-project runs.
+
+Add a coverage mode that executes that shared definition using the same Coverlet version and settings as CI. Preserve the existing Microsoft collector mode for projects that use it, but name the provider in every result. Do not claim CI parity for an unsupported runner/provider combination.
+
+Coverage results should include provider/version, framework, library, contributing projects, completeness, covered/total line and branch counts, thresholds, threshold outcome, and links to raw and merged reports. Missing reports or an unloaded library must not look like successful zero-line coverage. A filtered test run must be marked partial and cannot certify the full CI threshold.
+
+Reuse the build's actual merging and threshold logic. Do not approximate branch merging by taking the largest covered-branch count for a source line: different projects can cover different branches on that line. Keep reports isolated by framework and serialize executions that would instrument the same binaries.
+
+Acceptance checks: build and MCP produce identical covered/total line and branch counts from the same reports; only declared projects contribute to a library; complementary branch hits merge correctly; frameworks remain separate; partial or missing coverage cannot report full verification.
+
+## 5. Make results directly actionable
+
+Include project, framework, attempt, trace ID, span ID, and source location in each failed-test reference. Return a compact failure summary with the failed step, exception, unfinished spans, and artifact references, so the next inspection does not require rediscovering the identifiers.
+
+Once persistent runs exist, support background execution with `ogooreck_run_status` and `ogooreck_cancel_run`. A background start returns its run ID immediately; cancellation stops owned child processes and retains partial artifacts. Status should distinguish building, discovering, running tests, cleanup, collecting coverage, and completion when the runner supplies that information.
+
+## Delivery order
+
+1. Suite planning, explicit framework selection, and mixed-runner execution.
+2. Structured errors and an overall outcome independent of passing assertion counts.
+3. Persistent run IDs, artifacts, and run-scoped queries.
+4. Shared CI coverage definition, collection, merging, and verification.
+5. Background execution and richer failure summaries on top of the run model.
+
+Each step should have integration tests through the MCP protocol using small fixture projects. No separate external trace collector is needed for local MCP runs: reuse the server's OTLP receiver.

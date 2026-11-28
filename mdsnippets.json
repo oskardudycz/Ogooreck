@@ -6,6 +6,7 @@
     "MaxWidth": 80,
     "TreatMissingAsWarning": true,
     "ValidateContent": false,
+    "ExcludeMarkdownFiles": ["SKILL.source.md"],
     "OmitSnippetLinks": false,
     "WriteHeader": false
 }

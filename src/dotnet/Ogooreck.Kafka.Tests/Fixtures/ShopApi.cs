@@ -1,4 +1,5 @@
 using Ogooreck.API;
+using Ogooreck.Kafka;
 
 namespace Ogooreck.Kafka.Tests.Fixtures;
 
@@ -10,7 +11,7 @@ public class ShopApi(KafkaBroker broker): ApiSpecification<Program>(
         .UseSetting("Kafka:Topic", Topic)
         .UseSetting("Kafka:ShippingGroupId", "shop-shipping")
         .UseSetting("Kafka:Consumer:fetch.wait.max.ms", "10")),
-    spec => spec.Use(Messaging.Kafka))
+    spec => spec.Use(Messaging.Kafka.PublishingTo(Topic)))
 {
     public const string Topic = "shop";
 }

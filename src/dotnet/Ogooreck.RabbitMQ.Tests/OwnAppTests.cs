@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Ogooreck.Assertions;
 using Ogooreck.RabbitMQ.Tests.Fixtures;
 using Ogooreck.Sample.RabbitMQ.Events;
@@ -15,6 +16,16 @@ public class OwnAppTests(RabbitMQBroker broker)
 {
     private readonly Guid orderId = Guid.NewGuid();
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task StoppingAndDisposingTheAppTogether_Completes()
+    {
+        await using var app = new RabbitMQApi(broker, AppSettings.Own());
+        await app.Given().When(PlaceOrder(orderId)).Then([ExpectResponse(Accepted)], ct);
+        var host = app.Services.Provider.GetRequiredService<IHost>();
+
+        await Task.WhenAll(host.StopAsync(ct), app.DisposeAsync().AsTask());
+    }
 
     [Fact]
     public async Task ConcurrencyFour_AllTwentyOrdersAreShipped_WhenCatchUpEnds()

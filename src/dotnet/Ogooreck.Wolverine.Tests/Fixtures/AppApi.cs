@@ -16,8 +16,11 @@ public class AppApi: ApiSpecification<Program>
 
     private AppApi(TimeSpan deadline) : this(deadline, new SampleApp()) { }
 
-    private AppApi(TimeSpan deadline, SampleApp app) : base(spec => ((AppApi)spec).Configure(deadline, app)) =>
+    private AppApi(TimeSpan deadline, SampleApp app)
+    {
         this.app = app;
+        Configure(deadline, app);
+    }
 
     public static AppApi WithDeadline(TimeSpan deadline) => new(deadline);
 

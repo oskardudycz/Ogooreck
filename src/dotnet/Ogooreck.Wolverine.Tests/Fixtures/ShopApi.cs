@@ -6,11 +6,7 @@ namespace Ogooreck.Wolverine.Tests.Fixtures;
 
 public class ShopApi: ApiSpecification<Program>
 {
-    public ShopApi()
-        : base(spec => spec
-            .Use(Messaging.Wolverine)
-            .Use(((ShopApi)spec).AppClock))
-    { }
+    public ShopApi() => Use(Messaging.Wolverine).Use(AppClock);
 
     public FakeClock AppClock { get; } = new();
 }

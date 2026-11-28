@@ -33,24 +33,27 @@ namespace Ogooreck.Kafka;
 /// ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId), new ShipOrder(cartId))
 /// </code>
 /// </example>
-public sealed class KafkaPlugin<TKey, TValue>: IDerivedPlugin
+public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(20);
 
     private readonly KafkaRegistry<TKey, TValue> registry;
     private readonly KafkaReading<TKey, TValue> reading;
     private readonly Func<CancellationToken, Task>? catchingUpWith;
+    private readonly Func<IProducer<TKey, TValue>, PublishRequest, JsonSerializerOptions, CancellationToken, Task>? publishing;
 
     internal KafkaPlugin() : this(new KafkaRegistry<TKey, TValue>(), KafkaReading<TKey, TValue>.Default, null, null)
     {
     }
 
     private KafkaPlugin(KafkaRegistry<TKey, TValue> registry, KafkaReading<TKey, TValue> reading,
-        Func<CancellationToken, Task>? catchingUpWith, object? origin)
+        Func<CancellationToken, Task>? catchingUpWith, object? origin,
+        Func<IProducer<TKey, TValue>, PublishRequest, JsonSerializerOptions, CancellationToken, Task>? publishing = null)
     {
         this.registry = registry;
         this.reading = reading;
         this.catchingUpWith = catchingUpWith;
+        this.publishing = publishing;
         Origin = origin ?? this;
     }
 
@@ -136,6 +139,12 @@ public sealed class KafkaPlugin<TKey, TValue>: IDerivedPlugin
     {
         var run = new Run(this, registration);
         registration.Services(run.Decorate).Starting(run.Start);
+        if (publishing is not null)
+            registration.Publishing(async (request, ct) =>
+            {
+                using var scope = registration.AppServices.CreateScope();
+                await publishing(scope.ServiceProvider.GetRequiredService<IProducer<TKey, TValue>>(), request, registration.Json, ct);
+            });
         if (catchingUpWith is null)
             registration.Recording(Published, reading.Read, run.CatchUp);
         else
@@ -143,8 +152,9 @@ public sealed class KafkaPlugin<TKey, TValue>: IDerivedPlugin
     }
 
     private KafkaPlugin<TKey, TValue> With(KafkaReading<TKey, TValue>? reading = null,
-        Func<CancellationToken, Task>? catchingUpWith = null) =>
-        new(registry, reading ?? this.reading, catchingUpWith ?? this.catchingUpWith, Origin);
+        Func<CancellationToken, Task>? catchingUpWith = null,
+        Func<IProducer<TKey, TValue>, PublishRequest, JsonSerializerOptions, CancellationToken, Task>? publishing = null) =>
+        new(registry, reading ?? this.reading, catchingUpWith ?? this.catchingUpWith, Origin, publishing ?? this.publishing);
 
     private sealed class Run(KafkaPlugin<TKey, TValue> plugin, SpecificationPluginRegistration registration)
     {

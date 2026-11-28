@@ -1,4 +1,10 @@
+#region EventSourcedIncidentTests
+
+#region BusinessLogicUsings
+
 using Ogooreck.BusinessLogic;
+
+#endregion
 
 namespace Ogooreck.BusinessLogic.Tests.Functions.EventSourced;
 
@@ -17,29 +23,37 @@ public class IncidentTests
                 IncidentLogged logged => Incident.Create(logged),
                 IncidentCategorised categorised => incident.Apply(categorised),
                 IncidentPrioritised prioritised => incident.Apply(prioritised),
-                AgentRespondedToIncident agentResponded => incident.Apply(agentResponded),
-                CustomerRespondedToIncident customerResponded => incident.Apply(customerResponded),
+                AgentRespondedToIncident agentResponded =>
+                    incident.Apply(agentResponded),
+                CustomerRespondedToIncident customerResponded =>
+                    incident.Apply(customerResponded),
                 IncidentResolved resolved => incident.Apply(resolved),
-                ResolutionAcknowledgedByCustomer acknowledged => incident.Apply(acknowledged),
+                ResolutionAcknowledgedByCustomer acknowledged =>
+                    incident.Apply(acknowledged),
                 IncidentClosed closed => incident.Apply(closed),
                 _ => incident
             };
         };
 
-    private readonly HandlerSpecification<Incident> Spec = Specification.For<Incident>(evolve);
+    private readonly HandlerSpecification<Incident> Spec =
+        Specification.For<Incident>(evolve);
 
     [Fact]
     public void GivenNonExistingIncident_WhenOpenWithValidParams_ThenSucceeds()
     {
         var incidentId = Guid.NewGuid();
         var customerId = Guid.NewGuid();
-        var contact = new Contact(ContactChannel.Email, EmailAddress: "john@doe.com");
+        var contact = new Contact(ContactChannel.Email,
+            EmailAddress: "john@doe.com");
         var description = Guid.NewGuid().ToString();
         var loggedBy = Guid.NewGuid();
 
         Spec.Given()
-            .When(() => Handle(() => now, new LogIncident(incidentId, customerId, contact, description, loggedBy)))
-            .Then(new IncidentLogged(incidentId, customerId, contact, description, loggedBy, now));
+            .When(() => Handle(() => now,
+                new LogIncident(incidentId, customerId, contact,
+                    description, loggedBy)))
+            .Then(new IncidentLogged(incidentId, customerId, contact,
+                description, loggedBy, now));
     }
 
     [Fact]
@@ -51,20 +65,27 @@ public class IncidentTests
         var categorisedBy = Guid.NewGuid();
 
         Spec.Given(IncidentLogged(incidentId, now))
-            .When(incident => Handle(() => now, incident, new CategoriseIncident(incidentId, category, categorisedBy)))
-            .Then(new IncidentCategorised(incidentId, category, categorisedBy, now));
+            .When(incident => Handle(() => now, incident,
+                new CategoriseIncident(incidentId, category, categorisedBy)))
+            .Then(new IncidentCategorised(incidentId, category,
+                categorisedBy, now));
     }
 }
 
 public static class IncidentEventsBuilder
 {
-    public static IncidentLogged IncidentLogged(Guid incidentId, DateTimeOffset now)
+    public static IncidentLogged IncidentLogged(Guid incidentId,
+        DateTimeOffset now)
     {
         var customerId = Guid.NewGuid();
-        var contact = new Contact(ContactChannel.Email, EmailAddress: "john@doe.com");
+        var contact = new Contact(ContactChannel.Email,
+            EmailAddress: "john@doe.com");
         var description = Guid.NewGuid().ToString();
         var loggedBy = Guid.NewGuid();
 
-        return new IncidentLogged(incidentId, customerId, contact, description, loggedBy, now);
+        return new IncidentLogged(incidentId, customerId, contact,
+            description, loggedBy, now);
     }
 }
+
+#endregion

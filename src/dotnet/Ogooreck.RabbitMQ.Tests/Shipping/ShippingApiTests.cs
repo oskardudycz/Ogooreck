@@ -31,4 +31,26 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
             .Then([ExpectResponse(OK, Body(new { status = "Shipped" }))], ct);
 
     #endregion
+
+    #region RabbitMQPublishSetup
+
+    [Fact]
+    public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
+        shop.Given(Publish(new OrderPlaced(orderId)))
+            .When(GetOrder(orderId))
+            .Then([
+                ExpectResponse(OK, Body(new { status = "Shipped" })),
+                ExpectNothingPublished()
+            ], ct);
+
+    [Fact]
+    public Task PublishingAnOrder_ProducesTheShippingCommand() =>
+        shop.Given()
+            .When(Publish(new OrderPlaced(orderId)))
+            .Then([
+                ExpectCausation(Published(new OrderPlaced(orderId),
+                    Sent(new ShipOrder(orderId))))
+            ], ct);
+
+    #endregion
 }

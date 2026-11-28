@@ -79,11 +79,21 @@ public class EventuallyTests(AppApi api)
     [Fact]
     public void Eventually_OfAStepOtherThanARequest_ThrowsSayingItTakesARequest()
     {
-        var error = Assert.Throws<ArgumentException>(() => Eventually(Attempt(GetOrder(Guid.NewGuid()))));
-
-        Assert.StartsWith(
-            "Eventually(...) takes a Request(...) step; Attempt, Action, Publish and Eventually steps can't be re-sent.",
-            error.Message);
+        TestStep[] steps =
+        [
+            Attempt(GetOrder(orderId)),
+            Action(_ => Task.CompletedTask),
+            Publish(new object()),
+            AppendToStream(orderId, new object()),
+            Eventually(GetOrder(orderId))
+        ];
+        foreach (var step in steps)
+        {
+            var error = Assert.Throws<ArgumentException>(() => Eventually(step));
+            Assert.StartsWith(
+                "Eventually(...) takes a Request(...) step; Attempt, Action, Publish, AppendToStream and Eventually steps can't be re-sent.",
+                error.Message);
+        }
     }
 
     [Fact]

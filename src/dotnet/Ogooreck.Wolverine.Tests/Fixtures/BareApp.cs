@@ -6,7 +6,7 @@ public sealed class BareApp: ApiSpecification<Program>
 {
     private readonly ServicesOfTheApp services = new();
 
-    public BareApp() : base(spec => spec.Use(((BareApp)spec).services)) { }
+    public BareApp() => Use(services);
 
     public IServiceProvider Services => services.Provider;
 

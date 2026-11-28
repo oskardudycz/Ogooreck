@@ -1,8 +1,12 @@
 using System.Net.Http.Json;
+#region ApiUsings
+
 using Ogooreck.API;
 using Xunit;
 using static System.Net.HttpStatusCode;
 using static Ogooreck.API.ApiSpecification;
+
+#endregion
 
 namespace Ogooreck.Api.Tests.API.Responses;
 
