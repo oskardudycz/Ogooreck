@@ -296,6 +296,19 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable
         return this;
     }
 
+    /// <summary>Sets how <c>AppendToStream</c> steps save events to a stream. The Marten plugin configures this automatically.</summary>
+    /// <example>
+    /// <code>
+    /// spec.AppendingToStream((request, ct) =&gt; store.AppendToStream(request, ct))
+    /// </code>
+    /// </example>
+    public ApiSpecification AppendingToStream(Func<AppendToStreamRequest, CancellationToken, Task> append)
+    {
+        settings.EnsureConfigurable("AppendingToStream(...)");
+        settings.SetAppendingToStream(append, null, "a direct AppendingToStream(...) call");
+        return this;
+    }
+
     /// <summary>Sets the bound that makes a waiting operation fail, 30 seconds by default. It never makes a passing test wait.</summary>
     /// <example>
     /// <code>

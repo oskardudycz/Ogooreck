@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Ogooreck.API;
 using Ogooreck.Assertions;
+using Ogooreck.Sample.Wolverine.Carts.Expiring;
 using Ogooreck.Sample.Wolverine.Events;
 using Ogooreck.Sample.Wolverine.Orders.Paying;
 using Ogooreck.Wolverine;
@@ -101,7 +102,7 @@ public class WolverinePluginTests
                 clock.Advance(TimeSpan.FromDays(1));
                 return Task.CompletedTask;
             }))
-            .Then([ExpectPublishedIn(Messaging.Wolverine.Published, new CartExpired(cartId))], Ct);
+            .Then([ExpectPublishedIn(Messaging.Wolverine.Published, new ExpireCart(cartId), new CartExpired(cartId))], Ct);
     }
 
     [Fact]

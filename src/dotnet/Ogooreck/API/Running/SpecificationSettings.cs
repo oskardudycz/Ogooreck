@@ -16,6 +16,8 @@ internal sealed class SpecificationSettings
     private SpecificationSettings? app;
     private SpecificationSettings? parent;
     private bool publishingInherited;
+    private (object? Owner, string Name)? appendingSource;
+    private bool appendingInherited;
 
     public OwnedItems<RecordingSource> Recordings { get; } = new();
 
@@ -34,6 +36,26 @@ internal sealed class SpecificationSettings
     public TimeProvider Clock { get; set; } = TimeProvider.System;
 
     public Func<PublishRequest, CancellationToken, Task>? Publishing { get; private set; }
+
+    public Func<AppendToStreamRequest, CancellationToken, Task>? AppendingToStream { get; private set; }
+
+    public void SetAppendingToStream(Func<AppendToStreamRequest, CancellationToken, Task> append, object? owner, string name)
+    {
+        if (appendingSource is { } existing && !appendingInherited)
+            throw new InvalidOperationException(
+                $"{name} can't set the append function, because {existing.Name} already did: a specification has one append function.");
+        AppendingToStream = append;
+        appendingSource = (owner, name);
+        appendingInherited = false;
+    }
+
+    public void ReleaseAppendingToStream(object owner)
+    {
+        if (appendingSource is null || !ReferenceEquals(appendingSource.Value.Owner, owner))
+            return;
+        AppendingToStream = null;
+        appendingSource = null;
+    }
 
     public void SetPublishing(Func<PublishRequest, CancellationToken, Task> publish, object? owner, string name)
     {
@@ -94,6 +116,9 @@ internal sealed class SpecificationSettings
             Publishing = Publishing,
             publishingSource = publishingSource,
             publishingInherited = publishingSource is not null,
+            AppendingToStream = AppendingToStream,
+            appendingSource = appendingSource,
+            appendingInherited = appendingSource is not null,
             Telemetry = Telemetry,
             Spans = Spans,
             Measurements = Measurements,

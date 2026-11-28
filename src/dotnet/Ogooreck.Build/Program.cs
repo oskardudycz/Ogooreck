@@ -16,7 +16,7 @@ Target("default", dependsOn: ["compile"]);
 Target("clean", () =>
     EnsureDirectoriesDeleted("results", "artifacts"));
 
-Target("compile", dependsOn: ["clean"], () =>
+Target("compile", dependsOn: ["clean", "docs"], () =>
     Run("dotnet", $"build Ogooreck.slnx --configuration {configuration}"));
 
 Target("test-sample-api", dependsOn: ["compile"], () =>
@@ -67,7 +67,11 @@ Target("test-skill", dependsOn: ["pack", "restore-tools"], TestSkill);
 
 Target("restore-tools", () => Run("dotnet", "tool restore"));
 
-Target("docs", dependsOn: ["restore-tools"], () => Run("dotnet", "tool run mdsnippets ../.."));
+Target("docs", dependsOn: ["restore-tools"], () =>
+{
+    Run("dotnet", "tool run mdsnippets ../..");
+    Run("dotnet", "tool run mdsnippets .");
+});
 
 await RunTargetsAndExitAsync(targets);
 
@@ -123,12 +127,14 @@ static async Task TestSkill()
         using var archive = ZipFile.OpenRead(package);
         using var reader = new StreamReader(archive.GetEntry($"skills/{skill}/SKILL.md")!.Open());
         var packed = await reader.ReadToEndAsync();
-        string[] markers = ["<!-- snippet:", "<!-- endSnippet", "<a id='snippet-", "<sup><a href="];
+        string[] snippetLinks = ["<a id='snippet-", "<sup><a href="];
 
         if (File.ReadAllText(Path.Combine(skills, skill, "SKILL.md")) != packed)
             throw new InvalidOperationException($"dotnet-package-skills install did not copy the {skill} skill of the Ogooreck package.");
-        if (packed.Split('\n').Any(line => markers.Any(line.StartsWith)))
-            throw new InvalidOperationException($"The packed {skill} skill still has MarkdownSnippets markers.");
+        if (packed.Split('\n').Any(line => snippetLinks.Any(line.StartsWith)))
+            throw new InvalidOperationException($"The packed {skill} skill still has HTML snippet links.");
+        if (File.ReadAllText(Path.Combine("Ogooreck", "skills", skill, "SKILL.md")) != packed)
+            throw new InvalidOperationException($"The generated {skill} skill does not match the packed skill.");
         if (!listed.Contains($"{skill} (Ogooreck {version})"))
             throw new InvalidOperationException($"dotnet-package-skills list does not show the {skill} skill:\n{listed}");
     }

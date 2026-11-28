@@ -15,6 +15,8 @@ public sealed class ShippingConsumer(
     ShippingFaults faults,
     RabbitMQOptions options): IHostedService
 {
+    private readonly Lock stopGate = new();
+    private Task? stoppingTask;
     private readonly CancellationTokenSource stopping = new();
     private IChannel? channel;
 
@@ -26,7 +28,13 @@ public sealed class ShippingConsumer(
         await channel.BasicConsumeAsync(options.ShippingQueue, options.AutoAck, consumer, cancellationToken);
     }
 
-    public async Task StopAsync(CancellationToken cancellationToken)
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        lock (stopGate)
+            return stoppingTask ??= Stop();
+    }
+
+    private async Task Stop()
     {
         await stopping.CancelAsync();
         await channel!.DisposeAsync();

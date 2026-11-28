@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Ogooreck.API;
@@ -40,6 +41,7 @@ public sealed class SpecificationPluginRegistration
         services = settings.Services.Reserve(owner, plugin);
         starting = settings.Starting.Reserve(owner, plugin);
         settings.ReleasePublishing(owner);
+        settings.ReleaseAppendingToStream(owner);
     }
 
     /// <summary>
@@ -191,6 +193,18 @@ public sealed class SpecificationPluginRegistration
         return this;
     }
 
+    /// <summary>Sets how <c>AppendToStream</c> steps save events to a stream. A specification has one append function.</summary>
+    /// <example>
+    /// <code>
+    /// registration.AppendingToStream((request, ct) =&gt; AppendToStore(registration.AppServices, request, ct))
+    /// </code>
+    /// </example>
+    public SpecificationPluginRegistration AppendingToStream(Func<AppendToStreamRequest, CancellationToken, Task> append)
+    {
+        settings.SetAppendingToStream(append, owner, plugin);
+        return this;
+    }
+
     /// <summary>
     /// The test host's services, once the host has started. Reading it before that, or on an out-of-process specification, throws with a message saying why.
     /// Read it inside the plugin's functions, which run after the host started, not while <see cref="ISpecificationPlugin.Register"/> runs.
@@ -201,6 +215,14 @@ public sealed class SpecificationPluginRegistration
     /// </code>
     /// </example>
     public IServiceProvider AppServices => appServices();
+
+    /// <summary>The JSON options for messages sent to the app: the running specification's override, or the app's request formatter options. Read them after the host starts.</summary>
+    /// <example>
+    /// <code>
+    /// registration.Publishing((request, ct) =&gt; PublishJson(request, registration.Json, ct))
+    /// </code>
+    /// </example>
+    public JsonSerializerOptions Json => settings.RunningOrSelf.Json ?? ApiJsonSettings.FromServices(AppServices).Request;
 
     /// <summary>The deadline of the specification running a step, or of a variant of it running one, so a plugin can bound its tool's own waits with it.</summary>
     /// <example>

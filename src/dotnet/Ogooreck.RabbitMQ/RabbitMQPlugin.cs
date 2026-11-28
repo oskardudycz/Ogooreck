@@ -31,7 +31,7 @@ namespace Ogooreck.RabbitMQ;
 /// ExpectPublishedIn(Messaging.RabbitMQ.Published, new OrderPlaced(orderId), new ShipOrder(orderId))
 /// </code>
 /// </example>
-public sealed class RabbitMQPlugin: IDerivedPlugin
+public sealed partial class RabbitMQPlugin: IDerivedPlugin
 {
     private readonly PluginSettings settings;
 
@@ -124,6 +124,11 @@ public sealed class RabbitMQPlugin: IDerivedPlugin
         });
         registration.Recording(Published, Observe, settings.CatchUp ?? (ct =>
             new RabbitMQCatchUp(registration.AppServices.GetRequiredKeyedService<HostState>(Origin), registration).Run(ct)));
+        if (settings.Publishing is { } publish)
+            registration.Publishing(async (request, ct) =>
+            {
+                await publish(registration.AppServices.GetRequiredService<IConnection>(), request, registration.Json, ct);
+            });
     }
 
     private RabbitMQPlugin With(PluginSettings changed) => new(Published, changed, Origin);

@@ -2,7 +2,7 @@ using Ogooreck.Assertions;
 
 namespace Ogooreck.API;
 
-/// <summary>One item of Given or When: a request, an attempt, an action or a publish step.</summary>
+/// <summary>One item of Given or When: a request, an attempt, an action, a publish or an append step.</summary>
 /// <example>
 /// <code>
 /// static TestStep PlaceOrder(Guid cartId) =&gt;
@@ -65,6 +65,21 @@ internal sealed class PublishStep(object[] messages): TestStep
                           $"{context.Step}: Publish(...) needs a publish function, but none is configured; configure it with Publishing((request, ct) => ...).");
         using var activity = StepActivity.Start(Kind, context.Traceparent);
         await publish(new PublishRequest(messages, context.Traceparent), ct);
+        return null;
+    }
+}
+
+internal sealed class AppendToStreamStep(object streamId, object[] events): TestStep
+{
+    internal override string Kind => "append to stream";
+
+    internal override async Task<HttpResponseMessage?> Run(HttpClient client, StepContext context, CancellationToken ct)
+    {
+        var append = context.AppendingToStream
+                     ?? throw new AssertionException(
+                         $"{context.Step}: AppendToStream(...) needs an append function, but none is configured; configure it with AppendingToStream((request, ct) => ...).");
+        using var activity = StepActivity.Start(Kind, context.Traceparent);
+        await append(new AppendToStreamRequest(streamId, events, context.Traceparent), ct);
         return null;
     }
 }

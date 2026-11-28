@@ -7,18 +7,22 @@ namespace Ogooreck.API;
 public sealed class StepContext
 {
     internal StepContext(IReadOnlyList<HttpResponseMessage> responses, string step, string traceparent,
-        Func<PublishRequest, CancellationToken, Task>? publishing, CancellationToken cancellationToken)
+        Func<PublishRequest, CancellationToken, Task>? publishing,
+        Func<AppendToStreamRequest, CancellationToken, Task>? appending, CancellationToken cancellationToken)
     {
         Responses = responses;
         Step = step;
         Traceparent = traceparent;
         Publishing = publishing;
+        AppendingToStream = appending;
         CancellationToken = cancellationToken;
     }
 
     internal string Step { get; }
 
     internal Func<PublishRequest, CancellationToken, Task>? Publishing { get; }
+
+    internal Func<AppendToStreamRequest, CancellationToken, Task>? AppendingToStream { get; }
 
     /// <summary>The step's W3C <c>traceparent</c>, with a trace id unique to this step. Pass it to the app so its messages are attributed to the step.</summary>
     /// <example>

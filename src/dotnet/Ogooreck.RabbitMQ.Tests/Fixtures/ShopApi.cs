@@ -9,6 +9,6 @@ public class ShopApi(RabbitMQBroker broker): ApiSpecification<Program>(
         .UseSetting("RabbitMQ:ConnectionString", broker.ConnectionString)
         .UseSetting("RabbitMQ:Exchange", "shop")
         .UseSetting("RabbitMQ:ShippingQueue", "shop-shipping")),
-    spec => spec.Use(Messaging.RabbitMQ));
+    spec => spec.Use(Messaging.RabbitMQ.PublishingTo("shop")));
 
 #endregion

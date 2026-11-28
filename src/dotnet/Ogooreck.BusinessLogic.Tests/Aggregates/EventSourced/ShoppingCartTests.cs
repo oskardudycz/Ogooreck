@@ -1,3 +1,5 @@
+#region EventSourcedShoppingCartTests
+
 using Ogooreck.BusinessLogic;
 using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Core;
 using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Pricing;
@@ -23,12 +25,15 @@ public class ShoppingCartTests
 
         public DummyProductPriceCalculator(decimal price) => this.price = price;
 
-        public IReadOnlyList<PricedProductItem> Calculate(params ProductItem[] productItems) =>
-            productItems.Select(pi => PricedProductItem.For(pi, price)).ToList();
+        public IReadOnlyList<PricedProductItem> Calculate(
+            params ProductItem[] productItems) =>
+            productItems.Select(pi => PricedProductItem.For(pi, price))
+                .ToList();
     }
 
     [Fact]
-    public void GivenNonExistingShoppingCart_WhenOpenWithValidParams_ThenSucceeds()
+    public void
+        GivenNonExistingShoppingCart_WhenOpenWithValidParams_ThenSucceeds()
     {
         var shoppingCartId = Guid.NewGuid();
         var clientId = Guid.NewGuid();
@@ -39,7 +44,8 @@ public class ShoppingCartTests
     }
 
     [Fact]
-    public void GivenOpenShoppingCart_WhenAddProductWithValidParams_ThenSucceeds()
+    public void
+        GivenOpenShoppingCart_WhenAddProductWithValidParams_ThenSucceeds()
     {
         var shoppingCartId = Guid.NewGuid();
 
@@ -49,7 +55,8 @@ public class ShoppingCartTests
 
         Spec.Given(ShoppingCartOpened(shoppingCartId))
             .When(cart => cart.AddProduct(priceCalculator, productItem))
-            .Then(new ProductAdded(shoppingCartId, PricedProductItem.For(productItem, price)));
+            .Then(new ProductAdded(shoppingCartId,
+                PricedProductItem.For(productItem, price)));
     }
 }
 
@@ -71,12 +78,17 @@ public static class ProductItemBuilder
         ProductItem.From(Guid.NewGuid(), Random.Next(1, 100));
 }
 
-public static class AggregateTestExtensions<TAggregate> where TAggregate : Aggregate
+public static class AggregateTestExtensions<TAggregate>
+    where TAggregate : Aggregate
 {
-    public static DecideResult<object, TAggregate> Handle(Handler<object, TAggregate> handle, TAggregate aggregate)
+    public static DecideResult<object, TAggregate> Handle(
+        Handler<object, TAggregate> handle, TAggregate aggregate)
     {
         var result = handle(aggregate);
         var updatedAggregate = result.NewState ?? aggregate;
-        return DecideResult.For(updatedAggregate, updatedAggregate.DequeueUncommittedEvents());
+        return DecideResult.For(updatedAggregate,
+            updatedAggregate.DequeueUncommittedEvents());
     }
 }
+
+#endregion

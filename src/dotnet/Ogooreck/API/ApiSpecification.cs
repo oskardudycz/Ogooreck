@@ -91,7 +91,7 @@ public partial class ApiSpecification
         request is RequestStep step
             ? new EventuallyStep(step)
             : throw new ArgumentException(
-                "Eventually(...) takes a Request(...) step; Attempt, Action, Publish and Eventually steps can't be re-sent.",
+                "Eventually(...) takes a Request(...) step; Attempt, Action, Publish, AppendToStream and Eventually steps can't be re-sent.",
                 nameof(request));
 
     /// <summary>Puts the messages on the app's bus through the function configured with <c>Publishing(...)</c>, as another module or system would.</summary>
@@ -101,6 +101,22 @@ public partial class ApiSpecification
     /// </code>
     /// </example>
     public static TestStep Publish(params object[] messages) => new PublishStep(messages);
+
+    /// <summary>Appends events to a stream through the function configured with <c>AppendingToStream(...)</c>. The Marten plugin configures it automatically.</summary>
+    /// <example>
+    /// <code>
+    /// api.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks"))).When(GetCart(cartId))
+    /// </code>
+    /// </example>
+    public static TestStep AppendToStream(Guid streamId, params object[] events) => new AppendToStreamStep(streamId, events);
+
+    /// <summary>Appends events to a string-identified stream through the function configured with <c>AppendingToStream(...)</c>.</summary>
+    /// <example>
+    /// <code>
+    /// api.Given(AppendToStream("cart-123", new ProductAdded("socks"))).When(GetCart("cart-123"))
+    /// </code>
+    /// </example>
+    public static TestStep AppendToStream(string streamId, params object[] events) => new AppendToStreamStep(streamId, events);
 
     /// <summary>Checks the When step's status, showing the body on failure, then each response check.</summary>
     /// <example>

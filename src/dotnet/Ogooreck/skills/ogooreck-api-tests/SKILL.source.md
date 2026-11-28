@@ -15,17 +15,13 @@ Ogooreck tests an app as a black box. Given steps are what the outside world did
 
 Usings:
 
-```csharp
-using Ogooreck.API;
-using static System.Net.HttpStatusCode;
-using static Ogooreck.API.ApiSpecification;
-```
+snippet: ApiUsings
 
 ## How to write a test
 
 1. Name the test after the business behavior, as the reader sees it: `PlacingAnOrder_ShipsIt`, `ConfirmingACart_WithAnOutdatedVersion_IsRejected`. Not after Ogooreck or the method it calls.
 2. Write each request once, as a step function in one class per module, and reuse it in Given and When.
-3. Set up state only through steps: `Request`, `Attempt` (a Given request that may fail), `Action` (code, such as advancing a fake clock) and `Publish` (a message from another system). Never write into the app's storage or call its services from a test.
+3. Set up state through steps: `Request`, `Attempt` (a Given request that may fail), `Action` (code, such as advancing a fake clock), `Publish` (a message from another system), or `AppendToStream` (events that establish stream history). Configure publishing and appending through the plugins or the specification's DI callbacks, then use those steps in the test.
 4. Give each test new ids (`Guid.NewGuid()`), so tests share one app and one database and run in parallel.
 5. Pass `TestContext.Current.CancellationToken` (xUnit v3) to `Then` and to each request.
 6. Never add `Task.Delay`, polling or retries. If the next step doesn't see a result, the app's consumer isn't caught up: add the plugin, or a catch-up of your own. Use `Eventually` only for an app with no idle signal.
@@ -80,9 +76,13 @@ snippet: MartenProjectionCatchUp
 
 Messages from other systems, and time:
 
+Wolverine configures `Publish(...)` automatically. Kafka and RabbitMQ configure it with `PublishingTo(...)`, using the app's producer or connection and inheriting the app's JSON options. Marten configures `AppendToStream(streamId, events...)` automatically. Use these steps in Given to establish state, or in When to test their effects. Given messages and events don't count in the When expectations.
+
 snippet: WolverinePublish
 
 snippet: WolverineAction
+
+To use an app service without writing another plugin, configure `api.With(spec => spec.PublishingWith<TPublisher>(...))` or `AppendingToStreamWith<TAppender>(...)`. The callback gets the service, the whole publish or append request with its trace context, and the cancellation token. Each step owns an async DI scope. The existing plugins still record and catch up; the callback owns native routing, batching and transactions.
 
 Only for an app with no idle signal:
 

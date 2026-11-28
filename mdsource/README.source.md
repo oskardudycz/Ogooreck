@@ -1,4 +1,5 @@
-[![Twitter Follow](https://img.shields.io/twitter/follow/oskar_at_net?style=social)](https://twitter.com/oskar_at_net) ![Github Actions](https://github.com/oskardudycz/Ogooreck/actions/workflows/dotnet-ci.yml/badge.svg?branch=main) [![blog](https://img.shields.io/badge/blog-event--driven.io-brightgreen)](https://event-driven.io/?utm_source=event_sourcing_net) [![blog](https://img.shields.io/badge/%F0%9F%9A%80-Architecture%20Weekly-important)](https://www.architecture-weekly.com/?utm_source=event_sourcing_net)
+[<img src="https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white" height="20px" />](https://www.linkedin.com/in/oskardudycz/) [![Github Sponsors](https://img.shields.io/static/v1?label=Sponsor&message=%E2%9D%A4&logo=GitHub&link=https://github.com/sponsors/event-driven-io)](https://github.com/sponsors/event-driven-io) [![blog](https://img.shields.io/badge/blog-event--driven.io-brightgreen)](https://event-driven.io/?utm_source=event_sourcing_nodejs) [![blog](https://img.shields.io/badge/%F0%9F%9A%80-Architecture%20Weekly-important)](https://www.architecture-weekly.com/?utm_source=event_sourcing_nodejs)
+![Github Actions](https://github.com/oskardudycz/Ogooreck/actions/workflows/dotnet-ci.yml/badge.svg?branch=main) [![blog](https://img.shields.io/badge/blog-event--driven.io-brightgreen)](https://event-driven.io/?utm_source=event_sourcing_net) [![blog](https://img.shields.io/badge/%F0%9F%9A%80-Architecture%20Weekly-important)](https://www.architecture-weekly.com/?utm_source=event_sourcing_net)
 [![Nuget Package](https://badgen.net/nuget/v/ogooreck)](https://www.nuget.org/packages/Ogooreck/)
 [![Nuget](https://img.shields.io/nuget/dt/ogooreck)](https://www.nuget.org/packages/Ogooreck/)
 
@@ -40,9 +41,7 @@ Feel free to [create an issue](https://github.com/oskardudycz/Ogooreck/issues/ne
 
 Ogooreck provides a set of helpers to set up business logic tests. It's recommended to add such using to your tests:
 
-```csharp
-using Ogooreck.BusinessLogic;
-```
+snippet: BusinessLogicUsings
 
 Read more in the [Testing business logic in Event Sourcing, and beyond!](https://event-driven.io/en/testing_event_sourcing/) article.
 
@@ -64,78 +63,7 @@ See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.FSharp.Tests/Decid
 
 You can use `HandlerSpecification` to run event-sourced command handling tests for pure functions and entities. See the example:
 
-```csharp
-using Ogooreck.BusinessLogic;
-
-namespace Ogooreck.BusinessLogic.Tests.Functions.EventSourced;
-
-using static IncidentEventsBuilder;
-using static IncidentService;
-
-public class IncidentTests
-{
-    private static readonly DateTimeOffset now = DateTimeOffset.UtcNow;
-
-    private static readonly Func<Incident, object, Incident> evolve =
-        (incident, @event) =>
-        {
-            return @event switch
-            {
-                IncidentLogged logged => Incident.Create(logged),
-                IncidentCategorised categorised => incident.Apply(categorised),
-                IncidentPrioritised prioritised => incident.Apply(prioritised),
-                AgentRespondedToIncident agentResponded => incident.Apply(agentResponded),
-                CustomerRespondedToIncident customerResponded => incident.Apply(customerResponded),
-                IncidentResolved resolved => incident.Apply(resolved),
-                ResolutionAcknowledgedByCustomer acknowledged => incident.Apply(acknowledged),
-                IncidentClosed closed => incident.Apply(closed),
-                _ => incident
-            };
-        };
-
-    private readonly HandlerSpecification<Incident> Spec = Specification.For<Incident>(evolve);
-
-    [Fact]
-    public void GivenNonExistingIncident_WhenOpenWithValidParams_ThenSucceeds()
-    {
-        var incidentId = Guid.NewGuid();
-        var customerId = Guid.NewGuid();
-        var contact = new Contact(ContactChannel.Email, EmailAddress: "john@doe.com");
-        var description = Guid.NewGuid().ToString();
-        var loggedBy = Guid.NewGuid();
-
-        Spec.Given()
-            .When(() => Handle(() => now, new LogIncident(incidentId, customerId, contact, description, loggedBy)))
-            .Then(new IncidentLogged(incidentId, customerId, contact, description, loggedBy, now));
-    }
-
-    [Fact]
-    public void GivenOpenIncident_WhenCategoriseWithValidParams_ThenSucceeds()
-    {
-        var incidentId = Guid.NewGuid();
-
-        var category = IncidentCategory.Database;
-        var categorisedBy = Guid.NewGuid();
-
-        Spec.Given(IncidentLogged(incidentId, now))
-            .When(incident => Handle(() => now, incident, new CategoriseIncident(incidentId, category, categorisedBy)))
-            .Then(new IncidentCategorised(incidentId, category, categorisedBy, now));
-    }
-}
-
-public static class IncidentEventsBuilder
-{
-    public static IncidentLogged IncidentLogged(Guid incidentId, DateTimeOffset now)
-    {
-        var customerId = Guid.NewGuid();
-        var contact = new Contact(ContactChannel.Email, EmailAddress: "john@doe.com");
-        var description = Guid.NewGuid().ToString();
-        var loggedBy = Guid.NewGuid();
-
-        return new IncidentLogged(incidentId, customerId, contact, description, loggedBy, now);
-    }
-}
-```
+snippet: EventSourcedIncidentTests
 
 See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/EventSourced/IncidentTests.cs).
 
@@ -143,63 +71,7 @@ See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/Ev
 
 You can use `HandlerSpecification` to run state-based command handling tests for pure functions and entities. See the example:
 
-```csharp
-using Ogooreck.BusinessLogic;
-
-namespace Ogooreck.BusinessLogic.Tests.Functions.StateBased;
-
-using static IncidentEventsBuilder;
-using static IncidentService;
-
-public class IncidentTests
-{
-    private static readonly DateTimeOffset now = DateTimeOffset.UtcNow;
-
-    private readonly HandlerSpecification<Incident> Spec = Specification.For<Incident>();
-
-    [Fact]
-    public void GivenNonExistingIncident_WhenOpenWithValidParams_ThenSucceeds()
-    {
-        var incidentId = Guid.NewGuid();
-        var customerId = Guid.NewGuid();
-        var contact = new Contact(ContactChannel.Email, EmailAddress: "john@doe.com");
-        var description = Guid.NewGuid().ToString();
-        var loggedBy = Guid.NewGuid();
-
-        Spec.Given()
-            .When(() => Handle(() => now, new LogIncident(incidentId, customerId, contact, description, loggedBy)))
-            .Then(new Incident(incidentId, customerId, contact, loggedBy, now, description));
-    }
-
-    [Fact]
-    public void GivenOpenIncident_WhenCategoriseWithValidParams_ThenSucceeds()
-    {
-        var incidentId = Guid.NewGuid();
-        var loggedIncident = LoggedIncident(incidentId, now);
-
-        var category = IncidentCategory.Database;
-        var categorisedBy = Guid.NewGuid();
-
-        Spec.Given(loggedIncident)
-            .When(incident => Handle(() => now, incident, new CategoriseIncident(incidentId, category, categorisedBy)))
-            .Then(loggedIncident with { Category = category });
-    }
-}
-
-public static class IncidentEventsBuilder
-{
-    public static Incident LoggedIncident(Guid incidentId, DateTimeOffset now)
-    {
-        var customerId = Guid.NewGuid();
-        var contact = new Contact(ContactChannel.Email, EmailAddress: "john@doe.com");
-        var description = Guid.NewGuid().ToString();
-        var loggedBy = Guid.NewGuid();
-
-        return new Incident(incidentId, customerId, contact, loggedBy, now, description);
-    }
-}
-
-```
+snippet: StateBasedIncidentTests
 
 See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/EventSourced/IncidentTests.cs).
 
@@ -208,90 +80,7 @@ See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/Ev
 
 You can use `HandlerSpecification` to run event-driven aggregat tests. See the example:
 
-```csharp
-using Ogooreck.BusinessLogic;
-using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Core;
-using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Pricing;
-using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Products;
-using Ogooreck.BusinessLogic.Tests.Functions.EventSourced;
-
-namespace Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced;
-
-using static ShoppingCartEventsBuilder;
-using static ProductItemBuilder;
-using static AggregateTestExtensions<ShoppingCart>;
-
-public class ShoppingCartTests
-{
-    private readonly Random random = new();
-
-    private readonly HandlerSpecification<ShoppingCart> Spec =
-        Specification.For<ShoppingCart>(Handle, ShoppingCart.Evolve);
-
-    private class DummyProductPriceCalculator: IProductPriceCalculator
-    {
-        private readonly decimal price;
-
-        public DummyProductPriceCalculator(decimal price) => this.price = price;
-
-        public IReadOnlyList<PricedProductItem> Calculate(params ProductItem[] productItems) =>
-            productItems.Select(pi => PricedProductItem.For(pi, price)).ToList();
-    }
-
-    [Fact]
-    public void GivenNonExistingShoppingCart_WhenOpenWithValidParams_ThenSucceeds()
-    {
-        var shoppingCartId = Guid.NewGuid();
-        var clientId = Guid.NewGuid();
-
-        Spec.Given()
-            .When(() => ShoppingCart.Open(shoppingCartId, clientId))
-            .Then(new ShoppingCartOpened(shoppingCartId, clientId));
-    }
-
-    [Fact]
-    public void GivenOpenShoppingCart_WhenAddProductWithValidParams_ThenSucceeds()
-    {
-        var shoppingCartId = Guid.NewGuid();
-
-        var productItem = ValidProductItem();
-        var price = random.Next(1, 1000);
-        var priceCalculator = new DummyProductPriceCalculator(price);
-
-        Spec.Given(ShoppingCartOpened(shoppingCartId))
-            .When(cart => cart.AddProduct(priceCalculator, productItem))
-            .Then(new ProductAdded(shoppingCartId, PricedProductItem.For(productItem, price)));
-    }
-}
-
-public static class ShoppingCartEventsBuilder
-{
-    public static ShoppingCartOpened ShoppingCartOpened(Guid shoppingCartId)
-    {
-        var clientId = Guid.NewGuid();
-
-        return new ShoppingCartOpened(shoppingCartId, clientId);
-    }
-}
-
-public static class ProductItemBuilder
-{
-    private static readonly Random Random = new();
-
-    public static ProductItem ValidProductItem() =>
-        ProductItem.From(Guid.NewGuid(), Random.Next(1, 100));
-}
-
-public static class AggregateTestExtensions<TAggregate> where TAggregate : Aggregate
-{
-    public static DecideResult<object, TAggregate> Handle(Handler<object, TAggregate> handle, TAggregate aggregate)
-    {
-        var result = handle(aggregate);
-        var updatedAggregate = result.NewState ?? aggregate;
-        return DecideResult.For(updatedAggregate, updatedAggregate.DequeueUncommittedEvents());
-    }
-}
-```
+snippet: EventSourcedShoppingCartTests
 
 See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.Tests/Aggregates/EventSourced/ShoppingCartTests.cs).
 
@@ -324,11 +113,7 @@ The packages target .NET 10 and .NET 11. The core package references no broker o
 
 Add these usings to your tests:
 
-```csharp
-using Ogooreck.API;
-using static System.Net.HttpStatusCode;
-using static Ogooreck.API.ApiSpecification;
-```
+snippet: ApiUsings
 
 ### The first test
 
@@ -342,6 +127,24 @@ snippet: ApiPostSample
 
 Pass a cancellation token to `Then`. xUnit v3 asks for it with analyzer xUnit1051, so the samples pass `TestContext.Current.CancellationToken`.
 
+### Setting up the app
+
+Each configuration call replaces its default, before the first step:
+
+| Setup | What it does |
+|---|---|
+| `IClassFixture<ApiSpecification<Program>>`, `ApiSpecification.For<Program>()` | Starts `WebApplicationFactory<Program>` on the first step. Telemetry in process, deadline 30 seconds. |
+| `For<Program>(factory => factory.WithWebHostBuilder(...))`, or a subclass passing it to the base constructor | Changes the host, for example its settings or services. |
+| `.Use(plugin)` | Adds a messaging tool or event store. Repeatable. |
+| `.Deadline(TimeSpan)` | How long an expectation or catch-up may wait before it fails. It only bounds failures. |
+| `.Clock(TimeProvider)`, `.Json(JsonSerializerOptions)`, `.Telemetry(source)` | The clock of the deadline, the JSON options of `Body` and built-in JSON publishing, and where traces and metrics come from (`TelemetrySources.Off` turns them off). |
+| `api.With(spec => ...)` | Another test setup on the same running app. |
+| `api.WithNewApp(spec => ...)` | A separate app, for a plugin that changes the app's services. |
+| `ApiSpecification.For(async () => address)` | An app that runs out of process, for example in Aspire. |
+| `ApiSpecification.For(host)` | A host you built yourself with `UseTestServer()`. |
+
+When a project uses one setup everywhere, write it once in a subclass, such as `ShopApi: ApiSpecification<Program>`, and share it through your test framework's fixtures: `IClassFixture`, a collection or assembly fixture, NUnit's `SetUpFixture` or MSTest's `AssemblyInitialize`.
+
 ### Requests as steps
 
 Write the requests of a module once, as step functions in one class, and reuse them in Given and When. Each test then reads as the scenario it checks:
@@ -351,6 +154,34 @@ snippet: ApiRequests
 The tests below share one app through the class fixture, and each test uses its own new ids, so they can run in parallel:
 
 snippet: ApiClassFixture
+
+### Scenarios
+
+Group several Given steps into an array named after the state they establish, and reuse it across tests. Here `cartWithTwoProducts` adds both products. `confirmedCart` extends that setup with confirmation. `Given(scenario, more...)` adds steps for one test; `Scenario(scenario, more...)` creates another reusable array:
+
+snippet: ApiScenario
+
+Each test gets its own ids and step arrays. The shared fixture reuses the running app; each test runs its own Given steps before its When step. A scenario can combine requests, `Publish(...)`, `AppendToStream(...)` and `Action(...)` steps.
+
+### Setting up with publish and append
+
+A Given step can call the API, publish messages, or append events directly to a stream. After each step, the configured plugins catch up before the next step runs. Messages and events from Given establish the setup; When expectations check only the When step's trace.
+
+`WolverinePlugin` configures `Publish(...)` automatically. Kafka and RabbitMQ configure publishing with `PublishingTo(...)`, using the app's DI producer or connection and its JSON options. `MartenPlugin` configures `AppendToStream(streamId, events...)` automatically. The [integration examples below](#messages-and-catching-up) show each plugin's setup.
+
+For Wolverine, publishing the setup events builds the view before the request reads it:
+
+snippet: WolverinePublishSetup
+
+For Marten, appending the setup events builds the projection before the request reads it:
+
+snippet: MartenAppendSetup
+
+Kafka and RabbitMQ can start a scenario by publishing an event from another system. When publication is the action under test, the causation check verifies that the resulting `ShipOrder` command was caused by the supplied event; it does not make a separate assertion that the test published its own input:
+
+snippet: KafkaPublishSetup
+
+snippet: RabbitMQPublishSetup
 
 ### GET
 
@@ -388,12 +219,6 @@ snippet: ApiErrors
 
 A failing Given request fails the test, saying which step failed, with its status and body. Wrap a Given request that may fail in `Attempt(...)`.
 
-### Scenarios
-
-Group the Given steps of a scenario into an array named after it, and reuse it across tests. `Given(scenario, more...)` and `Scenario(scenario, more...)` join an array with more steps:
-
-snippet: ApiScenario
-
 ### Redirects and pages
 
 Ogooreck doesn't follow redirects and keeps no cookies, so a test sees what the app answered:
@@ -426,6 +251,8 @@ snippet: WolverineShopApi
 
 snippet: WolverineExpectPublished
 
+The Wolverine plugin also configures `Publish(...)`, so setup can publish events directly. Catch-up waits for the handlers before the next step reads their result. The messages from Given don't count in the When expectations:
+
 #### Marten
 
 snippet: MartenPlugin
@@ -440,6 +267,10 @@ Catch-up waits for the async projections, so a read right after a write sees it:
 
 snippet: MartenProjectionCatchUp
 
+Use `AppendToStream(streamId, events...)` to set up a stream directly. `MartenPlugin` configures the append function: it opens a lightweight session on the app's store, writes the step's `traceparent` header, appends the events in order and saves them. It supports Guid and string stream ids, matching the app's Marten stream identity configuration. Projection catch-up runs after the append, so the next request sees the updated view:
+
+`AppendToStream(...)` also works as a When step, where `ExpectAppended(...)` checks the events it saved. Events appended in Given establish the setup and don't count as events appended by When.
+
 #### Kafka
 
 You add the plugin. `Decorating()` wraps the app's `IProducer` and `IConsumer` registrations, so nothing else is needed:
@@ -450,9 +281,13 @@ The specification points the sample app at the test broker through the app's own
 
 snippet: KafkaShopApi
 
-The When step places an order; the app's shipping consumer handles `OrderPlaced` and publishes `ShipOrder`. Catch-up waits until that consumer is back in `Consume` at the end offsets, so the exact check sees both messages, and the next step sees the order shipped:
+The When HTTP request places an order; the app publishes `OrderPlaced`, and its shipping consumer handles that event and publishes `ShipOrder`. Catch-up waits until that consumer is back in `Consume` at the end offsets, so the exact check sees both messages, and the next step sees the order shipped:
 
 snippet: KafkaCatchUp
+
+The specification above also calls `PublishingTo(topic)` so `Publish(...)` uses the app's registered producer. The built-in publisher accepts any message type and sends without a key by default. Use the `PublishingTo(topic, key)` overload when your app needs a Kafka key. The helper inherits the app's JSON options and writes the recommended message headers, including the step's `traceparent`, a new message id and its correlation id:
+
+JSON publishing supports string and UTF-8 byte-array values. It uses the app's request JSON options, or the specification's `Json(...)` override. Pass `json` or `headers` to `PublishingTo(...)` only when publishing needs different options, and configure the plugin's reader with matching `Json(...)` and `Headers(...)`. For other key or value types, use `PublishingTo(topic, key, value, headers)` on `KafkaPlugin<TKey, TValue>` and supply both conversion functions. The topic must already exist.
 
 #### RabbitMQ
 
@@ -467,6 +302,10 @@ snippet: RabbitMQShopApi
 Catch-up sends a probe through each queue the app consumes and waits until it comes back with no handler running:
 
 snippet: RabbitMQCatchUp
+
+The specification above calls `PublishingTo("shop")` so `Publish(...)` uses the app's registered connection. It publishes JSON using the app's request options, or the specification's `Json(...)` override, to that existing exchange. It uses the message type's name as the routing key and writes the recommended message headers with the step's trace context:
+
+Pass `routingKey`, `json` or `headers` to `PublishingTo(...)` when the app uses other conventions. Configure the reader's `Json(...)` and `Headers(...)` to match. The helper uses publisher confirms; the exchange and queue bindings must already exist.
 
 #### What each plugin waits for
 
@@ -486,11 +325,29 @@ A consumer the plugin can't wait for, such as a loop that hands messages to othe
 
 #### Messages from other systems, actions and time
 
-`Publish(...)` puts messages on the app's bus, as another module or system would. `Action(ctx => ...)` runs any code, such as advancing a fake clock:
+`Publish(...)` puts messages on the app's bus, as another module or system would. Wolverine configures publishing automatically; Kafka and RabbitMQ configure it with `PublishingTo(...)` as shown above. Use it in Given to establish state or in When to test how the app reacts. `Action(ctx => ...)` runs any code, such as advancing a fake clock:
 
 snippet: WolverinePublish
 
 snippet: WolverineAction
+
+#### Custom publishers and appenders
+
+Publishing and appending are core specification hooks, independent of the recording and catch-up plugins. Use `Publishing(...)` or `AppendingToStream(...)` with a function you already have. For a service registered in the app's DI container, `PublishingWith<TPublisher>(...)` and `AppendingToStreamWith<TAppender>(...)` resolve it in a new async scope per step and await its disposal after the step. `api.With(...)` overrides the existing function on the same running app.
+
+The callback receives the whole `PublishRequest` or `AppendToStreamRequest`, including the step's `Traceparent`, and the cancellation token. It controls batching, native message options, routing and append transactions. Core Ogooreck also provides `IEventStore`, an optional adapter with an `AppendToStream` operation. Marten registers its default adapter only when the app has not registered its own `IEventStore`. `AppendingToStreamWith<IEventStore>()` uses that contract without a callback. Stores with other interfaces use the callback overload and retain their native capabilities. The existing plugins still record the results and catch up after the step.
+
+Here `EventPublisher` is the sample app's own DI service. It takes the exchange and routing rules from the app's configuration, so the test doesn't repeat them:
+
+snippet: RabbitMQPublisherOverride
+
+The same hook works with the Kafka sample's publisher:
+
+snippet: KafkaPublisherOverride
+
+An appender override can use Marten's native session API while retaining the plugin's event recording and projection catch-up:
+
+snippet: MartenAppenderOverride
 
 #### Message headers
 
@@ -519,24 +376,6 @@ snippet: ApiTrace
 snippet: ApiMetric
 
 Measurements without a trace id can't be tied to a test: observable instruments, counters recorded outside any request's activity, and anything that arrives over OTLP. Filter them by a tag unique to the test, as the `cart.id` tag above, or run those tests serially.
-
-### Setting up the app
-
-Each configuration call replaces its default, before the first step:
-
-| Setup | What it does |
-|---|---|
-| `IClassFixture<ApiSpecification<Program>>`, `ApiSpecification.For<Program>()` | Starts `WebApplicationFactory<Program>` on the first step. Telemetry in process, deadline 30 seconds. |
-| `For<Program>(factory => factory.WithWebHostBuilder(...))`, or a subclass passing it to the base constructor | Changes the host, for example its settings or services. |
-| `.Use(plugin)` | Adds a messaging tool or event store. Repeatable. |
-| `.Deadline(TimeSpan)` | How long an expectation or catch-up may wait before it fails. It only bounds failures. |
-| `.Clock(TimeProvider)`, `.Json(JsonSerializerOptions)`, `.Telemetry(source)` | The clock of the deadline, the JSON options of `Body`, and where traces and metrics come from (`TelemetrySources.Off` turns them off). |
-| `api.With(spec => ...)` | Another test setup on the same running app. |
-| `api.WithNewApp(spec => ...)` | A separate app, for a plugin that changes the app's services. |
-| `ApiSpecification.For(async () => address)` | An app that runs out of process, for example in Aspire. |
-| `ApiSpecification.For(host)` | A host you built yourself with `UseTestServer()`. |
-
-When a project uses one setup everywhere, write it once in a subclass, such as `ShopApi: ApiSpecification<Program>`, and share it through your test framework's fixtures: `IClassFixture`, a collection or assembly fixture, NUnit's `SetUpFixture` or MSTest's `AssemblyInitialize`.
 
 ### Writing a plugin
 

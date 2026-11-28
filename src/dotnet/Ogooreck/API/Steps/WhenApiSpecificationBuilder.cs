@@ -165,7 +165,7 @@ public sealed class WhenApiSpecificationBuilder
                 {
                     return await step.Run(client,
                         new StepContext(responses.ToArray(), $"{phase} {step.Kind}", traceparent, settings.Publishing,
-                            token),
+                            settings.AppendingToStream, token),
                         token);
                 }
                 finally

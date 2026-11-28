@@ -31,4 +31,26 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
             .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
 
     #endregion
+
+    #region KafkaPublishSetup
+
+    [Fact]
+    public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
+        shop.Given(Publish(new OrderPlaced(cartId)))
+            .When(GetCart(cartId))
+            .Then([
+                ExpectResponse(OK, Body(new { cartId, shipped = true })),
+                ExpectNothingPublished()
+            ], ct);
+
+    [Fact]
+    public Task PublishingAnOrder_ProducesTheShippingCommand() =>
+        shop.Given()
+            .When(Publish(new OrderPlaced(cartId)))
+            .Then([
+                ExpectCausation(Published(new OrderPlaced(cartId),
+                    Sent(new ShipOrder(cartId))))
+            ], ct);
+
+    #endregion
 }

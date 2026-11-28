@@ -41,9 +41,13 @@ Feel free to [create an issue](https://github.com/oskardudycz/Ogooreck/issues/ne
 
 Ogooreck provides a set of helpers to set up business logic tests. It's recommended to add such using to your tests:
 
-```csharp
+<!-- snippet: BusinessLogicUsings -->
+<a id='snippet-BusinessLogicUsings'></a>
+```cs
 using Ogooreck.BusinessLogic;
 ```
+<sup><a href='/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/EventSourced/IncidentTests.cs#L3-L7' title='Snippet source file'>snippet source</a> | <a href='#snippet-BusinessLogicUsings' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
 
 Read more in the [Testing business logic in Event Sourcing, and beyond!](https://event-driven.io/en/testing_event_sourcing/) article.
 
@@ -274,7 +278,9 @@ See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.FSharp.Tests/Decid
 
 You can use `HandlerSpecification` to run event-sourced command handling tests for pure functions and entities. See the example:
 
-```csharp
+<!-- snippet: EventSourcedIncidentTests -->
+<a id='snippet-EventSourcedIncidentTests'></a>
+```cs
 using Ogooreck.BusinessLogic;
 
 namespace Ogooreck.BusinessLogic.Tests.Functions.EventSourced;
@@ -294,29 +300,37 @@ public class IncidentTests
                 IncidentLogged logged => Incident.Create(logged),
                 IncidentCategorised categorised => incident.Apply(categorised),
                 IncidentPrioritised prioritised => incident.Apply(prioritised),
-                AgentRespondedToIncident agentResponded => incident.Apply(agentResponded),
-                CustomerRespondedToIncident customerResponded => incident.Apply(customerResponded),
+                AgentRespondedToIncident agentResponded =>
+                    incident.Apply(agentResponded),
+                CustomerRespondedToIncident customerResponded =>
+                    incident.Apply(customerResponded),
                 IncidentResolved resolved => incident.Apply(resolved),
-                ResolutionAcknowledgedByCustomer acknowledged => incident.Apply(acknowledged),
+                ResolutionAcknowledgedByCustomer acknowledged =>
+                    incident.Apply(acknowledged),
                 IncidentClosed closed => incident.Apply(closed),
                 _ => incident
             };
         };
 
-    private readonly HandlerSpecification<Incident> Spec = Specification.For<Incident>(evolve);
+    private readonly HandlerSpecification<Incident> Spec =
+        Specification.For<Incident>(evolve);
 
     [Fact]
     public void GivenNonExistingIncident_WhenOpenWithValidParams_ThenSucceeds()
     {
         var incidentId = Guid.NewGuid();
         var customerId = Guid.NewGuid();
-        var contact = new Contact(ContactChannel.Email, EmailAddress: "john@doe.com");
+        var contact = new Contact(ContactChannel.Email,
+            EmailAddress: "john@doe.com");
         var description = Guid.NewGuid().ToString();
         var loggedBy = Guid.NewGuid();
 
         Spec.Given()
-            .When(() => Handle(() => now, new LogIncident(incidentId, customerId, contact, description, loggedBy)))
-            .Then(new IncidentLogged(incidentId, customerId, contact, description, loggedBy, now));
+            .When(() => Handle(() => now,
+                new LogIncident(incidentId, customerId, contact,
+                    description, loggedBy)))
+            .Then(new IncidentLogged(incidentId, customerId, contact,
+                description, loggedBy, now));
     }
 
     [Fact]
@@ -328,24 +342,31 @@ public class IncidentTests
         var categorisedBy = Guid.NewGuid();
 
         Spec.Given(IncidentLogged(incidentId, now))
-            .When(incident => Handle(() => now, incident, new CategoriseIncident(incidentId, category, categorisedBy)))
-            .Then(new IncidentCategorised(incidentId, category, categorisedBy, now));
+            .When(incident => Handle(() => now, incident,
+                new CategoriseIncident(incidentId, category, categorisedBy)))
+            .Then(new IncidentCategorised(incidentId, category,
+                categorisedBy, now));
     }
 }
 
 public static class IncidentEventsBuilder
 {
-    public static IncidentLogged IncidentLogged(Guid incidentId, DateTimeOffset now)
+    public static IncidentLogged IncidentLogged(Guid incidentId,
+        DateTimeOffset now)
     {
         var customerId = Guid.NewGuid();
-        var contact = new Contact(ContactChannel.Email, EmailAddress: "john@doe.com");
+        var contact = new Contact(ContactChannel.Email,
+            EmailAddress: "john@doe.com");
         var description = Guid.NewGuid().ToString();
         var loggedBy = Guid.NewGuid();
 
-        return new IncidentLogged(incidentId, customerId, contact, description, loggedBy, now);
+        return new IncidentLogged(incidentId, customerId, contact,
+            description, loggedBy, now);
     }
 }
 ```
+<sup><a href='/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/EventSourced/IncidentTests.cs#L1-L91' title='Snippet source file'>snippet source</a> | <a href='#snippet-EventSourcedIncidentTests' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
 
 See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/EventSourced/IncidentTests.cs).
 
@@ -353,7 +374,9 @@ See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/Ev
 
 You can use `HandlerSpecification` to run state-based command handling tests for pure functions and entities. See the example:
 
-```csharp
+<!-- snippet: StateBasedIncidentTests -->
+<a id='snippet-StateBasedIncidentTests'></a>
+```cs
 using Ogooreck.BusinessLogic;
 
 namespace Ogooreck.BusinessLogic.Tests.Functions.StateBased;
@@ -365,20 +388,25 @@ public class IncidentTests
 {
     private static readonly DateTimeOffset now = DateTimeOffset.UtcNow;
 
-    private readonly HandlerSpecification<Incident> Spec = Specification.For<Incident>();
+    private readonly HandlerSpecification<Incident> Spec =
+        Specification.For<Incident>();
 
     [Fact]
     public void GivenNonExistingIncident_WhenOpenWithValidParams_ThenSucceeds()
     {
         var incidentId = Guid.NewGuid();
         var customerId = Guid.NewGuid();
-        var contact = new Contact(ContactChannel.Email, EmailAddress: "john@doe.com");
+        var contact = new Contact(ContactChannel.Email,
+            EmailAddress: "john@doe.com");
         var description = Guid.NewGuid().ToString();
         var loggedBy = Guid.NewGuid();
 
         Spec.Given()
-            .When(() => Handle(() => now, new LogIncident(incidentId, customerId, contact, description, loggedBy)))
-            .Then(new Incident(incidentId, customerId, contact, loggedBy, now, description));
+            .When(() => Handle(() => now,
+                new LogIncident(incidentId, customerId, contact,
+                    description, loggedBy)))
+            .Then(new Incident(incidentId, customerId, contact, loggedBy,
+                now, description));
     }
 
     [Fact]
@@ -391,7 +419,8 @@ public class IncidentTests
         var categorisedBy = Guid.NewGuid();
 
         Spec.Given(loggedIncident)
-            .When(incident => Handle(() => now, incident, new CategoriseIncident(incidentId, category, categorisedBy)))
+            .When(incident => Handle(() => now, incident,
+                new CategoriseIncident(incidentId, category, categorisedBy)))
             .Then(loggedIncident with { Category = category });
     }
 }
@@ -401,15 +430,18 @@ public static class IncidentEventsBuilder
     public static Incident LoggedIncident(Guid incidentId, DateTimeOffset now)
     {
         var customerId = Guid.NewGuid();
-        var contact = new Contact(ContactChannel.Email, EmailAddress: "john@doe.com");
+        var contact = new Contact(ContactChannel.Email,
+            EmailAddress: "john@doe.com");
         var description = Guid.NewGuid().ToString();
         var loggedBy = Guid.NewGuid();
 
-        return new Incident(incidentId, customerId, contact, loggedBy, now, description);
+        return new Incident(incidentId, customerId, contact, loggedBy,
+            now, description);
     }
 }
-
 ```
+<sup><a href='/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/StateBased/IncidentTests.cs#L1-L66' title='Snippet source file'>snippet source</a> | <a href='#snippet-StateBasedIncidentTests' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
 
 See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/EventSourced/IncidentTests.cs).
 
@@ -418,7 +450,9 @@ See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.Tests/Functions/Ev
 
 You can use `HandlerSpecification` to run event-driven aggregat tests. See the example:
 
-```csharp
+<!-- snippet: EventSourcedShoppingCartTests -->
+<a id='snippet-EventSourcedShoppingCartTests'></a>
+```cs
 using Ogooreck.BusinessLogic;
 using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Core;
 using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Pricing;
@@ -427,9 +461,9 @@ using Ogooreck.BusinessLogic.Tests.Functions.EventSourced;
 
 namespace Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced;
 
-using static ShoppingCartEventsBuilder;
-using static ProductItemBuilder;
 using static AggregateTestExtensions<ShoppingCart>;
+using static ProductItemBuilder;
+using static ShoppingCartEventsBuilder;
 
 public class ShoppingCartTests
 {
@@ -444,12 +478,15 @@ public class ShoppingCartTests
 
         public DummyProductPriceCalculator(decimal price) => this.price = price;
 
-        public IReadOnlyList<PricedProductItem> Calculate(params ProductItem[] productItems) =>
-            productItems.Select(pi => PricedProductItem.For(pi, price)).ToList();
+        public IReadOnlyList<PricedProductItem> Calculate(
+            params ProductItem[] productItems) =>
+            productItems.Select(pi => PricedProductItem.For(pi, price))
+                .ToList();
     }
 
     [Fact]
-    public void GivenNonExistingShoppingCart_WhenOpenWithValidParams_ThenSucceeds()
+    public void
+        GivenNonExistingShoppingCart_WhenOpenWithValidParams_ThenSucceeds()
     {
         var shoppingCartId = Guid.NewGuid();
         var clientId = Guid.NewGuid();
@@ -460,7 +497,8 @@ public class ShoppingCartTests
     }
 
     [Fact]
-    public void GivenOpenShoppingCart_WhenAddProductWithValidParams_ThenSucceeds()
+    public void
+        GivenOpenShoppingCart_WhenAddProductWithValidParams_ThenSucceeds()
     {
         var shoppingCartId = Guid.NewGuid();
 
@@ -470,7 +508,8 @@ public class ShoppingCartTests
 
         Spec.Given(ShoppingCartOpened(shoppingCartId))
             .When(cart => cart.AddProduct(priceCalculator, productItem))
-            .Then(new ProductAdded(shoppingCartId, PricedProductItem.For(productItem, price)));
+            .Then(new ProductAdded(shoppingCartId,
+                PricedProductItem.For(productItem, price)));
     }
 }
 
@@ -492,16 +531,21 @@ public static class ProductItemBuilder
         ProductItem.From(Guid.NewGuid(), Random.Next(1, 100));
 }
 
-public static class AggregateTestExtensions<TAggregate> where TAggregate : Aggregate
+public static class AggregateTestExtensions<TAggregate>
+    where TAggregate : Aggregate
 {
-    public static DecideResult<object, TAggregate> Handle(Handler<object, TAggregate> handle, TAggregate aggregate)
+    public static DecideResult<object, TAggregate> Handle(
+        Handler<object, TAggregate> handle, TAggregate aggregate)
     {
         var result = handle(aggregate);
         var updatedAggregate = result.NewState ?? aggregate;
-        return DecideResult.For(updatedAggregate, updatedAggregate.DequeueUncommittedEvents());
+        return DecideResult.For(updatedAggregate,
+            updatedAggregate.DequeueUncommittedEvents());
     }
 }
 ```
+<sup><a href='/src/dotnet/Ogooreck.BusinessLogic.Tests/Aggregates/EventSourced/ShoppingCartTests.cs#L1-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-EventSourcedShoppingCartTests' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
 
 See full sample in [tests](/src/dotnet/Ogooreck.BusinessLogic.Tests/Aggregates/EventSourced/ShoppingCartTests.cs).
 
@@ -623,11 +667,16 @@ The packages target .NET 10 and .NET 11. The core package references no broker o
 
 Add these usings to your tests:
 
-```csharp
+<!-- snippet: ApiUsings -->
+<a id='snippet-ApiUsings'></a>
+```cs
 using Ogooreck.API;
+using Xunit;
 using static System.Net.HttpStatusCode;
 using static Ogooreck.API.ApiSpecification;
 ```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/API/Responses/ApiTests.cs#L2-L9' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiUsings' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
 
 ### The first test
 
@@ -646,7 +695,7 @@ public Task GetProducts()
         .Then([ExpectResponse(OK)], ct);
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/API/Responses/ApiTests.cs#L14-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiGetSample' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/API/Responses/ApiTests.cs#L18-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiGetSample' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A request step is a plain function of `HttpClient`, so there is no request DSL to learn:
@@ -666,10 +715,28 @@ public Task RegisterProduct()
             Location(l => l.StartsWith("/api/products/")))], ct);
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/API/Responses/ApiTests.cs#L29-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiPostSample' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/API/Responses/ApiTests.cs#L33-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiPostSample' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Pass a cancellation token to `Then`. xUnit v3 asks for it with analyzer xUnit1051, so the samples pass `TestContext.Current.CancellationToken`.
+
+### Setting up the app
+
+Each configuration call replaces its default, before the first step:
+
+| Setup | What it does |
+|---|---|
+| `IClassFixture<ApiSpecification<Program>>`, `ApiSpecification.For<Program>()` | Starts `WebApplicationFactory<Program>` on the first step. Telemetry in process, deadline 30 seconds. |
+| `For<Program>(factory => factory.WithWebHostBuilder(...))`, or a subclass passing it to the base constructor | Changes the host, for example its settings or services. |
+| `.Use(plugin)` | Adds a messaging tool or event store. Repeatable. |
+| `.Deadline(TimeSpan)` | How long an expectation or catch-up may wait before it fails. It only bounds failures. |
+| `.Clock(TimeProvider)`, `.Json(JsonSerializerOptions)`, `.Telemetry(source)` | The clock of the deadline, the JSON options of `Body` and built-in JSON publishing, and where traces and metrics come from (`TelemetrySources.Off` turns them off). |
+| `api.With(spec => ...)` | Another test setup on the same running app. |
+| `api.WithNewApp(spec => ...)` | A separate app, for a plugin that changes the app's services. |
+| `ApiSpecification.For(async () => address)` | An app that runs out of process, for example in Aspire. |
+| `ApiSpecification.For(host)` | A host you built yourself with `UseTestServer()`. |
+
+When a project uses one setup everywhere, write it once in a subclass, such as `ShopApi: ApiSpecification<Program>`, and share it through your test framework's fixtures: `IClassFixture`, a collection or assembly fixture, NUnit's `SetUpFixture` or MSTest's `AssemblyInitialize`.
 
 ### Requests as steps
 
@@ -736,6 +803,163 @@ public class CartsApiTests(ApiSpecification<Program> api)
         TestContext.Current.CancellationToken;
 ```
 <sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L9-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiClassFixture' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+### Scenarios
+
+Group several Given steps into an array named after the state they establish, and reuse it across tests. Here `cartWithTwoProducts` adds both products. `confirmedCart` extends that setup with confirmation. `Given(scenario, more...)` adds steps for one test; `Scenario(scenario, more...)` creates another reusable array:
+
+<!-- snippet: ApiScenario -->
+<a id='snippet-ApiScenario'></a>
+```cs
+public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
+{
+    private readonly ApiSpecification<Program> api;
+    private readonly Guid cartId = Guid.NewGuid();
+    private readonly TestStep[] cartWithTwoProducts;
+    private readonly TestStep[] confirmedCart;
+    private readonly CancellationToken ct =
+        TestContext.Current.CancellationToken;
+
+    public CartScenarioTests(ApiSpecification<Program> api)
+    {
+        this.api = api;
+        cartWithTwoProducts =
+        [
+            AddProduct(cartId, "socks"),
+            AddProduct(cartId, "shoes")
+        ];
+        confirmedCart = Scenario(cartWithTwoProducts,
+            ConfirmCart(cartId, version: 2));
+    }
+
+    [Fact]
+    public Task ConfirmingACart_ClosesIt() =>
+        api.Given(cartWithTwoProducts)
+            .When(ConfirmCart(cartId, version: 2))
+            .Then([ExpectResponse(NoContent)], ct);
+
+    [Fact]
+    public Task RemovingAProduct_LeavesTheOtherProduct() =>
+        api.Given(cartWithTwoProducts,
+                RemoveProduct(cartId, "socks", version: 2))
+            .When(GetCart(cartId))
+            .Then([ExpectResponse(OK,
+                Body(new { products = new[] { "shoes" } }))], ct);
+
+    [Fact]
+    public Task PlacingAnOrder_ForAConfirmedCart_IsAConflict() =>
+        api.Given(confirmedCart)
+            .When(PlaceOrder(cartId))
+            .Then([ExpectError(Conflict,
+                new { title = "Cart already closed" })], ct);
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartScenarioTests.cs#L9-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiScenario' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Each test gets its own ids and step arrays. The shared fixture reuses the running app; each test runs its own Given steps before its When step. A scenario can combine requests, `Publish(...)`, `AppendToStream(...)` and `Action(...)` steps.
+
+### Setting up with publish and append
+
+A Given step can call the API, publish messages, or append events directly to a stream. After each step, the configured plugins catch up before the next step runs. Messages and events from Given establish the setup; When expectations check only the When step's trace.
+
+`WolverinePlugin` configures `Publish(...)` automatically. Kafka and RabbitMQ configure publishing with `PublishingTo(...)`, using the app's DI producer or connection and its JSON options. `MartenPlugin` configures `AppendToStream(streamId, events...)` automatically. The [integration examples below](#messages-and-catching-up) show each plugin's setup.
+
+For Wolverine, publishing the setup events builds the view before the request reads it:
+
+<!-- snippet: WolverinePublishSetup -->
+<a id='snippet-WolverinePublishSetup'></a>
+```cs
+[Fact]
+public Task PublishedProducts_AppearInTheCartView() =>
+    api.Given(Publish(
+            new ProductAdded(cartId, "socks"),
+            new ProductAdded(cartId, "shoes")))
+        .When(GetCart(cartId))
+        .Then([
+            ExpectResponse(OK,
+                Body(new { products = new[] { "socks", "shoes" } })),
+            ExpectNothingPublished()
+        ], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L47-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePublishSetup' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+For Marten, appending the setup events builds the projection before the request reads it:
+
+<!-- snippet: MartenAppendSetup -->
+<a id='snippet-MartenAppendSetup'></a>
+```cs
+[Fact]
+public Task AppendedProducts_AppearInTheCartProjection() =>
+    shop.Given(AppendToStream(cartId,
+            new ProductAdded(cartId, "socks"),
+            new ProductAdded(cartId, "shoes")))
+        .When(GetCart(cartId))
+        .Then([
+            ExpectResponse(OK,
+                Body(new { products = new[] { "socks", "shoes" } })),
+            ExpectNothingAppended()
+        ], ct);
+
+[Fact]
+public Task PlacingAnOrder_AfterAppendingProducts_AppendsOnlyTheOrder() =>
+    shop.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
+        .When(PlaceOrder(cartId))
+        .Then([ExpectAppended(new OrderPlaced(cartId))], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Orders/EventSetupTests.cs#L38-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenAppendSetup' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Kafka and RabbitMQ can start a scenario by publishing an event from another system. When publication is the action under test, the causation check verifies that the resulting `ShipOrder` command was caused by the supplied event; it does not make a separate assertion that the test published its own input:
+
+<!-- snippet: KafkaPublishSetup -->
+<a id='snippet-KafkaPublishSetup'></a>
+```cs
+[Fact]
+public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
+    shop.Given(Publish(new OrderPlaced(cartId)))
+        .When(GetCart(cartId))
+        .Then([
+            ExpectResponse(OK, Body(new { cartId, shipped = true })),
+            ExpectNothingPublished()
+        ], ct);
+
+[Fact]
+public Task PublishingAnOrder_ProducesTheShippingCommand() =>
+    shop.Given()
+        .When(Publish(new OrderPlaced(cartId)))
+        .Then([
+            ExpectCausation(Published(new OrderPlaced(cartId),
+                Sent(new ShipOrder(cartId))))
+        ], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Shipping/ShippingApiTests.cs#L35-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaPublishSetup' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: RabbitMQPublishSetup -->
+<a id='snippet-RabbitMQPublishSetup'></a>
+```cs
+[Fact]
+public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
+    shop.Given(Publish(new OrderPlaced(orderId)))
+        .When(GetOrder(orderId))
+        .Then([
+            ExpectResponse(OK, Body(new { status = "Shipped" })),
+            ExpectNothingPublished()
+        ], ct);
+
+[Fact]
+public Task PublishingAnOrder_ProducesTheShippingCommand() =>
+    shop.Given()
+        .When(Publish(new OrderPlaced(orderId)))
+        .Then([
+            ExpectCausation(Published(new OrderPlaced(orderId),
+                Sent(new ShipOrder(orderId))))
+        ], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Shipping/ShippingApiTests.cs#L35-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQPublishSetup' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### GET
@@ -853,28 +1077,6 @@ public Task GettingAnUnknownCart_IsNotFound() =>
 
 A failing Given request fails the test, saying which step failed, with its status and body. Wrap a Given request that may fail in `Attempt(...)`.
 
-### Scenarios
-
-Group the Given steps of a scenario into an array named after it, and reuse it across tests. `Given(scenario, more...)` and `Scenario(scenario, more...)` join an array with more steps:
-
-<!-- snippet: ApiScenario -->
-<a id='snippet-ApiScenario'></a>
-```cs
-[Fact]
-public Task PlacingAnOrder_ForAConfirmedCart_IsAConflict()
-{
-    TestStep[] confirmedCart =
-        [AddProduct(cartId, "socks"), ConfirmCart(cartId, version: 1)];
-
-    return api.Given(confirmedCart)
-        .When(PlaceOrder(cartId))
-        .Then([ExpectError(Conflict, new { title = "Cart already closed" })],
-            ct);
-}
-```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L100-L114' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiScenario' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
 ### Redirects and pages
 
 Ogooreck doesn't follow redirects and keeps no cookies, so a test sees what the app answered:
@@ -894,7 +1096,7 @@ public Task OrderPage_ShowsThatTheOrderWasPlaced() =>
         .When(GetOrderPage(cartId))
         .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L116-L130' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L100-L114' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Satisfying(response => ...)` runs your own check on the response.
@@ -920,11 +1122,10 @@ What you set up is small, and the same for each plugin:
 ```cs
 public static class Messaging
 {
-    public static readonly WolverinePlugin Wolverine = new WolverinePlugin()
-        .MessageTypes(type => type.Namespace == typeof(OrderPlaced).Namespace);
+    public static readonly WolverinePlugin Wolverine = new();
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/Messaging.cs#L6-L14' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePlugin' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/Messaging.cs#L5-L12' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePlugin' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The specification uses the plugin, and a [fake clock plugin](#writing-a-plugin) for the tests that move time:
@@ -934,16 +1135,12 @@ The specification uses the plugin, and a [fake clock plugin](#writing-a-plugin) 
 ```cs
 public class ShopApi: ApiSpecification<Program>
 {
-    public ShopApi()
-        : base(spec => spec
-            .Use(Messaging.Wolverine)
-            .Use(((ShopApi)spec).AppClock))
-    { }
+    public ShopApi() => Use(Messaging.Wolverine).Use(AppClock);
 
     public FakeClock AppClock { get; } = new();
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/ShopApi.cs#L5-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineShopApi' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/ShopApi.cs#L5-L14' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineShopApi' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: WolverineExpectPublished -->
@@ -975,8 +1172,10 @@ public Task ViewingACart_PublishesNothing() =>
         .When(GetCart(cartId))
         .Then([ExpectResponse(OK), ExpectNothingPublished()], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L16-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineExpectPublished' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L17-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineExpectPublished' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+The Wolverine plugin also configures `Publish(...)`, so setup can publish events directly. Catch-up waits for the handlers before the next step reads their result. The messages from Given don't count in the When expectations:
 
 #### Marten
 
@@ -1041,6 +1240,10 @@ public Task AddingAProduct_ShowsItInTheCartProjection() =>
 <sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Orders/OrdersApiTests.cs#L34-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenProjectionCatchUp' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+Use `AppendToStream(streamId, events...)` to set up a stream directly. `MartenPlugin` configures the append function: it opens a lightweight session on the app's store, writes the step's `traceparent` header, appends the events in order and saves them. It supports Guid and string stream ids, matching the app's Marten stream identity configuration. Projection catch-up runs after the append, so the next request sees the updated view:
+
+`AppendToStream(...)` also works as a When step, where `ExpectAppended(...)` checks the events it saved. Events appended in Given establish the setup and don't count as events appended by When.
+
 #### Kafka
 
 You add the plugin. `Decorating()` wraps the app's `IProducer` and `IConsumer` registrations, so nothing else is needed:
@@ -1070,15 +1273,15 @@ public class ShopApi(KafkaBroker broker): ApiSpecification<Program>(
         .UseSetting("Kafka:Topic", Topic)
         .UseSetting("Kafka:ShippingGroupId", "shop-shipping")
         .UseSetting("Kafka:Consumer:fetch.wait.max.ms", "10")),
-    spec => spec.Use(Messaging.Kafka))
+    spec => spec.Use(Messaging.Kafka.PublishingTo(Topic)))
 {
     public const string Topic = "shop";
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Fixtures/ShopApi.cs#L5-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaShopApi' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Fixtures/ShopApi.cs#L6-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaShopApi' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The When step places an order; the app's shipping consumer handles `OrderPlaced` and publishes `ShipOrder`. Catch-up waits until that consumer is back in `Consume` at the end offsets, so the exact check sees both messages, and the next step sees the order shipped:
+The When HTTP request places an order; the app publishes `OrderPlaced`, and its shipping consumer handles that event and publishes `ShipOrder`. Catch-up waits until that consumer is back in `Consume` at the end offsets, so the exact check sees both messages, and the next step sees the order shipped:
 
 <!-- snippet: KafkaCatchUp -->
 <a id='snippet-KafkaCatchUp'></a>
@@ -1101,6 +1304,10 @@ public Task AfterPlacingAnOrder_TheCartShowsItShipped() =>
 ```
 <sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Shipping/ShippingApiTests.cs#L15-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaCatchUp' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+The specification above also calls `PublishingTo(topic)` so `Publish(...)` uses the app's registered producer. The built-in publisher accepts any message type and sends without a key by default. Use the `PublishingTo(topic, key)` overload when your app needs a Kafka key. The helper inherits the app's JSON options and writes the recommended message headers, including the step's `traceparent`, a new message id and its correlation id:
+
+JSON publishing supports string and UTF-8 byte-array values. It uses the app's request JSON options, or the specification's `Json(...)` override. Pass `json` or `headers` to `PublishingTo(...)` only when publishing needs different options, and configure the plugin's reader with matching `Json(...)` and `Headers(...)`. For other key or value types, use `PublishingTo(topic, key, value, headers)` on `KafkaPlugin<TKey, TValue>` and supply both conversion functions. The topic must already exist.
 
 #### RabbitMQ
 
@@ -1128,7 +1335,7 @@ public class ShopApi(RabbitMQBroker broker): ApiSpecification<Program>(
         .UseSetting("RabbitMQ:ConnectionString", broker.ConnectionString)
         .UseSetting("RabbitMQ:Exchange", "shop")
         .UseSetting("RabbitMQ:ShippingQueue", "shop-shipping")),
-    spec => spec.Use(Messaging.RabbitMQ));
+    spec => spec.Use(Messaging.RabbitMQ.PublishingTo("shop")));
 ```
 <sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Fixtures/ShopApi.cs#L5-L14' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQShopApi' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -1157,6 +1364,10 @@ public Task AfterPlacingAnOrder_TheOrderIsShipped() =>
 <sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Shipping/ShippingApiTests.cs#L15-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQCatchUp' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+The specification above calls `PublishingTo("shop")` so `Publish(...)` uses the app's registered connection. It publishes JSON using the app's request options, or the specification's `Json(...)` override, to that existing exchange. It uses the message type's name as the routing key and writes the recommended message headers with the step's trace context:
+
+Pass `routingKey`, `json` or `headers` to `PublishingTo(...)` when the app uses other conventions. Configure the reader's `Json(...)` and `Headers(...)` to match. The helper uses publisher confirms; the exchange and queue bindings must already exist.
+
 #### What each plugin waits for
 
 | Plugin | Catches up when |
@@ -1175,7 +1386,7 @@ A consumer the plugin can't wait for, such as a loop that hands messages to othe
 
 #### Messages from other systems, actions and time
 
-`Publish(...)` puts messages on the app's bus, as another module or system would. `Action(ctx => ...)` runs any code, such as advancing a fake clock:
+`Publish(...)` puts messages on the app's bus, as another module or system would. Wolverine configures publishing automatically; Kafka and RabbitMQ configure it with `PublishingTo(...)` as shown above. Use it in Given to establish state or in When to test how the app reacts. `Action(ctx => ...)` runs any code, such as advancing a fake clock:
 
 <!-- snippet: WolverinePublish -->
 <a id='snippet-WolverinePublish'></a>
@@ -1184,9 +1395,10 @@ A consumer the plugin can't wait for, such as a loop that hands messages to othe
 public Task ConfirmedPayment_MarksTheOrderPaid() =>
     api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
         .When(Publish(new PaymentConfirmed(cartId)))
-        .Then([ExpectPublished(new OrderPaid(cartId))], ct);
+        .Then([ExpectCausation(Published(new PaymentConfirmed(cartId),
+            Published(new OrderPaid(cartId))))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L46-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePublish' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L63-L72' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePublish' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: WolverineAction -->
@@ -1203,10 +1415,105 @@ public async Task AnAbandonedCart_ExpiresAfterADay()
             shop.AppClock.Advance(TimeSpan.FromDays(1));
             return Task.CompletedTask;
         }))
-        .Then([ExpectPublished(new CartExpired(cartId))], ct);
+        .Then([ExpectPublished(
+            new ExpireCart(cartId), new CartExpired(cartId))], ct);
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L56-L72' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineAction' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L74-L91' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineAction' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+#### Custom publishers and appenders
+
+Publishing and appending are core specification hooks, independent of the recording and catch-up plugins. Use `Publishing(...)` or `AppendingToStream(...)` with a function you already have. For a service registered in the app's DI container, `PublishingWith<TPublisher>(...)` and `AppendingToStreamWith<TAppender>(...)` resolve it in a new async scope per step and await its disposal after the step. `api.With(...)` overrides the existing function on the same running app.
+
+The callback receives the whole `PublishRequest` or `AppendToStreamRequest`, including the step's `Traceparent`, and the cancellation token. It controls batching, native message options, routing and append transactions. Core Ogooreck also provides `IEventStore`, an optional adapter with an `AppendToStream` operation. Marten registers its default adapter only when the app has not registered its own `IEventStore`. `AppendingToStreamWith<IEventStore>()` uses that contract without a callback. Stores with other interfaces use the callback overload and retain their native capabilities. The existing plugins still record the results and catch up after the step.
+
+Here `EventPublisher` is the sample app's own DI service. It takes the exchange and routing rules from the app's configuration, so the test doesn't repeat them:
+
+<!-- snippet: RabbitMQPublisherOverride -->
+<a id='snippet-RabbitMQPublisherOverride'></a>
+```cs
+[Fact]
+public async Task CustomPublisher_UsesTheAppsExchangeAndShippingStillCatchesUp()
+{
+    var id = Guid.NewGuid();
+    await using var api = broker.App.With(spec => spec
+        .PublishingWith<EventPublisher>(async (publisher, request, _) =>
+        {
+            foreach (var message in request.Messages)
+                await publisher.Publish(message, request.Traceparent);
+        }));
+
+    await api.Given(Publish(new OrderPlaced(id)))
+        .When(Fixtures.ShopRequests.GetOrder(id))
+        .Then([
+            ExpectResponse(System.Net.HttpStatusCode.OK,
+                Body(new { status = "Shipped" })),
+            ExpectNothingPublished()
+        ], ct);
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Publishing/PublishingTests.cs#L16-L38' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQPublisherOverride' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The same hook works with the Kafka sample's publisher:
+
+<!-- snippet: KafkaPublisherOverride -->
+<a id='snippet-KafkaPublisherOverride'></a>
+```cs
+[Fact]
+public async Task CustomPublisher_UsesTheAppsTopicAndShippingStillCatchesUp()
+{
+    var id = Guid.NewGuid();
+    await using var api = broker.App.With(spec => spec
+        .PublishingWith<EventPublisher>(async (publisher, request, _) =>
+        {
+            foreach (var message in request.Messages)
+                await publisher.Publish(id.ToString(), message,
+                    request.Traceparent);
+        }));
+
+    await api.Given(Publish(new OrderPlaced(id)))
+        .When(Fixtures.ShopRequests.GetCart(id))
+        .Then([
+            ExpectResponse(System.Net.HttpStatusCode.OK,
+                Body(new { cartId = id, shipped = true })),
+            ExpectNothingPublished()
+        ], ct);
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Publishing/PublishingTests.cs#L19-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaPublisherOverride' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+An appender override can use Marten's native session API while retaining the plugin's event recording and projection catch-up:
+
+<!-- snippet: MartenAppenderOverride -->
+<a id='snippet-MartenAppenderOverride'></a>
+```cs
+[Fact]
+public async Task CustomAppender_KeepsEventRecordingAndProjectionCatchUp()
+{
+    await using var api = shop.With(spec => spec
+        .AppendingToStreamWith<IDocumentStore>(async (store, request, token) =>
+        {
+            await using var session = store.LightweightSession();
+            session.SetHeader("traceparent", request.Traceparent);
+            session.Events.Append((Guid)request.StreamId, request.Events);
+            session.Events.Append((Guid)request.StreamId,
+                new ProductAdded(cartId, "gift"));
+            await session.SaveChangesAsync(token);
+        }));
+
+    await api.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
+        .When(GetCart(cartId))
+        .Then([
+            ExpectResponse(OK,
+                Body(new { products = new[] { "socks", "gift" } })),
+            ExpectNothingAppended()
+        ], ct);
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Orders/EventSetupTests.cs#L60-L85' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenAppenderOverride' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 #### Message headers
@@ -1226,7 +1533,7 @@ public Task PlacedOrder_EventuallyShowsAsPlaced() =>
         .When(Eventually(GetOrder(cartId)))
         .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L74-L82' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineEventually' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L93-L101' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineEventually' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### Trace context ties everything to the test
@@ -1252,7 +1559,7 @@ public Task PlacingAnOrder_PublishesAndHandlesOrderPlaced() =>
                     Span("handle OrderPlaced"))))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L132-L144' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiTrace' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L116-L128' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiTrace' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `ExpectMetric` checks how much a counter grew since the baseline that Ogooreck takes after the Given steps:
@@ -1274,28 +1581,10 @@ public Task PlacingAnOrder_CountsAWebOrder() =>
                 increase: 1)
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L146-L162' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiMetric' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L130-L146' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiMetric' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Measurements without a trace id can't be tied to a test: observable instruments, counters recorded outside any request's activity, and anything that arrives over OTLP. Filter them by a tag unique to the test, as the `cart.id` tag above, or run those tests serially.
-
-### Setting up the app
-
-Each configuration call replaces its default, before the first step:
-
-| Setup | What it does |
-|---|---|
-| `IClassFixture<ApiSpecification<Program>>`, `ApiSpecification.For<Program>()` | Starts `WebApplicationFactory<Program>` on the first step. Telemetry in process, deadline 30 seconds. |
-| `For<Program>(factory => factory.WithWebHostBuilder(...))`, or a subclass passing it to the base constructor | Changes the host, for example its settings or services. |
-| `.Use(plugin)` | Adds a messaging tool or event store. Repeatable. |
-| `.Deadline(TimeSpan)` | How long an expectation or catch-up may wait before it fails. It only bounds failures. |
-| `.Clock(TimeProvider)`, `.Json(JsonSerializerOptions)`, `.Telemetry(source)` | The clock of the deadline, the JSON options of `Body`, and where traces and metrics come from (`TelemetrySources.Off` turns them off). |
-| `api.With(spec => ...)` | Another test setup on the same running app. |
-| `api.WithNewApp(spec => ...)` | A separate app, for a plugin that changes the app's services. |
-| `ApiSpecification.For(async () => address)` | An app that runs out of process, for example in Aspire. |
-| `ApiSpecification.For(host)` | A host you built yourself with `UseTestServer()`. |
-
-When a project uses one setup everywhere, write it once in a subclass, such as `ShopApi: ApiSpecification<Program>`, and share it through your test framework's fixtures: `IClassFixture`, a collection or assembly fixture, NUnit's `SetUpFixture` or MSTest's `AssemblyInitialize`.
 
 ### Writing a plugin
 
