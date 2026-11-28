@@ -49,7 +49,7 @@ public sealed class McpServer: IAsyncLifetime
         var rewritesFiles = run.GetValueOrDefault("coverage") is not null
                             || run.GetValueOrDefault("arguments") is not string[] arguments
                             || !arguments.Contains("--no-build");
-        var path = Path.Combine(Path.GetTempPath(), $"ogooreck-mcp-tests-{Path.GetFileName($"{run["project"]}")}.lock");
+        var path = Path.Combine(Path.GetTempPath(), $"ogooreck-mcp-tests-{Path.GetFileNameWithoutExtension($"{run["project"]}")}.lock");
         while (true)
             try
             {
@@ -86,17 +86,17 @@ public sealed class McpServer: IAsyncLifetime
                 AssertHasEveryRequiredProperty(items, item, $"{path}[]");
     }
 
-    public async Task<TestRunResult> TestRun(string project, string[]? arguments = null, int repeat = 1, int? hangTimeout = null,
+    public async Task<TestRunResult> TestRun(string project, string[]? arguments = null, int? repeat = null, double? repeatFor = null, string? repeatUntil = null, int? hangTimeout = null,
         bool build = false, string? coverage = null, string? coverageFiles = null, int coverageTop = 25, string coverageSort = "uncovered")
     {
         string[] configured = ["--configuration", Configuration, .. arguments ?? []];
         var withBuild = build ? configured : ["--no-build", .. configured];
-        var key = string.Join(' ', [project, .. withBuild, $"repeat={repeat}", $"hangTimeout={hangTimeout}", $"coverage={coverage}", $"coverageFiles={coverageFiles}", $"coverageTop={coverageTop}", $"coverageSort={coverageSort}"]);
+        var key = string.Join(' ', [project, .. withBuild, $"repeat={repeat}", $"repeatFor={repeatFor}", $"repeatUntil={repeatUntil}", $"hangTimeout={hangTimeout}", $"coverage={coverage}", $"coverageFiles={coverageFiles}", $"coverageTop={coverageTop}", $"coverageSort={coverageSort}"]);
         if (!build && lastRun?.Key == key)
             return lastRun.Value.Result;
 
         var result = await Call("ogooreck_test_run",
-            new() { ["project"] = project, ["arguments"] = withBuild, ["repeat"] = repeat, ["hangTimeout"] = hangTimeout, ["coverage"] = coverage, ["coverageFiles"] = coverageFiles, ["coverageTop"] = coverageTop, ["coverageSort"] = coverageSort });
+            new() { ["project"] = project, ["arguments"] = withBuild, ["repeat"] = repeat, ["repeatFor"] = repeatFor, ["repeatUntil"] = repeatUntil, ["hangTimeout"] = hangTimeout, ["coverage"] = coverage, ["coverageFiles"] = coverageFiles, ["coverageTop"] = coverageTop, ["coverageSort"] = coverageSort });
         Assert.True(result.IsError is null or false, ToolResults.Text(result));
         var run = ToolResults.Structured<TestRunResult>(result);
         lastRun = (key, run);

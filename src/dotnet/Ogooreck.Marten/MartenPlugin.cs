@@ -13,7 +13,7 @@ namespace Ogooreck.Marten;
 /// It registers a session listener in the test host, so it works in-process only.
 /// </summary>
 /// <remarks>
-/// The catch-up waits with <c>WaitForNonStaleProjectionDataAsync</c> until the specification's deadline, when the store has any events.
+/// The catch-up waits with <c>WaitForNonStaleProjectionDataAsync</c>, when the store has any events, and stops at 90% of the specification's deadline with Marten's <see cref="TimeoutException"/>, so the failure says the projections are stale.
 /// It calls it with a 50 ms timeout and calls it again after each timeout, because a longer timeout checks the projections only every 250 ms.
 /// It turns on <c>UseListenNotifyForEventAppends</c> in the test host, so the async daemon picks up an append at once instead of at its next poll.
 /// Use <see cref="WithoutCatchUp"/> for an app without an async daemon.
@@ -107,23 +107,22 @@ public sealed class MartenPlugin: IDerivedPlugin
                 return;
         }
 
-        var stale = default(TimeoutException);
-        try
+        var limit = registration.Deadline * 0.9;
+        var started = registration.Clock.GetTimestamp();
+        using var waiting = MartenTracing.Source.StartActivity("Marten wait for the async projections");
+        while (true)
         {
-            while (true)
-                try
-                {
-                    await store.WaitForNonStaleProjectionDataAsync(StaleCheck).WaitAsync(ct);
-                    return;
-                }
-                catch (TimeoutException timeout)
-                {
-                    stale = timeout;
-                }
-        }
-        catch (OperationCanceledException) when (stale is not null)
-        {
-            throw stale;
+            var remaining = limit - registration.Clock.GetElapsedTime(started);
+            try
+            {
+                await store.WaitForNonStaleProjectionDataAsync(
+                        TimeSpan.FromTicks(Math.Clamp(remaining.Ticks, 1, StaleCheck.Ticks)))
+                    .WaitAsync(ct);
+                return;
+            }
+            catch (TimeoutException) when (remaining > StaleCheck)
+            {
+            }
         }
     }
 

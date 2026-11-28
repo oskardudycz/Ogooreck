@@ -10,9 +10,9 @@ public sealed class ConcurrentSpansTool(CollectedSpans collected, SourceFiles so
 {
     [McpServerTool(Name = "ogooreck_concurrent_spans", Title = "Concurrent spans", ReadOnly = true, OpenWorld = false,
         UseStructuredContent = true)]
-    [Description("Lists the spans of the last ogooreck_test_run that ran at the same time as a span, also those of other tests, each with its test and the source location of its When step. Use it for races, for example a catch-up or an expectation that saw the work of another test. The span is the first, by start, whose name matches a regular expression, ignoring case. Its parents and the spans under it are left out. Each span has its start in milliseconds from the start of the span, negative when it started before.")]
+    [Description("Lists the spans of the last ogooreck_test_run that ran at the same time as a span, also those of other tests, each with its test and the source location of its When step. Use it for races, for example a catch-up or an expectation that saw the work of another test. The span is the first, by start, whose name or span id matches a regular expression, ignoring case, so the span id of a failed run or of a found span picks exactly that span. Its parents and the spans under it are left out. Each span has its start in milliseconds from the start of the span, negative when it started before.")]
     public async Task<ConcurrentSpans> ConcurrentSpans(
-        [Description("Regular expression for the span name, matched ignoring case, for example \"^catch-up$\" or \"When request POST /api/carts\".")] string pattern,
+        [Description("Regular expression for the span name or span id, matched ignoring case, for example \"^catch-up$\", \"When request POST /api/carts\" or a span id from ogooreck_test_run or ogooreck_find_spans.")] string pattern,
         [Description("Only the spans of this service, for example the tested app, to leave out the others.")] string? service = null,
         [Description("How many spans to return.")] int limit = 50,
         [Description("Path of a JSON file to write all spans to instead of returning them. Use it for big runs, then search the file.")] string? filename = null,
@@ -20,7 +20,7 @@ public sealed class ConcurrentSpansTool(CollectedSpans collected, SourceFiles so
     {
         var regex = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         var tree = new SpanTree(collected.All());
-        var matches = tree.Spans.Where(span => regex.IsMatch(span.Name)).OrderBy(span => span.Start).ToArray();
+        var matches = tree.Spans.Where(span => regex.IsMatch(span.Name) || regex.IsMatch(span.SpanId)).OrderBy(span => span.Start).ToArray();
         if (matches.Length == 0)
             throw new McpException($"No span matches {pattern}.");
 

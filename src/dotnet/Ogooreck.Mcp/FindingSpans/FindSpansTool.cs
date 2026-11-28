@@ -24,7 +24,7 @@ public sealed class FindSpansTool(CollectedSpans collected, SourceFiles sources)
                            span.Attributes.Any(attribute => regex.IsMatch(attribute.Key) || Matches(regex, attribute.Value)))
             .OrderBy(span => span.Start)
             .Select(span => (Span: span, Run: tree.RunOf(span)))
-            .Select(found => new FoundSpan(found.Span.Name, found.Span.Scope, found.Span.Service, tree.PathOf(found.Span),
+            .Select(found => new FoundSpan(found.Span.Name, found.Span.SpanId, found.Span.Scope, found.Span.Service, tree.PathOf(found.Span),
                 SpanTree.TestOf(found.Run), found.Run is null ? null : sources.Location(found.Run),
                 found.Span.Duration.TotalMilliseconds, found.Span.Error, found.Span.Attributes))
             .ToArray();
@@ -40,5 +40,5 @@ public sealed class FindSpansTool(CollectedSpans collected, SourceFiles sources)
 
 public sealed record FoundSpans(int Total, FoundSpan[] Spans, string? File);
 
-public sealed record FoundSpan(string Name, string Scope, string Service, string[] Path, string? Test, string? Location,
+public sealed record FoundSpan(string Name, string SpanId, string Scope, string Service, string[] Path, string? Test, string? Location,
     double Milliseconds, string? Error, IReadOnlyDictionary<string, JsonNode> Attributes);

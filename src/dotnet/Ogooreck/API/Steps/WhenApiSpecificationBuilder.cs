@@ -214,7 +214,15 @@ public sealed class WhenApiSpecificationBuilder
                 responses.Add(response);
 
             using (var catchingUp = Diagnostics.Start("catch-up", Diagnostics.CatchUps, span, phaseTag))
-                await catchingUp.Within(() => catchUp.AfterStep(Where()));
+                try
+                {
+                    await catchingUp.Within(() => catchUp.AfterStep(Where()));
+                }
+                catch (Exception exception) when (!ct.IsCancellationRequested)
+                {
+                    catchingUp.Fail(exception);
+                    throw;
+                }
             return (response, Where(), traceId);
         }
         catch (Exception exception) when (ct.IsCancellationRequested)

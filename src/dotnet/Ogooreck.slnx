@@ -18,6 +18,12 @@
   <Project Path="Ogooreck.Kafka/Ogooreck.Kafka.csproj" />
   <Project Path="Ogooreck.Marten/Ogooreck.Marten.csproj" />
   <Project Path="Ogooreck.Mcp/Ogooreck.Mcp.csproj" />
+  <Project Path="Ogooreck.Mcp.Fixture/Ogooreck.Mcp.Fixture.csproj">
+    <Build Project="false" />
+  </Project>
+  <Project Path="Ogooreck.Mcp.TestingPlatformFixture/Ogooreck.Mcp.TestingPlatformFixture.csproj">
+    <Build Project="false" />
+  </Project>
   <Project Path="Ogooreck.Mcp.Tests/Ogooreck.Mcp.Tests.csproj" />
   <Project Path="Ogooreck.RabbitMQ/Ogooreck.RabbitMQ.csproj" />
   <Project Path="Ogooreck.Api.Tests/Ogooreck.Api.Tests.csproj" />

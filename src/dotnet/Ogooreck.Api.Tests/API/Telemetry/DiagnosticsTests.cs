@@ -126,6 +126,19 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
+    public async Task CatchUpThatFails_IsMarkedAsAnErrorWithItsFailure()
+    {
+        await using var spec = api.With(setup => setup.CatchUp(_ => throw new InvalidOperationException("stuck")));
+
+        await Assert.ThrowsAsync<AssertionException>(() =>
+            spec.Given().When(GetCart(cartId)).Then([], TestContext.Current.CancellationToken));
+
+        var catchUp = Named("catch-up", RunOf($"When request GET /carts/{cartId}"));
+        Assert.Equal(ActivityStatusCode.Error, catchUp.Status);
+        Assert.EndsWith("catch-up function 1 of 1 failed: stuck", catchUp.StatusDescription);
+    }
+
+    [Fact]
     public async Task HostThatDoesNotStartWithinTheStartTimeout_FailsTheRunAndItsStartSpan()
     {
         await using var app = For(() => new TaskCompletionSource<Uri>().Task)

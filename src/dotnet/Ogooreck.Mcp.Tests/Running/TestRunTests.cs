@@ -14,7 +14,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     {
         var run = (await runs.Of(Fixture)).Result;
 
-        Assert.Equal(new TestCounts(5, 2, 1, 2), run.Tests);
+        Assert.Equal(new TestCounts(6, 2, 1, 3), run.Tests);
         Assert.Empty(run.NeverEnded);
         var failed = Assert.Single(run.FailedTests);
         Assert.Equal(FailingTest, failed.Name);
@@ -149,8 +149,8 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
         Assert.Equal(run.Tests.Passed + run.Tests.Failed, run.SlowestTests.Length);
         Assert.Contains(run.SlowestTests, test => test.Name == FailingTest && test.Seconds > 0);
         Assert.Equal(run.SlowestTests.OrderByDescending(test => test.Seconds), run.SlowestTests);
-        Assert.All(run.SlowestTests, test => Assert.Equal("net10.0", test.Framework));
-        Assert.Equal(["net10.0"], run.Frameworks);
+        Assert.All(run.SlowestTests, test => Assert.Equal("net11.0", test.Framework));
+        Assert.Equal(["net11.0"], run.Frameworks);
     }
 
     [Fact]

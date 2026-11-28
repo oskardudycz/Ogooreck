@@ -124,3 +124,25 @@ Change: name the filter per framework in the description: `--filter-class`, `--f
 Seen: two tests derived their plugin from the shared `Messaging.Kafka` and `Messaging.RabbitMQ`, so their `Read(...)` also got other tests' messages, such as the RabbitMQ catch-up probes, which have no `traceparent` header. The failure was a bare `NullReferenceException` inside the test's lambda, called from `RecordingSource.For`, with nothing about the message that broke it.
 
 Change: this is a general troubleshooting aid in Ogooreck, not in the MCP server. When a recorder's read function throws, wrap the exception with the recorder and a short description of the message (for Kafka the topic and header names, for RabbitMQ the exchange and routing key). The span of the expectation then carries it too, so `ogooreck_find_spans` finds it.
+
+## Status after the second pass (2026-11-28)
+
+Done, each with tests through the MCP protocol:
+
+- Proposal 1 and item A: `project` takes a `.slnx` or `.sln`, which runs as one `dotnet test --solution` in the Microsoft.Testing.Platform mode its `global.json` selects, and is an error outside that mode. Both MCP fixtures are in `Ogooreck.slnx` with `<Build Project="false" />`, so the solution's build and test run leave them out; the MCP tests build them through their project references.
+- Proposal 2, reduced: the result has `status` and `runErrors`, the text of each TRX `RunInfo` whose outcome is `Error`. Verified with xUnit on VSTest: a class fixture whose `DisposeAsync` throws after its test passed gives exit code 1, one passed test and the run error. What Microsoft.Testing.Platform writes for the same case is not verified yet.
+- Proposal 3, opt in: `ogooreck_import_spans` reads a `.json` file that `ogooreck_export_spans` wrote, so a run can be kept and read again. No run ids and no files unless asked.
+- Proposal 5: failed runs and found spans carry their span id, and `ogooreck_concurrent_spans` matches its pattern against the span id too. Background runs use the MCP Tasks extension of the C# SDK (`ModelContextProtocol.Extensions.Tasks`, SEP-2663) with a 50 ms poll interval, instead of a status tool of our own.
+- Item D: the `arguments` description names the filters per test framework.
+- `repeatFor` (seconds) and `repeatUntil` (a regular expression for the failure to stop at) next to `repeat`.
+- Coverage in Debug counts more lines and branches than the build's Release check (636 lines and 190 branches against 550 and 190 for `Ogooreck.Mcp`); the `coverage` description and AGENTS.md say to pass `--configuration Release`.
+
+Dropped:
+
+- Item B: the MCP server passes `--coverlet-include [<library>]*`, so a report only ever has the library it asked for, and an excluded library and one never loaded both give a report without modules. Listing the modules tells them apart in neither case.
+- Item E stays open: it belongs to Ogooreck's recorders, not to the MCP server.
+
+Open:
+
+- `hangTimeout` can't go below the time VSTest needs to start the test host and discover the tests: its blame timer counts inactivity from the test host's start, so with 1 second it aborts before the test starts and names no test (the spans of that run have no Ogooreck span). A hang timeout measured from the test's own spans, in the MCP server, would work below 100 ms and on Microsoft.Testing.Platform too.
+- The MCP tests take about 80 seconds, some over 20 seconds each, far from under 1 second per test.

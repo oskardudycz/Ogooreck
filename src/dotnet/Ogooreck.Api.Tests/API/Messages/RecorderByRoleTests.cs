@@ -260,59 +260,59 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     [Fact]
     public async Task RecordingAroundEachStep_WaitsForTheStepsMessagesBeforeTheExpectations()
     {
-        var sent = new TaskCompletionSource();
+        var late = new LateMessage(published, new OrderPlaced(cartId));
         await using var spec = api.With(setup => setup.Recording(published, observed => observed,
-            async (step, token) => { await step(token); await sent.Task.WaitAsync(token); }));
+            async (step, token) => { await step(token); await late.Sent(token); }));
 
-        await spec.Given().When(PublishingLater(published, sent, new OrderPlaced(cartId))).Then([ExpectPublished(new OrderPlaced(cartId))], ct);
+        await spec.Given().When(late.Publishing).Then([ExpectPublished(new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
     public async Task CatchUpAroundEachStep_EndsWhenTheAppIsIdle()
     {
-        var sent = new TaskCompletionSource();
+        var late = new LateMessage(published, new OrderPlaced(cartId));
         await using var spec = api.With(setup => setup
             .Recording(published, observed => observed, NoWait)
-            .CatchUp(async (step, token) => { await step(token); await sent.Task.WaitAsync(token); }));
+            .CatchUp(async (step, token) => { await step(token); await late.Sent(token); }));
 
-        await spec.Given().When(PublishingLater(published, sent, new OrderPlaced(cartId))).Then([ExpectPublished(new OrderPlaced(cartId))], ct);
+        await spec.Given().When(late.Publishing).Then([ExpectPublished(new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
     public async Task PluginRecordingWithACatchUp_ChecksMessagesPublishedAfterTheResponse()
     {
-        var sent = new TaskCompletionSource();
+        var late = new LateMessage(published, new OrderPlaced(cartId));
         await using var spec = api.With(setup => setup.Use(new Registering(registration =>
-            registration.Recording(published, observed => observed, token => sent.Task.WaitAsync(token)))));
+            registration.Recording(published, observed => observed, late.Sent))));
 
-        await spec.Given().When(PublishingLater(published, sent, new OrderPlaced(cartId))).Then([ExpectPublished(new OrderPlaced(cartId))], ct);
+        await spec.Given().When(late.Publishing).Then([ExpectPublished(new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
     public async Task PluginRecordingAroundEachStep_ChecksMessagesPublishedAfterTheResponse()
     {
-        var sent = new TaskCompletionSource();
+        var late = new LateMessage(published, new OrderPlaced(cartId));
         await using var spec = api.With(setup => setup.Use(new Registering(registration =>
             registration.Recording(published, observed => observed,
-                async (step, token) => { await step(token); await sent.Task.WaitAsync(token); }))));
+                async (step, token) => { await step(token); await late.Sent(token); }))));
 
-        await spec.Given().When(PublishingLater(published, sent, new OrderPlaced(cartId))).Then([ExpectPublished(new OrderPlaced(cartId))], ct);
+        await spec.Given().When(late.Publishing).Then([ExpectPublished(new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
     public async Task PluginAppending_ChecksAppendedEvents_WithAndWithoutACatchUp()
     {
         var other = new Recorded<Observed>();
-        var sent = new TaskCompletionSource();
+        var late = new LateMessage(other, new CartClosed(cartId));
         await using var spec = api.With(setup => setup.Use(new Registering(registration => registration
             .Appending(appended, observed => observed)
-            .Appending(other, observed => observed, token => sent.Task.WaitAsync(token)))));
+            .Appending(other, observed => observed, late.Sent))));
 
         await spec.Given()
             .When(Action(ctx =>
             {
                 appended.Add(new Observed(new OrderPlaced(cartId), ctx.Traceparent));
-                PublishLater(other, sent, new CartClosed(cartId), ctx.Traceparent);
+                late.Publish(ctx.Traceparent);
                 return Task.CompletedTask;
             }))
             .Then([ExpectAppendedIn(appended, new OrderPlaced(cartId)), ExpectAppendedIn(other, new CartClosed(cartId))], ct);
@@ -325,20 +325,31 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
         public void Register(SpecificationPluginRegistration registration) => register(registration);
     }
 
-    private static TestStep PublishingLater(Recorded<Observed> recorder, TaskCompletionSource sent, object message) =>
-        Action(ctx =>
+    private sealed class LateMessage(Recorded<Observed> recorder, object message)
+    {
+        private readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource sent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TestStep Publishing => Action(ctx =>
         {
-            PublishLater(recorder, sent, message, ctx.Traceparent);
+            Publish(ctx.Traceparent);
             return Task.CompletedTask;
         });
 
-    private static void PublishLater(Recorded<Observed> recorder, TaskCompletionSource sent, object message, string? traceparent) =>
-        _ = Task.Run(async () =>
+        public void Publish(string? traceparent) =>
+            _ = Task.Run(async () =>
+            {
+                await released.Task;
+                recorder.Add(new Observed(message, traceparent));
+                sent.SetResult();
+            });
+
+        public Task Sent(CancellationToken ct)
         {
-            await Task.Delay(50);
-            recorder.Add(new Observed(message, traceparent));
-            sent.SetResult();
-        });
+            released.TrySetResult();
+            return sent.Task.WaitAsync(ct);
+        }
+    }
 
     private sealed class AppendingAroundEachStep(Recorded<Observed> appended): ISpecificationPlugin
     {
