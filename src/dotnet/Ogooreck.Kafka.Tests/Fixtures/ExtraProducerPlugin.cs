@@ -1,9 +1,8 @@
 using Confluent.Kafka;
 using Microsoft.Extensions.DependencyInjection;
 using Ogooreck.API;
-using Ogooreck.Kafka.Tests.Fixtures;
 
-namespace Ogooreck.Kafka.Tests.Decorating;
+namespace Ogooreck.Kafka.Tests.Fixtures;
 
 public sealed class ExtraProducerPlugin<TValue>(KafkaBroker broker): ISpecificationPlugin
 {

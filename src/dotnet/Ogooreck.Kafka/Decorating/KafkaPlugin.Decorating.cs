@@ -4,6 +4,7 @@ using System.Text.Json;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ogooreck.API;
 using Ogooreck.Assertions;
 
@@ -40,7 +41,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
     private readonly KafkaRegistry<TKey, TValue> registry;
     private readonly KafkaReading<TKey, TValue> reading;
     private readonly Func<CancellationToken, Task>? catchingUpWith;
-    private readonly Func<IProducer<TKey, TValue>, PublishRequest, JsonSerializerOptions, CancellationToken, Task>? publishing;
+    private readonly KafkaPublishing<TKey, TValue>? publishing;
 
     internal KafkaPlugin() : this(new KafkaRegistry<TKey, TValue>(), KafkaReading<TKey, TValue>.Default, null, null)
     {
@@ -48,7 +49,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
 
     private KafkaPlugin(KafkaRegistry<TKey, TValue> registry, KafkaReading<TKey, TValue> reading,
         Func<CancellationToken, Task>? catchingUpWith, object? origin,
-        Func<IProducer<TKey, TValue>, PublishRequest, JsonSerializerOptions, CancellationToken, Task>? publishing = null)
+        KafkaPublishing<TKey, TValue>? publishing = null)
     {
         this.registry = registry;
         this.reading = reading;
@@ -86,23 +87,23 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
     public KafkaPlugin<TKey, TValue> MessageTypes(Func<string, Type?> lookupType) =>
         With(reading: reading.With(reader => reader.MessageTypes(lookupType)));
 
-    /// <summary>Sets the app's own header names.</summary>
+    /// <summary>Sets the app's own header names, which the plugin reads and its publisher writes.</summary>
     /// <example>
     /// <code>
     /// Messaging.Kafka.Headers(new MessageHeaders { MessageType = "message-type" })
     /// </code>
     /// </example>
     public KafkaPlugin<TKey, TValue> Headers(MessageHeaders names) =>
-        With(reading: reading.With(reader => reader.Headers(names)));
+        With(reading: reading.WithHeaders(names));
 
-    /// <summary>Sets the JSON options that read the message bodies. The default is <see cref="JsonSerializerOptions.Web"/>.</summary>
+    /// <summary>Sets the JSON options that read the message bodies and that its publisher writes them with. The default is <see cref="JsonSerializerOptions.Web"/>.</summary>
     /// <example>
     /// <code>
     /// Messaging.Kafka.Json(new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower })
     /// </code>
     /// </example>
     public KafkaPlugin<TKey, TValue> Json(JsonSerializerOptions options) =>
-        With(reading: reading.With(reader => reader.Json(options)));
+        With(reading: reading.WithJson(options));
 
     /// <summary>
     /// Replaces the reader entirely: the function turns a recorded message into an <see cref="Observed"/>.
@@ -142,8 +143,11 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
         if (publishing is not null)
             registration.Publishing(async (request, ct) =>
             {
-                using var scope = registration.AppServices.CreateScope();
-                await publishing(scope.ServiceProvider.GetRequiredService<IProducer<TKey, TValue>>(), request, registration.Json, ct);
+                await using var scope = registration.AppServices.CreateAsyncScope();
+                var services = scope.ServiceProvider;
+                var publisher = services.GetService<IMessagePublisher>() ?? new KafkaPublisher<TKey, TValue>(
+                    services.GetRequiredService<IProducer<TKey, TValue>>(), publishing, reading);
+                await publisher.Publish(request, ct);
             });
         if (catchingUpWith is null)
             registration.Recording(Published, reading.Read, run.CatchUp);
@@ -153,7 +157,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
 
     private KafkaPlugin<TKey, TValue> With(KafkaReading<TKey, TValue>? reading = null,
         Func<CancellationToken, Task>? catchingUpWith = null,
-        Func<IProducer<TKey, TValue>, PublishRequest, JsonSerializerOptions, CancellationToken, Task>? publishing = null) =>
+        KafkaPublishing<TKey, TValue>? publishing = null) =>
         new(registry, reading ?? this.reading, catchingUpWith ?? this.catchingUpWith, Origin, publishing ?? this.publishing);
 
     private sealed class Run(KafkaPlugin<TKey, TValue> plugin, SpecificationPluginRegistration registration)
@@ -174,6 +178,9 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
             if (producer)
                 services.Decorate<IProducer<TKey, TValue>>(inner =>
                     CallRecorder.Wrap(inner, nameof(IProducer<TKey, TValue>.ProduceAsync), Record));
+            if (plugin.publishing is { } publishing)
+                services.TryAddScoped<IKafkaPublisher>(provider => new KafkaPublisher<TKey, TValue>(
+                    provider.GetRequiredService<IProducer<TKey, TValue>>(), publishing, plugin.reading));
             if (consumer)
                 services.Decorate<IConsumer<TKey, TValue>>(inner =>
                     TrackedConsumer<TKey, TValue>.Decorate(inner, plugin.registry.Consumers, consumers));

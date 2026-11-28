@@ -21,7 +21,7 @@ Target("compile", dependsOn: ["clean", "docs"], () =>
 Target("run-tests", dependsOn: ["compile"], () =>
     Run("dotnet",
         $"test --solution Ogooreck.slnx --no-build --configuration {configuration} --framework {framework}" +
-        $" --results-directory {resultsDirectory} --report-trx --coverlet --hangdump --hangdump-timeout 5m"));
+        $" --results-directory {resultsDirectory} --report-trx --coverlet --hangdump --hangdump-timeout 5m --max-parallel-test-modules 4"));
 
 Target("verify-format", dependsOn: ["restore-tools"], () =>
 {

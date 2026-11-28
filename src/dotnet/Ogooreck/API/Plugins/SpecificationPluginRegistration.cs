@@ -168,7 +168,7 @@ public sealed class SpecificationPluginRegistration
     /// <summary>Sets how <c>Publish</c> steps put messages on the bus. A specification has one publish function, so a second one throws, naming both sources.</summary>
     /// <example>
     /// <code>
-    /// registration.Publishing(async (request, ct) =&gt; await bus.PublishAsync(request.Messages))
+    /// registration.Publishing((request, ct) =&gt; Publish(registration, request, ct))
     /// </code>
     /// </example>
     public SpecificationPluginRegistration Publishing(Func<PublishRequest, CancellationToken, Task> publish)
@@ -196,7 +196,7 @@ public sealed class SpecificationPluginRegistration
     /// <summary>Sets how <c>AppendToStream</c> steps save events to a stream. A specification has one append function.</summary>
     /// <example>
     /// <code>
-    /// registration.AppendingToStream((request, ct) =&gt; AppendToStore(registration.AppServices, request, ct))
+    /// registration.AppendingToStream((request, ct) =&gt; AppendToStream(registration, request, ct))
     /// </code>
     /// </example>
     public SpecificationPluginRegistration AppendingToStream(Func<AppendToStreamRequest, CancellationToken, Task> append)
@@ -219,7 +219,11 @@ public sealed class SpecificationPluginRegistration
     /// <summary>The JSON options for messages sent to the app: the running specification's override, or the app's request formatter options. Read them after the host starts.</summary>
     /// <example>
     /// <code>
-    /// registration.Publishing((request, ct) =&gt; PublishJson(request, registration.Json, ct))
+    /// registration.CatchUp(_ =&gt;
+    /// {
+    ///     read.Add(registration.Json);
+    ///     return Task.CompletedTask;
+    /// })
     /// </code>
     /// </example>
     public JsonSerializerOptions Json => settings.RunningOrSelf.Json ?? ApiJsonSettings.FromServices(AppServices).Request;

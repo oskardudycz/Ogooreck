@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ogooreck.API;
 using Wolverine;
 using Wolverine.Tracking;
@@ -7,7 +8,8 @@ namespace Ogooreck.Wolverine;
 
 /// <summary>
 /// Plugins Wolverine into a specification: it records each envelope the app publishes, catches up by wrapping each step in Wolverine's tracked session,
-/// and sets the publish function so <c>Publish</c> steps go through <see cref="IMessageBus"/>. It works in-process only.
+/// and sets the publish function so <c>Publish</c> steps go through the <see cref="IMessagePublisher"/> in the app's services: its own one, which publishes on <see cref="IMessageBus"/>,
+/// unless the app or the test registers another. It works in-process only.
 /// </summary>
 /// <remarks>
 /// It records what the tracked session saw sent, so only messages published while a step runs count. Wolverine's own messages and the app's commands are recorded too;
@@ -78,8 +80,9 @@ public sealed class WolverinePlugin: IDerivedPlugin
     {
         var oneSessionAtATime = new SemaphoreSlim(1, 1);
         registration
+            .Services(services => services.TryAddScoped<IMessagePublisher, WolverinePublisher>())
             .Recording(Published, Read, (step, ct) => Tracked(registration, oneSessionAtATime, step, ct))
-            .Publishing((request, _) => Publish(registration, request));
+            .Publishing((request, ct) => Publish(registration, request, ct));
     }
 
     private async Task Tracked(SpecificationPluginRegistration registration, SemaphoreSlim oneSessionAtATime,
@@ -101,12 +104,11 @@ public sealed class WolverinePlugin: IDerivedPlugin
         }
     }
 
-    private static async Task Publish(SpecificationPluginRegistration registration, PublishRequest request)
+    private static async Task Publish(SpecificationPluginRegistration registration, PublishRequest request,
+        CancellationToken ct)
     {
-        using var scope = registration.AppServices.CreateScope();
-        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        foreach (var message in request.Messages)
-            await bus.PublishAsync(message);
+        await using var scope = registration.AppServices.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IMessagePublisher>().Publish(request, ct);
     }
 
     private static Observed Read(Envelope envelope) =>

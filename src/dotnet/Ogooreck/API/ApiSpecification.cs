@@ -113,7 +113,8 @@ public partial class ApiSpecification
     /// <summary>Appends events to a string-identified stream through the function configured with <c>AppendingToStream(...)</c>.</summary>
     /// <example>
     /// <code>
-    /// api.Given(AppendToStream("cart-123", new ProductAdded("socks"))).When(GetCart("cart-123"))
+    /// api.Given(AppendToStream("cart-123", new ProductAdded(cartId, "socks")))
+    ///     .When(AppendToStream("cart-123", new ProductAdded(cartId, "shoes")))
     /// </code>
     /// </example>
     public static TestStep AppendToStream(string streamId, params object[] events) => new AppendToStreamStep(streamId, events);

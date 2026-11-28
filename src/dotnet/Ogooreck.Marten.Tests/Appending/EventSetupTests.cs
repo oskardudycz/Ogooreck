@@ -9,9 +9,8 @@ using Xunit;
 using static System.Net.HttpStatusCode;
 using static Ogooreck.API.ApiSpecification;
 using static Ogooreck.Marten.Tests.Fixtures.ShopRequests;
-using IEventStore = Ogooreck.API.IEventStore;
 
-namespace Ogooreck.Marten.Tests.Orders;
+namespace Ogooreck.Marten.Tests.Appending;
 
 public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFixture<ShopApi>
 {
@@ -23,8 +22,8 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
     {
         await using var api = shop.WithNewApp(
             factory => factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-                services.AddScoped<IEventStore>(provider =>
-                    new GiftEventStore(provider.GetRequiredService<IDocumentStore>(), cartId)))),
+                services.AddScoped<IStreamAppender>(provider =>
+                    new GiftAppender(provider.GetRequiredService<IDocumentStore>(), cartId)))),
             spec => spec);
 
         await api.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
@@ -121,7 +120,7 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
             .Then([ExpectAppended(new ProductAdded(cartId, "shoes"))], ct);
     }
 
-    private sealed class GiftEventStore(IDocumentStore store, Guid cartId): IEventStore
+    private sealed class GiftAppender(IDocumentStore store, Guid cartId): IStreamAppender
     {
         public async Task AppendToStream(AppendToStreamRequest request, CancellationToken ct)
         {

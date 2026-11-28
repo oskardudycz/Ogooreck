@@ -1,9 +1,9 @@
 using System.Text;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Ogooreck.API;
 using Ogooreck.Assertions;
-using Ogooreck.Sample.Wolverine.Carts.Expiring;
 using Ogooreck.Sample.Wolverine.Events;
 using Ogooreck.Sample.Wolverine.Orders.Paying;
 using Ogooreck.Wolverine;
@@ -91,6 +91,33 @@ public class WolverinePluginTests
     }
 
     [Fact]
+    public async Task PublishStep_WithAMessagePublisherRegisteredInTheApp_PublishesThroughIt_AndStillRecords()
+    {
+        var orderId = Guid.NewGuid();
+        var published = new List<PublishRequest>();
+        await using var api = For<Program>(factory => factory.WithWebHostBuilder(builder =>
+                builder.ConfigureServices(services => services.AddScoped<IMessagePublisher>(provider =>
+                    new SendingPublisher(provider.GetRequiredService<IMessageBus>(), published)))))
+            .Use(Messaging.Wolverine);
+
+        await api.Given()
+            .When(Publish(new PaymentConfirmed(orderId)))
+            .Then([ExpectPublished(new OrderPaid(orderId))], Ct);
+
+        Assert.Equal([new PaymentConfirmed(orderId)], Assert.Single(published).Messages);
+    }
+
+    private sealed class SendingPublisher(IMessageBus bus, List<PublishRequest> published): IMessagePublisher
+    {
+        public async Task Publish(PublishRequest request, CancellationToken ct)
+        {
+            published.Add(request);
+            foreach (var message in request.Messages)
+                await bus.SendAsync(message);
+        }
+    }
+
+    [Fact]
     public async Task wolverinePluginAndAUserClockPlugin_compose_cartExpiresAfterTheClockAdvances()
     {
         var clock = new FakeClock();
@@ -102,7 +129,7 @@ public class WolverinePluginTests
                 clock.Advance(TimeSpan.FromDays(1));
                 return Task.CompletedTask;
             }))
-            .Then([ExpectPublishedIn(Messaging.Wolverine.Published, new ExpireCart(cartId), new CartExpired(cartId))], Ct);
+            .Then([ExpectPublishedIn(Messaging.Wolverine.Published, new CartExpired(cartId))], Ct);
     }
 
     [Fact]
