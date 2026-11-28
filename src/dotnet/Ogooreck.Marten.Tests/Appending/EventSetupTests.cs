@@ -29,10 +29,15 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
         await api.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
             .When(GetCart(cartId))
             .Then([
-                ExpectResponse(OK, Body(new { products = new[] { "socks", "gift" } })),
-                ExpectNothingAppended()
+                ExpectResponse(OK, Body(new { products = new[] { "socks", "gift" } }))
             ], ct);
     }
+
+    [Fact]
+    public Task EventsAppendedInGiven_DoNotCountAsTheWhenStepsEvents() =>
+        shop.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
+            .When(GetCart(cartId))
+            .Then([ExpectNothingAppended()], ct);
 
     #region MartenAppendSetup
 
@@ -44,8 +49,7 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
             .When(GetCart(cartId))
             .Then([
                 ExpectResponse(OK,
-                    Body(new { products = new[] { "socks", "shoes" } })),
-                ExpectNothingAppended()
+                    Body(new { products = new[] { "socks", "shoes" } }))
             ], ct);
 
     [Fact]
@@ -76,8 +80,7 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
             .When(GetCart(cartId))
             .Then([
                 ExpectResponse(OK,
-                    Body(new { products = new[] { "socks", "gift" } })),
-                ExpectNothingAppended()
+                    Body(new { products = new[] { "socks", "gift" } }))
             ], ct);
     }
 

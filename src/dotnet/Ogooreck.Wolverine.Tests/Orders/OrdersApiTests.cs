@@ -53,11 +53,16 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
             .When(GetCart(cartId))
             .Then([
                 ExpectResponse(OK,
-                    Body(new { products = new[] { "socks", "shoes" } })),
-                ExpectNothingPublished()
+                    Body(new { products = new[] { "socks", "shoes" } }))
             ], ct);
 
     #endregion
+
+    [Fact]
+    public Task MessagesPublishedInGiven_DoNotCountAsTheWhenStepsMessages() =>
+        api.Given(Publish(new ProductAdded(cartId, "socks")))
+            .When(GetCart(cartId))
+            .Then([ExpectNothingPublished()], ct);
 
     #region WolverinePublish
 

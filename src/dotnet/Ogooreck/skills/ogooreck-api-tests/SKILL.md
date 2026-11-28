@@ -26,12 +26,89 @@ using static Ogooreck.API.ApiSpecification;
 
 ## How to write a test
 
+Ogooreck follows Behaviour-Driven Design (BDD): a test describes one behaviour of the system, in the words of the business, and checks it. Its name is a sentence about that behaviour, so a failing test says which behaviour broke. There's no DSL: steps and expectations are plain C# and F# that keep their HTTP and messaging terms.
+
+Each behaviour has one shape: Given what already happened, When one action, Then what that action caused. Decide what goes where before you write code:
+
+| Test | Given | When | Then |
+|---|---|---|---|
+| Business logic (`DeciderSpecification`, `HandlerSpecification`) | events recorded for the entity, or its state | a command | new events or state, or the exception |
+| API (`ApiSpecification`) | requests clients sent, events in streams, messages from other systems | one request, message or action | response, messages the app published, events it appended, causation, traces, metrics |
+
+Business rules and their edge cases belong in business logic tests: they're fast and need no app. API tests check what those can't: request mapping and validation, middleware such as authorization, the HTTP contract (status, headers, problem details), and the wiring to the event store and the bus. Write API tests for the important scenarios of each endpoint and each message flow, not for every rule again. Test outside-in, at the connection points where production behaviour shows: the API, the messages and the events. Replace only what you don't own, such as a third-party service.
+
+### Behaviour-driven practices
+
+From Dan North's Introducing BDD and What's in a Story?:
+
+- Start from the next most important behaviour the system doesn't have, write it as a sentence, then the test, then the code.
+- Name tests in business words; group one activity's scenarios in one class, and let the names say what differs between them. Over five or six scenarios: split along business lines.
+- Givens: all of the context the behaviour needs, and no more. An extra Given distracts; a missing one is a hidden assumption.
+- When: the feature itself, usually one request, message or action. Scenarios of a feature share it and differ in Givens and Thens.
+- Then: every outcome that matters, the negative ones too (nothing shipped, nothing charged).
+- Reuse steps and scenario arrays named in business terms.
+- A name that won't fit one sentence means the behaviour belongs elsewhere.
+- A failing test means a bug (fix the code), a moved behaviour (move the test), or an unwanted behaviour (delete the test).
+
+### Choosing the Given
+
+Set up the state the way it comes about in production:
+
+- Requests, when clients create the state through the API. The setup runs the same validation and handlers as production and survives storage changes, but costs a full flow and reaches only states the API allows. An app out of process is set up with requests only.
+- `AppendToStream(...)`, when the app is event-sourced: its history is its state. Short and exact, and it reaches states the API no longer creates, but the test then depends on the event schema, so append only events the app really writes.
+- `Publish(...)`, when the state comes from another module or system the app listens to.
+- `Action(...)`, for what's outside the app, such as advancing a fake clock.
+- `Attempt(...)`, for a Given request that may fail.
+
+Never write into the app's storage or call its services from a test: production can't reach that state, and it skips the code under test.
+
+Use an empty `Given()` only for the initial state: the first request on nothing, such as adding the first product to a new cart or reading a cart that doesn't exist. Most behaviour happens in a state, so most tests start with Given steps that build it. An empty Given in a test of a rule about an existing state means the state is built in When, or the rule isn't tested.
+
+### Deterministic test data
+
+Structure the code first: resolve the time, ids and values from other systems at the edge (endpoint or command handler) and pass them into the command, or into the decider as a dependency such as `now`. The business logic then decides only from the command and the state, so its tests expect exact events, for example `BankAccountOpened(..., now, 1)`. Let clients send the id of what they create where the API allows it. Register the clock and clients of other systems in DI, so the test host can swap them.
+
+Then control every input that can change between runs, so Then can state exact values:
+
+- Ids: new per test, kept in the test's fields; read server-generated ids with `ctx.CreatedId()`.
+- Time: the app reads an injected `TimeProvider`; the test registers a `FakeTimeProvider` (a plugin, as `FakeClockPlugin`) and moves it with `Action(...)`. Check exact timestamps, never "now" with a tolerance.
+- Services you don't own (prices, rates): a fixed answer in the test host via `WithWebHostBuilder(...)`.
+- Random values: generated in the test, or left out of the checks.
+
+### Checking the Then
+
+Then lists the expectations of the When step, run in order; the first that fails fails the test. Pick each by the outcome the behaviour promises:
+
+| Outcome | Expectation |
+|---|---|
+| Status and body | `ExpectResponse(OK, Body(new { ... }))`: `Body` matches the given fields, allows others; array order and length matter |
+| Headers | `Location(...)`, `ETag(WeakETag(n))`, `Headers(...)` inside `ExpectResponse` |
+| Redirect or HTML page | `RedirectsTo(...)`, `HtmlContaining(...)` inside `ExpectResponse`; redirects aren't followed |
+| Anything else about the response | `Satisfying(response => ...)` inside `ExpectResponse` |
+| Rejected request | `ExpectError(status, problemDetails)` |
+| Messages the app published | `ExpectPublished(...)`, exact and in order; `ExpectNothingPublished()` |
+| Events the app appended | `ExpectAppended(...)`; `ExpectNothingAppended()` |
+| Which caused which | `ExpectCausation(Published(message, Sent(command)))`, nodes `Published`, `Sent`, `Appended` |
+| Spans, metrics | `ExpectTrace(...)`, `ExpectCorrelatedTrace()`, `ExpectMetric(name, tags, increase)` |
+| Business logic result | `Then(events...)`, `Then(state)`, `Then(assertions...)`, `ThenThrows<TException>(...)` |
+
+Telemetry is an output too: when alerts, dashboards or an investigation need a span or an attribute, check it with `ExpectTrace`, so a change that drops it fails a test. With several recorders, name one with `ExpectPublishedIn(...)` or `ExpectAppendedIn(...)`. For a read model with no idle signal, wrap the When request in `Eventually(...)`.
+
+- Check only what the When step caused. Ogooreck leaves Given messages and events out of `ExpectPublished` and `ExpectAppended` on purpose, so never publish or append in Given and look for those messages in Then, or check that they're absent: that tests Ogooreck, not the app. If the reaction to a message is the behaviour, publish it in When.
+- Check the app's reaction, not your input. After `When(Publish(new OrderPlaced(id)))`, check the `ShipOrder` the app sent, or `ExpectCausation(Published(new OrderPlaced(id), Sent(new ShipOrder(id))))`, never that `OrderPlaced` was published.
+- One When per test. A second action belongs in Given.
+- Check through the doors a client uses: the response, the messages and events that leave the app, a read through the API. Never the app's tables or services.
+- `ExpectPublished` and `ExpectAppended` are exact: list the whole reaction, so a new message the app starts sending fails the test and gets a decision.
+- Check errors as the client gets them, with `ExpectError` and the problem details.
+- Check what the behaviour promises, and only that: extra checks of unrelated headers or fields break on unrelated changes.
+
+### Rules
+
 1. Name the test after the business behavior, as the reader sees it: `PlacingAnOrder_ShipsIt`, `ConfirmingACart_WithAnOutdatedVersion_IsRejected`. Not after Ogooreck or the method it calls.
 2. Write each request once, as a step function in one class per module, and reuse it in Given and When.
-3. Set up state only through steps: `Request`, `Attempt` (a Given request that may fail), `Action` (code, such as advancing a fake clock), `Publish` (a message from another system) and `AppendToStream` (events that establish a stream's history, through the plugin's or the app's appender). Never write into the app's storage or call its services from a test in any other way.
-4. Give each test new ids (`Guid.NewGuid()`), so tests share one app and one database and run in parallel.
-5. Pass `TestContext.Current.CancellationToken` (xUnit v3) to `Then` and to each request.
-6. Never add `Task.Delay`, polling or retries. If the next step doesn't see a result, the app's consumer isn't caught up: add the plugin, or a catch-up of your own. Use `Eventually` only for an app with no idle signal.
+3. Give each test new ids (`Guid.NewGuid()`), so tests share one app and one database and run in parallel. Never rely on another test's data.
+4. Pass `TestContext.Current.CancellationToken` (xUnit v3) to `Then` and to each request.
+5. Never add `Task.Delay`, polling or retries. If the next step doesn't see a result, the app's consumer isn't caught up: add the plugin, or a catch-up of your own. Use `Eventually` only for an app with no idle signal.
 
 ### Requests as steps
 
@@ -154,7 +231,7 @@ public Task RemovingAProduct_TakesItOutOfTheCart() =>
 ```
 <!-- endSnippet -->
 
-`Body` matches only the fields you give; array order and length matter. Other checks: `Location(...)`, `ETag(WeakETag(n))`, `Headers(...)`, `RedirectsTo(...)`, `HtmlContaining(...)`, `Satisfying(response => ...)`.
+The table in [Checking the Then](#checking-the-then) lists the checks these samples use.
 
 ### Ids the server generated
 
@@ -392,9 +469,38 @@ public Task PlacingAnOrder_CountsAWebOrder() =>
 
 Measurements without a trace id (observable instruments, counters outside a request, anything over OTLP) can't be tied to a test: filter by a tag unique to the test, such as `cart.id`, or run those tests serially.
 
-## When a test fails
+## Troubleshooting
 
-1. Read the failure message first. It names the step (`When request POST /carts/{id}/orders`), what was expected, what was found, and the response body or the numbered list of messages.
-2. If the MCP server is configured, run the test through `ogooreck_test_run` with a filter, then read its spans with `ogooreck_test_spans`, `ogooreck_find_spans` and `ogooreck_scenario_diagram`. For a slow test use `ogooreck_slowest_steps`; for a flaky test pass `repeat`; for a hanging test pass `hangTimeout`; for a race between tests use `ogooreck_concurrent_spans`; for a CI run use `ogooreck_import_spans` with the Collector's file; to find code no test reaches, pass `coverage` with the library name, and narrow it with `coverageFiles`, `coverageTop` and `coverageSort`.
-3. Ogooreck exports the spans by itself when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, which `ogooreck_test_run` does, so the test project needs no telemetry code. `OGOORECK_OTLP_EXPORT=false` turns the export off.
-4. A test that passes through the MCP server but fails with plain `dotnet test` (or the other way round) depends on whether something listens to every `ActivitySource`. Run it both ways.
+Start from the failure message and the spans, not from the code. If the MCP server is configured, run the tests through `ogooreck_test_run`, on a project with a filter or on a whole solution in one call; it sets `OTEL_EXPORTER_OTLP_ENDPOINT`, so Ogooreck exports the spans with no telemetry code in the tests (`OGOORECK_OTLP_EXPORT=false` turns it off). Every Ogooreck span names its test in `test.case.name`.
+
+### A failing test
+
+1. Read the message. It names the step (`When request POST /carts/{id}/orders`), what was expected, what was found, and the response body or the numbered list of messages.
+2. `ogooreck_test_spans` shows the test's span tree: Before, Given, When and Then, the catch-ups and expectations, and the app's spans under each request. `ogooreck_scenario_diagram` draws the steps and the messages they caused. `ogooreck_find_spans` searches by name, error or attribute.
+3. A message the app published that `ExpectPublished` doesn't see usually lacks the `traceparent` header.
+
+### A slow test or run
+
+Ask which test takes longest, whether it always does, what makes it long, and whether the tests ran in parallel:
+
+- `slowestTests` in the run result, with `SpanSeconds`: how much of each test its spans cover. The rest is time no span explains.
+- `ogooreck_critical_path`, without a pattern for the whole run or with a test's name: the chain of spans that set the time, and Self segments for time no span covers, such as a build, an app start or a wait for a lock. Shortening a span off the path doesn't help.
+- `ogooreck_slowest_steps`: the slowest steps, catch-ups, app starts and expectations, with what each waited on.
+- `repeat` with a filter shows whether the time is stable.
+- Usual causes: an app started per test class (share it through a fixture), a catch-up waiting for a consumer's poll (a low `fetch.wait.max.ms` for Kafka), and work without spans. Add a span for unexplained time before guessing.
+
+### A flaky test
+
+- Pass `repeat`, or `repeatFor` in seconds, so the tests run until the first failure, and `repeatUntil` with a regular expression to stop only at the failure you're after.
+- `ogooreck_concurrent_spans` with the span id of the failed run lists what ran beside it, also in other tests.
+- Usual causes: data shared between tests (give each test new ids), time read from the real clock (use a `FakeTimeProvider`), two copies of the app on one consumer group or queue (give each copy its own), a message without `traceparent`, and a sleep instead of a catch-up.
+
+### A hanging test
+
+- Pass `hangTimeout`, for example 0.5: the run stops once the tests send no span for that many seconds after their first Ogooreck span, on VSTest and Microsoft.Testing.Platform alike. `RunningWhenAborted` names the hung test and `NeverEnded` lists the spans whose parent never ended. A test without any Ogooreck span hung before its first step; use the runner's own hang dump for it.
+
+### Passes here, fails elsewhere
+
+- The MCP server's export makes Ogooreck listen to every `ActivitySource`, which can hide a bug in code that behaves differently with a listener. Run the test with plain `dotnet test` too.
+- For a CI run, download the Collector's spans file and read it with `ogooreck_import_spans`; `ogooreck_export_spans` keeps a local run to compare.
+- To find code no test reaches, pass `coverage` with the library name, and narrow it with `coverageFiles`, `coverageTop` and `coverageSort`.

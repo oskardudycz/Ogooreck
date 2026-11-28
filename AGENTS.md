@@ -118,7 +118,7 @@ Alongside formatting, `./build.sh test` checks two more things: full test covera
 
 ### Tests and the README
 
-Tests use xUnit v3, and the F# samples add FsCheck properties. Each test reads as a Given / When / Then scenario through Ogooreck's own API, the same way calling code uses it. The sample test projects are both tests and documentation.
+Tests use xUnit v3, and the F# samples add FsCheck properties. Each test reads as a Given / When / Then scenario through Ogooreck's own API, the same way calling code uses it. What goes in each part, and why, is in the README's [How to test with Given / When / Then](./README.md#how-to-test-with-given--when--then): the samples follow it, because readers copy them. The sample test projects are both tests and documentation.
 
 `README.md` is generated. Its code samples come from the sample tests through MarkdownSnippets, so edit `mdsource/README.source.md` and the tests, never `README.md` directly. The build regenerates `README.md`, and so does `./build.sh docs`.
 
@@ -144,6 +144,8 @@ Codex and OpenCode read `.agents/skills/` directly. Claude Code does not, so `.c
 
 When adding a skill, write the body in `.agents/skills/` with `name` and `description` in the front matter, then add both pointer files.
 
+The `ogooreck-api-tests` skill ships in the Ogooreck package, so its body is `src/dotnet/Ogooreck/skills/ogooreck-api-tests/SKILL.source.md`, which the build turns into `SKILL.md` next to it. `.agents/skills/ogooreck-api-tests/SKILL.md` and both command files only point to it. Follow that skill whenever you write or fix an Ogooreck test in this repository, the samples included.
+
 See `.agents/README.md` for how skills and the change-check hooks work. Run the hook tests from the repository root with `node --test .agents/hooks/*.spec.ts .opencode/plugins/*.spec.ts`.
 
 ## Verification
@@ -152,7 +154,7 @@ The completion hook formats and compiles each package edited in the session: `do
 
 For documentation or agent-configuration changes, validate only the changed files and configuration. The package build is not required.
 
-While changing library code, identify and run the smallest relevant set of tests covering the affected behavior. Before reporting a development phase as complete, run the same command as the package's CI workflow: `./build.sh test` from `src/dotnet`. If a build is interrupted, ask before running it again.
+Run tests through the Ogooreck MCP server's `ogooreck_test_run`, not with plain `dotnet test`, so every run leaves spans to explain a failure or a slow test, and so we use the tool the way its users do. While changing library code, run the smallest relevant set of tests covering the affected behavior. Before reporting a development phase as complete, run the whole suite through `ogooreck_test_run` on `Ogooreck.slnx` with `["--framework", "net11.0", "--max-parallel-test-modules", "4"]`, then the same command as the package's CI workflow, `./build.sh test` from `src/dotnet`, for the formatting and coverage checks. `./build.sh test` sends spans only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, so locally it leaves none. If a build is interrupted, ask before running it again.
 
 Report which verification commands were run, whether they passed, and why any relevant checks were skipped.
 
@@ -160,7 +162,7 @@ Report which verification commands were run, whether they passed, and why any re
 
 Start from the spans, not from the code. Ogooreck exists to explain test runs with telemetry, so use it on its own tests:
 
-1. Run the failing test project through the Ogooreck MCP server (`Ogooreck.Mcp`, the `ogooreck-mcp` tool), not with plain `dotnet test`. The repository registers it as `ogooreck` for Claude Code in `.mcp.json`, for Codex in `.codex/config.toml` (Codex loads it once the project is trusted) and for OpenCode in `opencode.json`. Call `ogooreck_test_run`, on one test project or on `Ogooreck.slnx` for all of them in one call, then `ogooreck_test_spans` for the span tree of the test, `ogooreck_concurrent_spans` for what ran at the same time as a span (pass the span id of the failed run), `ogooreck_find_spans`, `ogooreck_slowest_steps` or `ogooreck_export_spans`, which `ogooreck_import_spans` reads back. For a flaky test, pass `repeat` or `repeatFor`, so the tests run until the first failure, and `repeatUntil` to stop only at the failure you are after. For a hang, pass `hangTimeout`, so the run is aborted and names the test that was running and the Ogooreck spans whose parent never ended.
+1. Run the failing test project through the Ogooreck MCP server (`Ogooreck.Mcp`, the `ogooreck-mcp` tool), not with plain `dotnet test`. The repository registers it as `ogooreck` for Claude Code in `.mcp.json`, for Codex in `.codex/config.toml` (Codex loads it once the project is trusted) and for OpenCode in `opencode.json`. Call `ogooreck_test_run`, on one test project or on `Ogooreck.slnx` for all of them in one call, then `ogooreck_test_spans` for the span tree of the test, `ogooreck_concurrent_spans` for what ran at the same time as a span (pass the span id of the failed run), `ogooreck_find_spans`, `ogooreck_slowest_steps` or `ogooreck_export_spans`, which `ogooreck_import_spans` reads back. For a flaky test, pass `repeat` or `repeatFor`, so the tests run until the first failure, and `repeatUntil` to stop only at the failure you are after. For a hang, pass `hangTimeout`, for example 0.5: the run stops once the tests have sent no span for that many seconds after their first Ogooreck span, and it names the test that was running and the Ogooreck spans whose parent never ended. For a slow run or test, `SpanSeconds` in the slowest tests says how much of each test its spans cover, and `ogooreck_critical_path` shows what the time went on, with the time no span covers, such as a build or a wait for a lock. A gap there means missing telemetry: add a span for that work before guessing.
 2. Read what the spans show: which step ran, which spans overlap it, which span failed, and which spans are missing. A test that has no Ogooreck span at all hung before its first step.
 3. A test can pass through the MCP server and fail in a plain `dotnet test`. The MCP server sets `OTEL_EXPORTER_OTLP_ENDPOINT`, which makes Ogooreck export the spans and listen to every `ActivitySource`, and that can hide a bug in code that depends on having a listener. The .NET CI job sets an endpoint too, and the Dev Container CI job doesn't. So when a test fails only in the Dev Container job, or only without the MCP server, reproduce it with plain `dotnet test`.
 4. State the cause with that evidence, for example "the `catch-up` span after `GET /orders` overlaps 14 `publish OrderPlaced` spans of other tests". Then write the failing test and the fix.

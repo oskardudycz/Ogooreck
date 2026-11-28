@@ -39,8 +39,7 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
         shop.Given(Publish(new OrderPlaced(orderId)))
             .When(GetOrder(orderId))
             .Then([
-                ExpectResponse(OK, Body(new { status = "Shipped" })),
-                ExpectNothingPublished()
+                ExpectResponse(OK, Body(new { status = "Shipped" }))
             ], ct);
 
     [Fact]
@@ -53,4 +52,10 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
             ], ct);
 
     #endregion
+
+    [Fact]
+    public Task MessagesPublishedInGiven_DoNotCountAsTheWhenStepsMessages() =>
+        shop.Given(Publish(new OrderPlaced(orderId)))
+            .When(GetOrder(orderId))
+            .Then([ExpectNothingPublished()], ct);
 }

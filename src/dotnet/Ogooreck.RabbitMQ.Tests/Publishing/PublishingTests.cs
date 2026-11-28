@@ -30,8 +30,7 @@ public class PublishingTests(RabbitMQBroker broker)
             .When(Fixtures.ShopRequests.GetOrder(id))
             .Then([
                 ExpectResponse(System.Net.HttpStatusCode.OK,
-                    Body(new { status = "Shipped" })),
-                ExpectNothingPublished()
+                    Body(new { status = "Shipped" }))
             ], ct);
     }
 
