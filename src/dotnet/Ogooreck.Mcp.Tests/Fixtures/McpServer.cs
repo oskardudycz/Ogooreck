@@ -37,10 +37,29 @@ public sealed class McpServer: IAsyncLifetime
     {
         if (tool is "ogooreck_test_run" or "ogooreck_import_spans")
             lastRun = null;
+        await using var project = tool == "ogooreck_test_run" ? await ProjectFiles(arguments) : null;
         var result = await Client.CallToolAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
         if (result.StructuredContent is { } content)
             AssertHasEveryRequiredProperty(await OutputSchemaOf(tool), content, tool);
         return result;
+    }
+
+    private static async Task<FileStream> ProjectFiles(Dictionary<string, object?> run)
+    {
+        var rewritesFiles = run.GetValueOrDefault("coverage") is not null
+                            || run.GetValueOrDefault("arguments") is not string[] arguments
+                            || !arguments.Contains("--no-build");
+        var path = Path.Combine(Path.GetTempPath(), $"ogooreck-mcp-tests-{Path.GetFileName($"{run["project"]}")}.lock");
+        while (true)
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                    rewritesFiles ? FileShare.None : FileShare.ReadWrite);
+            }
+            catch (IOException)
+            {
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+            }
     }
 
     private async Task<JsonElement> OutputSchemaOf(string tool)

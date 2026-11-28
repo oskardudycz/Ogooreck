@@ -1,0 +1,10 @@
+{
+  "platformOptions": {
+    "Coverlet": {
+      "include": "[Ogooreck.RabbitMQ]*",
+      "excludeByFile": "**/obj/**/*.cs",
+      "excludeByAttribute": "GeneratedCode,ExcludeFromCodeCoverage,ExcludeFromCodeCoverageAttribute,CompilerGeneratedAttribute",
+      "format": "json,cobertura"
+    }
+  }
+}

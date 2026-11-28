@@ -109,7 +109,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Theory]
-    [InlineData(Fixture, new[] { "--filter", "FullyQualifiedName~RespondsWithCreated" }, new[] { "dotnet msbuild", "dotnet test" })]
+    [InlineData(Fixture, new[] { "--filter", "FullyQualifiedName~RespondsWithCreated" }, new[] { "dotnet msbuild", "dotnet --version", "dotnet test" })]
     [InlineData(TestingPlatformProject, new[] { "--framework", "net11.0" }, new[] { "dotnet msbuild", "dotnet --version", "dotnet test" })]
     public async Task TestRun_HasASpanForEachDotnetProcessItStarted(string project, string[] arguments, string[] processes)
     {

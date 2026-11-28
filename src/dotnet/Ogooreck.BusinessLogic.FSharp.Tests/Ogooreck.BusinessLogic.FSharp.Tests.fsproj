@@ -4,6 +4,7 @@
         <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
         <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
+        <CoveredLibrary>Ogooreck</CoveredLibrary>
     </PropertyGroup>
 
     <ItemGroup>
@@ -18,16 +19,7 @@
         <PackageReference Include="FsCheck" Version="3.6.0" />
         <PackageReference Include="FsCheck.Xunit.v3" Version="3.6.0" />
         <PackageReference Include="FSharp.UMX" Version="1.1.0" />
-        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
-        <PackageReference Include="xunit.v3.mtp-off" Version="4.0.2" />
-        <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
-        <PackageReference Include="coverlet.collector" Version="10.1.0">
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
+        <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.2" />
         <PackageReference Update="FSharp.Core" Version="11.0.100" />
     </ItemGroup>
 

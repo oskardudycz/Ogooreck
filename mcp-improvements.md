@@ -92,3 +92,23 @@ Once persistent runs exist, support background execution with `ogooreck_run_stat
 5. Background execution and richer failure summaries on top of the run model.
 
 Each step should have integration tests through the MCP protocol using small fixture projects. No separate external trace collector is needed for local MCP runs: reuse the server's OTLP receiver.
+
+## Verified while moving the tests to Microsoft.Testing.Platform (2026-11-28)
+
+Each item below is something that slowed down a real investigation, with the change to an existing tool that would have helped. No new tools.
+
+### A. `ogooreck_test_run` can't run a solution
+
+Seen: agents call `ogooreck_test_run` once per project, because `project` takes one `.csproj` or folder, and `TestRunner.RunnerOf` reads the runner with `dotnet msbuild <project> -getProperty`, which doesn't work for a solution. The full run that failed in Aspire (DCP start timed out after 2 minutes while 14 test modules ran in parallel) could only be investigated from the build log, because the build exports no spans locally.
+
+Change: let `project` also take a `.slnx` or `.sln`. In Microsoft.Testing.Platform mode, run `dotnet test --solution`, which already writes one TRX per module to `--results-directory`, and read them all. This is item 1 above, reduced to the case seen. A solution mixes runners only when the repository's `global.json` doesn't select one, and then `dotnet test` refuses it anyway, so mixed-runner planning isn't needed for it.
+
+### B. Coverage says "never loaded" when coverlet excluded the library
+
+Seen: with no `testconfig.json`, coverlet.MTP's default excludes contain `[Ogooreck]*` (found with `--diagnostic`: "Excluded module: .../Ogooreck.dll"), so the coverage of a library the tests did load came back as `Lines.Valid: 0`, which the tool description explains as "the tests never loaded the library".
+
+Change: when the reports have no lines for the library, return the modules they do have, for example `Modules: ["Ogooreck.Sample.Api.dll"]`, so the result tells "excluded" apart from "never loaded". The description then says to add a `testconfig.json` include.
+
+### C. Coverage from the MCP server and from the build count differently (fixed)
+
+Seen, and fixed in this change: the server used Microsoft's collector and took the largest branch count per line, and the build used coverlet and summed hits per branch. Both now use coverlet and the same merge, which is a narrower version of item 4 above. The repository-wide suite definition isn't needed: each test project names its library in `CoveredLibrary`, and `Coverage/<library>.testconfig.json` keeps the report to that library.

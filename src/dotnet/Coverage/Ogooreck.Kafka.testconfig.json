@@ -1,0 +1,10 @@
+{
+  "platformOptions": {
+    "Coverlet": {
+      "include": "[Ogooreck.Kafka]*",
+      "excludeByFile": "**/obj/**/*.cs",
+      "excludeByAttribute": "GeneratedCode,ExcludeFromCodeCoverage,ExcludeFromCodeCoverageAttribute,CompilerGeneratedAttribute",
+      "format": "json,cobertura"
+    }
+  }
+}

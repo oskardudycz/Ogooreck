@@ -12,7 +12,7 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
     public const string TestingPlatform = "Microsoft.Testing.Platform";
 
     public async Task<TestProcess> Run(string project, string[] arguments, string results, int? hangTimeout,
-        bool coverage, CancellationToken ct)
+        string? coverage, CancellationToken ct)
     {
         if (!File.Exists(project) && !Directory.Exists(project))
             throw new McpException(
@@ -25,23 +25,18 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
         string[] blame = hangTimeout is { } seconds
             ? ["--blame-hang-timeout", $"{seconds}s", "--blame-hang-dump-type", "none"]
             : [];
-        string[] command;
-        string? workingDirectory = null;
-        if (runner == TestingPlatform)
-        {
-            command =
-            [
+        string[] command = runner == TestingPlatform
+            ? [
                 "test", "--project", project, "--report-trx", "--results-directory", results,
-                .. coverage ? ["--coverage", "--coverage-output-format", "cobertura"] : Array.Empty<string>(), .. arguments
-            ];
-            workingDirectory = await OptedIntoTestingPlatform(projectDirectory, results, ct);
-        }
-        else
-            command =
-            [
+                .. coverage is null ? [] : new[] { "--coverlet", "--coverlet-output-format", "json", "--coverlet-include", $"[{coverage}]*" },
+                .. arguments
+            ]
+            : [
                 "test", project, "--logger", "trx", "--results-directory", results, .. blame,
-                .. coverage ? ["--collect", "Code Coverage;Format=cobertura"] : Array.Empty<string>(), .. arguments
+                .. coverage is null ? [] : new[] { "--collect", $"XPlat Code Coverage;Format=json;Include=[{coverage}]*" },
+                .. arguments
             ];
+        var workingDirectory = await WithTestRunner(runner, projectDirectory, results, ct);
         var started = DateTime.Now;
         var (exitCode, output) = await Dotnet(command, ct, workingDirectory);
         if (hangTimeout is not null)
@@ -49,13 +44,14 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
         return new TestProcess(runner, exitCode, output);
     }
 
-    private async Task<string> OptedIntoTestingPlatform(string projectDirectory, string results, CancellationToken ct)
+    private async Task<string> WithTestRunner(string runner, string projectDirectory, string results,
+        CancellationToken ct)
     {
         var (_, version) = await Dotnet(["--version"], ct, projectDirectory);
         var directory = Directory.CreateDirectory(Path.Combine(results, "dotnet-test")).FullName;
+        var test = runner == TestingPlatform ? $$""", "test": { "runner": "{{TestingPlatform}}" }""" : "";
         await File.WriteAllTextAsync(Path.Combine(directory, "global.json"),
-            $$"""{ "sdk": { "version": "{{version[0]}}", "rollForward": "disable" }, "test": { "runner": "{{TestingPlatform}}" } }""",
-            ct);
+            $$"""{ "sdk": { "version": "{{version[0]}}", "rollForward": "disable" }{{test}} }""", ct);
         return directory;
     }
 

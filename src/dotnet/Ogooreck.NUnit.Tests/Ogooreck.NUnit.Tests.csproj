@@ -2,11 +2,13 @@
 
     <PropertyGroup>
         <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <OutputType>Exe</OutputType>
+        <EnableNUnitRunner>true</EnableNUnitRunner>
         <IsPackable>false</IsPackable>
+        <CoveredLibrary>Ogooreck</CoveredLibrary>
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
         <PackageReference Include="NUnit" Version="5.0.0" />
         <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />
     </ItemGroup>

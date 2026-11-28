@@ -8,10 +8,14 @@
   </PropertyGroup>
 
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
-    <PackageReference Include="coverlet.msbuild" Version="10.1.0">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <PackageReference Include="coverlet.MTP" Version="10.1.0" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.2" />
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" Version="2.5.2" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(CoveredLibrary)' != ''">
+    <None Include="$(MSBuildThisFileDirectory)Coverage/$(CoveredLibrary).testconfig.json" Link="$(AssemblyName).testconfig.json"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) and '$(MSBuildProjectExtension)' == '.csproj'">
@@ -20,7 +24,7 @@
   </ItemGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)Ogooreck/buildTransitive/Ogooreck.props"
-          Condition="($(MSBuildProjectName.EndsWith('.Tests')) and '$(MSBuildProjectName)' != 'Ogooreck.Mcp.Tests') or '$(MSBuildProjectName)' == 'Ogooreck.Mcp.Fixture'" />
+          Condition="($(MSBuildProjectName.EndsWith('.Tests')) and '$(MSBuildProjectName)' != 'Ogooreck.Mcp.Tests') or $(MSBuildProjectName.EndsWith('Fixture'))" />
 
   <Target Name="UseRepositoryGitHooks"
           BeforeTargets="Build"

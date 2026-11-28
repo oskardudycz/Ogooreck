@@ -1,7 +1,6 @@
-using System.Globalization;
 using System.IO.Compression;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using System.Xml.Linq;
 using static Bullseye.Targets;
 using static SimpleExec.Command;
 
@@ -9,7 +8,7 @@ var frameworkOption = Array.IndexOf(args, "--framework");
 var framework = frameworkOption < 0 ? "net11.0" : args[frameworkOption + 1];
 var targets = frameworkOption < 0 ? args : [.. args[..frameworkOption], .. args[(frameworkOption + 2)..]];
 const string configuration = "Release";
-const string coverageDirectory = "results/coverage";
+const string resultsDirectory = "results";
 
 Target("default", dependsOn: ["compile"]);
 
@@ -19,34 +18,10 @@ Target("clean", () =>
 Target("compile", dependsOn: ["clean", "docs"], () =>
     Run("dotnet", $"build Ogooreck.slnx --configuration {configuration}"));
 
-Target("test-sample-api", dependsOn: ["compile"], () =>
-    RunTests("Ogooreck.Api.Tests", "Ogooreck"));
-
-Target("test-sample-wolverine", dependsOn: ["compile"], () =>
-    RunTests("Ogooreck.Wolverine.Tests", "Ogooreck.Wolverine"));
-
-Target("test-sample-kafka", dependsOn: ["compile"], () =>
-    RunTests("Ogooreck.Kafka.Tests", "Ogooreck.Kafka"));
-
-Target("test-sample-marten", dependsOn: ["compile"], () =>
-    RunTests("Ogooreck.Marten.Tests", "Ogooreck.Marten"));
-
-Target("test-sample-rabbitmq", dependsOn: ["compile"], () =>
-    RunTests("Ogooreck.RabbitMQ.Tests", "Ogooreck.RabbitMQ"));
-
-Target("test-sample-aspire", dependsOn: ["compile"], () =>
-    RunTests("Ogooreck.Aspire.Tests", "Ogooreck"));
-
-Target("test-business-logic", dependsOn: ["compile"], () => RunTests("Ogooreck.BusinessLogic.Tests", "Ogooreck"));
-Target("test-fsharp", dependsOn: ["compile"], () => RunTests("Ogooreck.BusinessLogic.FSharp.Tests", "Ogooreck", "fsproj"));
-Target("test-wolverine-fsharp", dependsOn: ["compile"], () =>
-    RunTests("Ogooreck.Wolverine.FSharp.Tests", "Ogooreck.Wolverine", "fsproj"));
-Target("test-nunit", dependsOn: ["compile"], () => RunTests("Ogooreck.NUnit.Tests", "Ogooreck"));
-Target("test-mstest", dependsOn: ["compile"], () => RunTests("Ogooreck.MSTest.Tests", "Ogooreck"));
-Target("test-tunit", dependsOn: ["compile"], () =>
-    Run("dotnet", $"run --no-build --no-restore --configuration {configuration} --framework {framework} --project Ogooreck.TUnit.Tests/Ogooreck.TUnit.Tests.csproj"));
-Target("test-library", dependsOn: ["compile"], () => RunTests("Ogooreck.Tests", "Ogooreck"));
-Target("test-mcp", dependsOn: ["compile"], () => RunTests("Ogooreck.Mcp.Tests", "Ogooreck.Mcp"));
+Target("run-tests", dependsOn: ["compile"], () =>
+    Run("dotnet",
+        $"test --solution Ogooreck.slnx --no-build --configuration {configuration} --framework {framework}" +
+        $" --results-directory {resultsDirectory} --report-trx --coverlet --hangdump --hangdump-timeout 5m"));
 
 Target("verify-format", dependsOn: ["restore-tools"], () =>
 {
@@ -54,9 +29,7 @@ Target("verify-format", dependsOn: ["restore-tools"], () =>
     Run("dotnet", "fantomas --check .");
 });
 
-string[] testTargets = ["test-sample-api", "test-sample-wolverine", "test-sample-kafka", "test-sample-marten", "test-sample-rabbitmq", "test-sample-aspire", "test-business-logic", "test-fsharp", "test-wolverine-fsharp", "test-nunit", "test-mstest", "test-tunit", "test-library", "test-mcp"];
-
-Target("check-coverage", dependsOn: testTargets, () => CheckCoverage(framework));
+Target("check-coverage", dependsOn: ["run-tests"], CheckCoverage);
 
 Target("test", dependsOn: ["verify-format", "check-coverage"]);
 
@@ -74,18 +47,6 @@ Target("docs", dependsOn: ["restore-tools"], () =>
 });
 
 await RunTargetsAndExitAsync(targets);
-
-void RunTests(string projectName, string library, string extension = "csproj")
-{
-    var directory = Path.GetFullPath(Path.Combine(coverageDirectory, library));
-    var merged = Path.Combine(directory, $"coverage.{framework}.json");
-    var mergeWith = File.Exists(merged) ? $" /p:MergeWith=\"{merged}\"" : "";
-
-    Run("dotnet",
-        $"test --no-build --no-restore --configuration {configuration} --framework {framework} {projectName}/{projectName}.{extension}" +
-        " --blame-hang-timeout 5m --blame-hang-dump-type none" +
-        $" /p:CollectCoverage=true /p:Include=\"[{library}]*\" /p:ExcludeByFile=\"**/obj/**/*.cs\" /p:CoverletOutputFormat=\"json%2ccobertura\" /p:CoverletOutput=\"{directory}{Path.DirectorySeparatorChar}\"{mergeWith}");
-}
 
 static async Task TestSkill()
 {
@@ -127,14 +88,12 @@ static async Task TestSkill()
         using var archive = ZipFile.OpenRead(package);
         using var reader = new StreamReader(archive.GetEntry($"skills/{skill}/SKILL.md")!.Open());
         var packed = await reader.ReadToEndAsync();
-        string[] snippetLinks = ["<a id='snippet-", "<sup><a href="];
+        string[] markers = ["<!-- snippet:", "<!-- endSnippet", "<a id='snippet-", "<sup><a href="];
 
         if (File.ReadAllText(Path.Combine(skills, skill, "SKILL.md")) != packed)
             throw new InvalidOperationException($"dotnet-package-skills install did not copy the {skill} skill of the Ogooreck package.");
-        if (packed.Split('\n').Any(line => snippetLinks.Any(line.StartsWith)))
-            throw new InvalidOperationException($"The packed {skill} skill still has HTML snippet links.");
-        if (File.ReadAllText(Path.Combine("Ogooreck", "skills", skill, "SKILL.md")) != packed)
-            throw new InvalidOperationException($"The generated {skill} skill does not match the packed skill.");
+        if (packed.Split('\n').Any(line => markers.Any(line.StartsWith)))
+            throw new InvalidOperationException($"The packed {skill} skill still has MarkdownSnippets markers.");
         if (!listed.Contains($"{skill} (Ogooreck {version})"))
             throw new InvalidOperationException($"dotnet-package-skills list does not show the {skill} skill:\n{listed}");
     }
@@ -144,40 +103,53 @@ static async Task TestSkill()
     }
 }
 
-static void CheckCoverage(string framework)
+static void CheckCoverage()
 {
+    var reports = Directory.GetFiles(resultsDirectory, "coverage.*.json")
+        .Select(report => JsonNode.Parse(File.ReadAllText(report))!.AsObject())
+        .ToArray();
     string[] libraries = ["Ogooreck", "Ogooreck.Wolverine", "Ogooreck.Marten", "Ogooreck.Kafka", "Ogooreck.RabbitMQ", "Ogooreck.Mcp"];
-    var notCovered = libraries.Where(library => !IsFullyCovered(library, framework)).ToArray();
+    var notCovered = libraries.Where(library => !IsFullyCovered(library, reports)).ToArray();
 
     if (notCovered.Length > 0)
         throw new InvalidOperationException($"{string.Join(", ", notCovered)} need 100% line and branch coverage from their own test projects. Remove branches no public call can reach, and cover the rest through the public API.");
 }
 
-static bool IsFullyCovered(string library, string framework)
+static bool IsFullyCovered(string library, JsonObject[] reports)
 {
-    var report = XDocument.Load(Path.Combine(coverageDirectory, library, $"coverage.{framework}.cobertura.xml")).Root!;
-    var lines = Counts(report, "lines");
-    var branches = Counts(report, "branches");
+    var methods = reports
+        .SelectMany(report => report.Where(module => module.Key == $"{library}.dll"))
+        .SelectMany(module => module.Value!.AsObject())
+        .SelectMany(file => file.Value!.AsObject()
+            .SelectMany(type => type.Value!.AsObject())
+            .Select(method => (File: file.Key, Method: method.Value!.AsObject())))
+        .ToArray();
+    var lines = methods
+        .SelectMany(entry => entry.Method["Lines"]!.AsObject()
+            .Select(line => (Location: $"{entry.File}:{line.Key}", Hits: (int)line.Value!)))
+        .GroupBy(line => line.Location, line => line.Hits)
+        .ToDictionary(line => line.Key, line => line.Sum());
+    var branches = methods
+        .SelectMany(entry => entry.Method["Branches"]!.AsArray()
+            .Select(branch => (Location: $"{entry.File}:{branch!["Line"]}",
+                Key: $"{entry.File}:{branch["Line"]}:{branch["Offset"]}:{branch["EndOffset"]}:{branch["Path"]}:{branch["Ordinal"]}",
+                Hits: (int)branch["Hits"]!)))
+        .GroupBy(branch => (branch.Location, branch.Key), branch => branch.Hits)
+        .Select(branch => (branch.Key.Location, Hits: branch.Sum()))
+        .ToArray();
 
-    Console.WriteLine($"{library} coverage: lines {lines.Covered}/{lines.Valid}, branches {branches.Covered}/{branches.Valid}");
+    var coveredBranches = branches.Count(branch => branch.Hits > 0);
+    Console.WriteLine($"{library} coverage: lines {lines.Count(line => line.Value > 0)}/{lines.Count}, branches {coveredBranches}/{branches.Length}");
 
-    var gaps = report.Descendants("line")
-        .Where(line => (int)line.Attribute("hits")! == 0 || IsPartlyCovered(line))
-        .Select(line => $"{line.Ancestors("class").First().Attribute("filename")!.Value}:{line.Attribute("number")!.Value}")
-        .Distinct();
-
+    var gaps = lines.Where(line => line.Value == 0).Select(line => line.Key)
+        .Concat(branches.Where(branch => branch.Hits == 0).Select(branch => branch.Location))
+        .Distinct()
+        .Order();
     foreach (var gap in gaps)
         Console.WriteLine($"  not fully covered: {gap}");
 
-    return lines.Covered == lines.Valid && branches.Covered == branches.Valid;
+    return lines.Count > 0 && lines.All(line => line.Value > 0) && coveredBranches == branches.Length;
 }
-
-static (int Covered, int Valid) Counts(XElement report, string name) =>
-    (int.Parse(report.Attribute($"{name}-covered")!.Value, CultureInfo.InvariantCulture),
-        int.Parse(report.Attribute($"{name}-valid")!.Value, CultureInfo.InvariantCulture));
-
-static bool IsPartlyCovered(XElement line) =>
-    line.Attribute("branch")?.Value == "True" && !line.Attribute("condition-coverage")!.Value.StartsWith("100%");
 
 static void EnsureDirectoriesDeleted(params string[] paths)
 {
