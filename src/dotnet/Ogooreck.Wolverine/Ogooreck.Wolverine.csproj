@@ -27,6 +27,7 @@
 
     <ItemGroup>
         <PackageReference Include="WolverineFx" Version="6.63.0" />
+        <InternalsVisibleTo Include="Ogooreck.Wolverine.Tests" />
     </ItemGroup>
 
     <ItemGroup>

@@ -8,7 +8,7 @@ internal static class WolverineTracing
 
     static WolverineTracing() => ActivitySource.AddActivityListener(new ActivityListener
     {
-        ShouldListenTo = source => source == Source,
+        ShouldListenTo = source => source == Source || source.Name == "Wolverine",
         Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData
     });
 }
