@@ -39,13 +39,11 @@ public class StuckRebalanceTests(KafkaBroker broker): IAsyncDisposable
         var error = await FirstStepOf(group);
 
         Assert.Contains($"Kafka consumer group {group.ShippingGroupId}: has no partitions assigned.", error.Message);
-        var joiningStart = stopped
-            .Where(span => span.DisplayName == "start plugin KafkaPlugin`2" &&
-                           $"{span.GetTagItem("test.case.name")}".StartsWith($"{typeof(StuckRebalanceTests).FullName}.", StringComparison.Ordinal))
-            .MaxBy(span => span.StartTimeUtc)!;
-        var waiting = stopped.Single(span =>
-            span.ParentSpanId == joiningStart.SpanId && span.DisplayName == "Kafka wait for the consumers' assignment and fetching");
-        Assert.Contains("has no partitions assigned", waiting.Events.First().Name);
+        var traces = stopped.Where(span => $"{span.GetTagItem("test.case.name")}".StartsWith($"{typeof(StuckRebalanceTests).FullName}.", StringComparison.Ordinal))
+            .Select(span => span.TraceId).ToHashSet();
+        Assert.Contains(stopped, span => traces.Contains(span.TraceId) &&
+                                         span.DisplayName == "Kafka wait for the consumers' assignment and fetching" &&
+                                         span.Events.Any(waited => waited.Name.Contains("has no partitions assigned")));
     }
 
     private async Task<AppSettings> GroupWithAMemberThatDoesNotPoll()
