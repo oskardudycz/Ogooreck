@@ -9,8 +9,8 @@ internal sealed class StepCondition(CatchUpContext context, int attempts, Handle
 {
     private static readonly HashSet<MessageEventType> Done =
     [
-        MessageEventType.MessageSucceeded, MessageEventType.MessageFailed, MessageEventType.MovedToErrorQueue,
-        MessageEventType.Discarded, MessageEventType.NoHandlers, MessageEventType.NoRoutes
+        MessageEventType.MessageSucceeded, MessageEventType.MovedToErrorQueue, MessageEventType.Discarded,
+        MessageEventType.NoHandlers, MessageEventType.NoRoutes
     ];
 
     private readonly Lock gate = new();
@@ -87,7 +87,7 @@ internal sealed class StepCondition(CatchUpContext context, int attempts, Handle
         record.MessageEventType switch
         {
             MessageEventType.Sent => record.Envelope!.Status != EnvelopeStatus.Scheduled && record.Envelope.Destination!.Scheme == "local",
-            MessageEventType.Received or MessageEventType.ExecutionStarted => true,
+            MessageEventType.Received or MessageEventType.ExecutionStarted or MessageEventType.Requeued => true,
             _ => false
         };
 
