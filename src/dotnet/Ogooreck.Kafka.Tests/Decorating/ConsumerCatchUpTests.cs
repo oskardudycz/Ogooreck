@@ -1,0 +1,208 @@
+using Confluent.Kafka;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
+using Ogooreck.API;
+using Ogooreck.Assertions;
+using Ogooreck.Kafka.Tests.Fixtures;
+using Ogooreck.Sample.Kafka.Events;
+using Ogooreck.Sample.Kafka.Shipping;
+using Xunit;
+using static System.Net.HttpStatusCode;
+using static Ogooreck.API.ApiSpecification;
+using static Ogooreck.Kafka.Tests.Fixtures.ShopRequests;
+
+namespace Ogooreck.Kafka.Tests.Decorating;
+
+public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
+{
+    private readonly Guid cartId = Guid.NewGuid();
+    private readonly CancellationToken ct = TestContext.Current.CancellationToken;
+    private readonly ShippingFaults faults = new();
+    private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public void Dispose() => release.TrySetResult();
+
+    private string Json => $"{{\"cartId\":\"{cartId}\"}}";
+
+    private TestStep PlaceOrderReadAgainAndAgain() =>
+        Request(async client =>
+        {
+            var response = await client.PostAsync($"/carts/{cartId}/placed-orders", null, ct);
+            await faults.Reread(cartId).WaitAsync(ct);
+            return response;
+        });
+
+    [Fact]
+    public async Task CatchUp_WithAClockThatNeverMoves_EndsOnceTheConsumersAreBackAtTheEndOffsets()
+    {
+        await broker.App.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
+        await using var shop = broker.App.With(spec => spec.Clock(new FakeTimeProvider()));
+
+        await shop.Given()
+            .When(PlaceOrderToShip(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task ARecordReadAgainAndAgain_FailsTheStepOnItsFourthRead()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        faults.RereadOf(cartId, 4);
+        await using var shop = new KafkaApi(broker, app, Messaging.Kafka.ConsumerFailsAfter(attempts: 3), new SharedFaultsPlugin(faults));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            shop.Given().When(PlaceOrderReadAgainAndAgain()).Then([], ct));
+
+        Assert.Equal(
+            $"When request POST /carts/{cartId}/placed-orders: Kafka consumer group {app.ShippingGroupId} failed on OrderPlaced {Json}: read 4 times",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task ARecordReadTwiceThenCommitted_IsNotAFailure()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        faults.RereadOf(cartId, 1);
+        await using var shop = new KafkaApi(broker, app, Messaging.Kafka, new SharedFaultsPlugin(faults));
+
+        await shop.Given()
+            .When(PlaceOrderToShip(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task AConsumerThatReportsTheEndOfAPartition_IsNotFailedForReadingTheNextRecordOnce()
+    {
+        var app = AppSettings.Own(await broker.NewTopic()) with { PartitionEof = true };
+        await using var shop = new KafkaApi(broker, app, Messaging.Kafka.ConsumerFailsAfter(attempts: 1));
+
+        await shop.Given()
+            .When(PlaceOrderToShip(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task ExpectConsumerGroupFailure_OnTheRecordReadAgainAndAgain_Passes()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        faults.RereadOf(cartId, 4);
+        await using var shop = new KafkaApi(broker, app, Messaging.Kafka, new SharedFaultsPlugin(faults));
+
+        await shop.Given()
+            .When(PlaceOrderReadAgainAndAgain())
+            .Then([Messaging.Kafka.ExpectConsumerGroupFailure(app.ShippingGroupId, new OrderPlaced(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task ExpectConsumerFailure_OnTheRecordReadAgainAndAgain_Passes()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        faults.RereadOf(cartId, 4);
+        await using var shop = new KafkaApi(broker, app, Messaging.Kafka, new SharedFaultsPlugin(faults));
+
+        await shop.Given()
+            .When(PlaceOrderReadAgainAndAgain())
+            .Then([Messaging.Kafka.ExpectConsumerFailure(new OrderPlaced(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task WaitingOnlyFor_RunsTheNextStepWithoutWaitingForAnotherGroup()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        await using var shop = new KafkaApi(broker, app, new BlockedGroup(broker, app.Topic, release.Task),
+            Messaging.Kafka.WaitingOnlyFor(app.ShippingGroupId));
+
+        await shop.Given(PlaceOrderToShip(cartId))
+            .When(GetCart(cartId))
+            .Then([ExpectResponse(OK)], ct);
+    }
+
+    [Fact]
+    public async Task WaitingOnlyFor_AGroupNoConsumerIsIn_FailsWhenThePluginStarts()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        await using var shop = new KafkaApi(broker, app, Messaging.Kafka.WaitingOnlyFor("billing"));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            shop.Given().When(GetCart(cartId)).Then([], ct));
+
+        Assert.Equal(
+            $"When request: plugin KafkaPlugin`2 failed to start: Kafka plugin: WaitingOnlyFor names group billing, but the app's consumers are in: {app.ShippingGroupId}.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task TheConsumingPluginsStart_IsBoundedByTheSpecificationsDeadline()
+    {
+        await using var consuming = KafkaPlugin.Consuming(() => Task.FromResult("localhost:1"), ["shop-events"]);
+        await using var shop = broker.PublishOnly.With(spec => spec.Deadline(TimeSpan.FromMilliseconds(500)).Use(consuming));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            shop.Given().When(GetCart(cartId)).Then([], ct));
+
+        Assert.Equal("When request: plugin KafkaConsumingPlugin didn't start within 00:00:00.5000000.", error.Message);
+    }
+
+    [Fact]
+    public async Task CatchingUpWith_AnICatchUp_ReplacesTheConsumerCatchUp()
+    {
+        var waited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var shop = broker.PublishOnly.With(spec => spec.Use(Messaging.Kafka.CatchingUpWith(new Marking(waited))));
+
+        await shop.Given().When(PlaceOrderToShip(cartId)).Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId))], ct);
+
+        Assert.True(waited.Task.IsCompleted);
+    }
+
+    private sealed class Marking(TaskCompletionSource waited): ICatchUp
+    {
+        public Task CatchUp(CatchUpContext context)
+        {
+            waited.TrySetResult();
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class BlockedGroup(KafkaBroker broker, string topic, Task release): ISpecificationPlugin
+    {
+        public void Register(SpecificationPluginRegistration registration) =>
+            registration.Services(services =>
+            {
+                var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
+                {
+                    BootstrapServers = broker.BootstrapServers,
+                    GroupId = $"blocked-{Guid.NewGuid()}",
+                    AutoOffsetReset = AutoOffsetReset.Earliest,
+                    FetchWaitMaxMs = 10
+                }).Build();
+                services.Insert(0, ServiceDescriptor.Singleton<IConsumer<string, string>>(consumer));
+                services.AddHostedService(provider =>
+                    new Blocking(provider.GetServices<IConsumer<string, string>>().First(), topic, release));
+            });
+    }
+
+    private sealed class Blocking(IConsumer<string, string> consumer, string topic, Task release): BackgroundService
+    {
+        protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+            Task.Run(async () =>
+            {
+                consumer.Subscribe(topic);
+                try
+                {
+                    while (true)
+                    {
+                        consumer.Consume(stoppingToken);
+                        await release.WaitAsync(stoppingToken);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                finally
+                {
+                    consumer.Close();
+                }
+            }, stoppingToken);
+    }
+}

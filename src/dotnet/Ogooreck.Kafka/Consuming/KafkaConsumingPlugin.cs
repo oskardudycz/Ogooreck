@@ -90,7 +90,7 @@ public sealed class KafkaConsumingPlugin: IDerivedPlugin, IAsyncDisposable
     public void Register(SpecificationPluginRegistration registration) =>
         registration
             .Recording(Published, reading.Read)
-            .Starting(_ => consumption.Start(registration.Deadline));
+            .Starting(new Start(consumption, registration));
 
     /// <summary>Stops the consumer. It is safe to call on any plugin made from this one.</summary>
     /// <example>
@@ -101,4 +101,9 @@ public sealed class KafkaConsumingPlugin: IDerivedPlugin, IAsyncDisposable
     public ValueTask DisposeAsync() => consumption.DisposeAsync();
 
     private KafkaConsumingPlugin With(KafkaReading<string, string> changed) => new(consumption, changed, Origin);
+
+    private sealed class Start(KafkaConsumption consumption, SpecificationPluginRegistration registration): ICatchUp
+    {
+        public Task CatchUp(CatchUpContext context) => consumption.Start(context, registration.Deadline);
+    }
 }

@@ -2,7 +2,6 @@ using System.Net.Http.Json;
 using Ogooreck.Assertions;
 using Ogooreck.Marten.Tests.Fixtures;
 using Ogooreck.Sample.Marten.Events;
-using Ogooreck.Testing;
 using Xunit;
 using static System.Net.HttpStatusCode;
 using static Ogooreck.API.ApiSpecification;
@@ -54,17 +53,6 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     }
 
     [Fact]
-    public async Task ExpectNothingAppended_WithoutCatchUp_FailsAtOnceSayingItNeedsACatchUpFunction()
-    {
-        await using var shop = MartenApi.WithoutCatchUp(database);
-
-        var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(GetCart(cartId)).Then([ExpectNothingAppended()], ct));
-
-        Assert.Contains("ExpectNothingAppended() needs a catch-up function on that recorder", error.Message);
-    }
-
-    [Fact]
     public async Task ExpectAppended_IgnoresEventsAppendedByAGivenStep()
     {
         await shop.Given(AddProduct(cartId, "socks"))
@@ -91,35 +79,6 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
         await using var empty = new MartenApi(database);
 
         await empty.Given().When(GetCart(cartId)).Then([ExpectNothingAppended()], ct);
-    }
-
-    [Fact]
-    public async Task ProjectionsStaleUntilTheDeadline_FailTheCatchUpWithMartensTimeout()
-    {
-        await using var app = MartenApi.WithStalledProjections(database);
-        await using var shop = app.With(spec => spec.Deadline(TimeSpan.FromMilliseconds(500)));
-
-        var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(AddProduct(cartId, "socks")).Then([], ct));
-
-        Assert.StartsWith(
-            $"When request POST /carts/{cartId}/products: catch-up function 1 of 1 failed: The projection shards",
-            error.Message);
-        Assert.IsType<TimeoutException>(error.InnerException);
-    }
-
-    [Fact]
-    public async Task PluginDeadline_BoundsTheProjectionWait_WithOgoorecksCatchUpMessage()
-    {
-        await using var app = MartenApi.WithStalledProjections(database);
-        await using var shop = app.With(spec => spec.Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(2)));
-
-        var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(AddProduct(cartId, "socks")).Then([], ct));
-
-        Assert.StartsWith(
-            $"The application kept producing messages for longer than 00:00:02 after the When request POST /carts/{cartId}/products.",
-            error.Message);
     }
 
     [Fact]

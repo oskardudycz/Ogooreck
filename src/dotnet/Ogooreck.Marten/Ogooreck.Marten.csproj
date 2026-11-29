@@ -27,6 +27,7 @@
 
     <ItemGroup>
         <PackageReference Include="Marten" Version="9.58.0" />
+        <InternalsVisibleTo Include="Ogooreck.Marten.Tests" />
     </ItemGroup>
 
     <ItemGroup>

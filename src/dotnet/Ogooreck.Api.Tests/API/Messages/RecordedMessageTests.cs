@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Ogooreck.Api.Tests.API.Messages.Fixtures;
 using Ogooreck.API;
 using Ogooreck.Assertions;
@@ -30,6 +31,16 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
         await spec.Given()
             .When(recorded.AddingAfterTheFirstCheck(new OrderPlaced(cartId), new CartClosed(cartId)))
             .Then([ExpectPublishedIn(recorded.Items, new OrderPlaced(cartId), new CartClosed(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task ExpectPublished_WithoutCatchUp_WithAClockThatNeverMoves_PassesWhenTheMessageArrives()
+    {
+        await using var spec = api.With(setup => setup.Clock(new FakeTimeProvider()).Recording(recorded.Items, recorded.Read));
+
+        await spec.Given()
+            .When(recorded.AddingAfterTheFirstCheck(new OrderPlaced(cartId)))
+            .Then([ExpectPublishedIn(recorded.Items, new OrderPlaced(cartId))], ct);
     }
 
     [Fact]

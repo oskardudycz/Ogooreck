@@ -1,5 +1,7 @@
 using Ogooreck.API;
 using Wolverine;
+using Wolverine.ErrorHandling;
+using Wolverine.Transports.SharedMemory;
 
 namespace Ogooreck.Wolverine.Tests.Fixtures;
 
@@ -15,7 +17,13 @@ public sealed class SampleApp: ISpecificationPlugin
         pluginRegistration.Services(services =>
         {
             PublishedMessagesMiddleware.RegisterIn(services);
-            services.ConfigureWolverine(options => options.Discovery.IncludeType(typeof(ShipOnOrderPlaced)));
+            services.ConfigureWolverine(options =>
+            {
+                options.Discovery.IncludeType(typeof(ShipOnOrderPlaced));
+                options.Discovery.IncludeType(typeof(FailingShipmentHandlers));
+                options.OnException<WarehouseClosed>().RequeueIndefinitely();
+                options.PublishMessage<ExternalNotice>().ToSharedMemoryTopic("notices");
+            });
         });
     }
 }

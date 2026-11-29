@@ -3,8 +3,8 @@ using Ogooreck.Assertions;
 
 namespace Ogooreck.API;
 
-internal sealed class RecordingSource(object recorded, Func<IReadOnlyList<Observed>> observe, Func<int> count, bool hasCatchUp,
-    RecordingRole role)
+internal sealed class RecordingSource(object recorded, Func<IReadOnlyList<Observed>> observe, Func<int> count, Func<Task> next,
+    bool hasCatchUp, RecordingRole role)
 {
     public RecordingRole Role { get; } = role;
 
@@ -14,9 +14,11 @@ internal sealed class RecordingSource(object recorded, Func<IReadOnlyList<Observ
 
     public int Count => count();
 
+    public Task Next => next();
+
     public static RecordingSource For<T>(Recorded<T> recorded, Func<T, Observed> read, bool hasCatchUp,
         RecordingRole role = RecordingRole.Published) =>
-        new(recorded, () => recorded.Items().Select(read).ToList(), recorded.Count, hasCatchUp, role);
+        new(recorded, () => recorded.Items().Select(read).ToList(), recorded.Count, () => recorded.Next, hasCatchUp, role);
 
     public IReadOnlyList<Observed> ObservedOf(Outcome outcome)
     {

@@ -369,14 +369,19 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task ExpectMetric_WithWaitForMetricsExport_FailsAtTheDeadlineWhenNoExportArrivesAfterTheBaseline()
+    public async Task AMetricsExportThatNeverComes_FailsAtTheDeadline_NamingTheService()
     {
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
         var clock = new FakeTimeProvider();
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
             .Telemetry(receiver)
             .Clock(clock)
-            .Deadline(TimeSpan.FromSeconds(2));
+            .Deadline(TimeSpan.FromSeconds(2))
+            .CatchUp(_ =>
+            {
+                clock.Advance(TimeSpan.FromSeconds(2));
+                return Task.CompletedTask;
+            });
         var whenRan = new TaskCompletionSource();
 
         var then = api.Given()
@@ -387,18 +392,94 @@ public class OtlpReceiverTests
             }))
             .Then([ExpectMetric("orders.placed", new Dictionary<string, string>(), 1)], Ct);
         while (!whenRan.Task.IsCompleted)
-            await Post(receiver, "v1/metrics", MetricsRequest());
-        while (!then.IsCompleted)
-        {
-            clock.Advance(TimeSpan.FromSeconds(2));
-            await Task.Yield();
-        }
+            await Post(receiver, "v1/metrics", MetricsRequestFrom("shop", "shop-1"));
 
         var failure = await Assert.ThrowsAsync<AssertionException>(() => then);
 
-        Assert.Equal(
-            "When action: ExpectMetric(orders.placed, {}, 1): the telemetry source OtlpReceiver did not finish collecting within the deadline of 00:00:02. With WaitForMetricsExport it waits for two metrics exports, and they did not arrive.",
+        Assert.Equal("When action: the app didn't catch up within 00:00:02. metrics export of shop-1: waiting for the next export.",
             failure.Message);
+    }
+
+    [Fact]
+    public async Task AStepWithoutExpectMetric_DoesNotWaitForAMetricsExport()
+    {
+        await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
+        await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
+            .Telemetry(receiver)
+            .Clock(new FakeTimeProvider());
+        var whenRan = new TaskCompletionSource();
+
+        var then = api.Given(Action(_ => Task.CompletedTask))
+            .When(Action(_ =>
+            {
+                whenRan.TrySetResult();
+                return Task.CompletedTask;
+            }))
+            .Then([], Ct);
+        while (!whenRan.Task.IsCompleted)
+            await Post(receiver, "v1/metrics", MetricsRequestFrom("shop", "shop-1"));
+
+        await then;
+    }
+
+    [Fact]
+    public async Task ExpectMetric_WithWaitForMetricsExport_ChecksOnceAfterTheExport()
+    {
+        await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
+        await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
+            .Telemetry(receiver)
+            .Clock(new FakeTimeProvider());
+
+        var then = api.Given()
+            .When(Action(_ => Task.CompletedTask))
+            .Then([ExpectMetric("orders.placed", new Dictionary<string, string>(), 1000)], Ct);
+        while (!then.IsCompleted)
+            await Post(receiver, "v1/metrics", MetricsRequestFrom("shop", "shop-1"));
+
+        var failure = await Assert.ThrowsAsync<AssertionException>(() => then);
+
+        Assert.Matches(@"^When action: ExpectMetric\(orders\.placed, \{\}, 1000\): expected an increase of 1000 since the baseline, but found \d+\.$",
+            failure.Message);
+    }
+
+    [Fact]
+    public async Task ExpectMetric_OverOtlp_PassesWhenTheMeasurementArrivesAfterACheck()
+    {
+        await using var receiver = OtlpReceiver.Start();
+        var checking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var source = new CheckedSource(receiver, checking);
+        await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
+            .Telemetry(source)
+            .Clock(new FakeTimeProvider());
+
+        var then = api.Given()
+            .When(Action(_ => Task.CompletedTask))
+            .Then([ExpectMetric("orders.placed", new Dictionary<string, string>(), 1)], Ct);
+        await checking.Task.WaitAsync(Ct);
+        await ExportMetrics(receiver, MetricsRequestFrom("shop"));
+
+        await then;
+    }
+
+    [Fact]
+    public async Task ExpectTrace_OnAnOtlpReceiver_StillWaitsForAMatch()
+    {
+        await using var receiver = OtlpReceiver.Start();
+        await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
+            .Telemetry(receiver)
+            .Clock(new FakeTimeProvider());
+        var traceId = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var then = api.Given()
+            .When(Action(context =>
+            {
+                traceId.TrySetResult(context.Traceparent.Split('-')[1]);
+                return Task.CompletedTask;
+            }))
+            .Then([ExpectTrace(Span("GET /carts/{id}"))], Ct);
+        await ExportTraces(receiver, TraceRequest(Span(await traceId.Task.WaitAsync(Ct), "b7ad6b7169203331", null, "GET /carts/{id}")));
+
+        await then;
     }
 
     [Fact]
@@ -479,4 +560,21 @@ public class OtlpReceiverTests
 
     private static async Task ExportMetrics(OtlpReceiver receiver, byte[] request) =>
         (await Post(receiver, "v1/metrics", request)).EnsureSuccessStatusCode();
+
+    private sealed class CheckedSource(OtlpReceiver receiver, TaskCompletionSource checking): ITelemetrySource
+    {
+        private int collects;
+
+        public void Attach(Recorded<RecordedSpan> spans, Recorded<RecordedMeasurement> measurements) =>
+            receiver.Attach(spans, measurements);
+
+        public async Task Collect(CancellationToken ct)
+        {
+            await receiver.Collect(ct);
+            if (Interlocked.Increment(ref collects) == 2)
+                checking.TrySetResult();
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 }

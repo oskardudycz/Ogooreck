@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Ogooreck.API;
 using Ogooreck.Assertions;
 using Xunit;
@@ -65,6 +66,53 @@ public class PluginTests
             {
                 events.Add($"{name} starts");
                 return fails ? throw new TimeZoneNotFoundException($"{name} is unreachable") : Task.CompletedTask;
+            });
+    }
+
+    private sealed class StuckStartPlugin(FakeTimeProvider clock): ISpecificationPlugin
+    {
+        public int Starts { get; private set; }
+
+        public void Register(SpecificationPluginRegistration registration) =>
+            registration.Starting(new StuckStart(this, clock));
+
+        private sealed class StuckStart(StuckStartPlugin plugin, FakeTimeProvider clock): ICatchUp
+        {
+            public async Task CatchUp(CatchUpContext context)
+            {
+                plugin.Starts++;
+                context.NotCaughtUp("Kafka consumer group shop-shipping", "has no partitions assigned");
+                clock.Advance(TimeSpan.FromSeconds(1));
+                await new TaskCompletionSource().Task;
+            }
+        }
+    }
+
+    public record OrderPlaced(Guid CartId);
+
+    private sealed class FailingStartPlugin(Guid cartId): ISpecificationPlugin
+    {
+        public void Register(SpecificationPluginRegistration registration) =>
+            registration.Starting(new FailingStart(cartId));
+
+        private sealed class FailingStart(Guid cartId): ICatchUp
+        {
+            public async Task CatchUp(CatchUpContext context)
+            {
+                context.Failed("Kafka consumer group shop-shipping", new Observed(new OrderPlaced(cartId), null),
+                    new InvalidOperationException("the record can't be read"));
+                await Task.Delay(Timeout.Infinite, context.Token);
+            }
+        }
+    }
+
+    private sealed class StuckStartFunctionPlugin(FakeTimeProvider clock): ISpecificationPlugin
+    {
+        public void Register(SpecificationPluginRegistration registration) =>
+            registration.Starting(ct =>
+            {
+                clock.Advance(TimeSpan.FromSeconds(1));
+                return Task.Delay(Timeout.Infinite, ct);
             });
     }
 
@@ -214,6 +262,62 @@ public class PluginTests
         Assert.IsType<TimeZoneNotFoundException>(error.InnerException);
         Assert.Same(error, again);
         Assert.Equal(["broker starts"], events);
+    }
+
+    [Fact]
+    public async Task APluginStartThatNeverEnds_FailsAtTheDeadline_WithItsProgress()
+    {
+        var clock = new FakeTimeProvider();
+        await using var api = Api().Clock(clock).Deadline(TimeSpan.FromSeconds(1)).Use(new StuckStartPlugin(clock));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(Action(_ => Task.CompletedTask)).When(Action(_ => Task.CompletedTask)).Then([], Ct));
+
+        Assert.Equal(
+            "Given step 1 action: plugin StuckStartPlugin didn't start within 00:00:01. Kafka consumer group shop-shipping: has no partitions assigned.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task APluginStartThatReachedTheDeadline_FailsTheNextStepTheSameWay()
+    {
+        var clock = new FakeTimeProvider();
+        var plugin = new StuckStartPlugin(clock);
+        await using var api = Api().Clock(clock).Deadline(TimeSpan.FromSeconds(1)).Use(plugin);
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given().When(Action(_ => Task.CompletedTask)).Then([], Ct));
+        var again = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given().When(Action(_ => Task.CompletedTask)).Then([], Ct));
+
+        Assert.Equal(error.Message, again.Message);
+        Assert.Equal(1, plugin.Starts);
+    }
+
+    [Fact]
+    public async Task APluginStartThatReportsAFailure_FailsTheFirstStepAtOnce()
+    {
+        var cartId = Guid.NewGuid();
+        await using var api = Api().Clock(new FakeTimeProvider()).Use(new FailingStartPlugin(cartId));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given().When(Action(_ => Task.CompletedTask)).Then([], Ct));
+
+        Assert.Equal(
+            $"When action: plugin FailingStartPlugin failed to start: Kafka consumer group shop-shipping failed on OrderPlaced {{\"cartId\":\"{cartId}\"}}: the record can't be read",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task APluginStartFunctionThatNeverEnds_FailsAtTheDeadline()
+    {
+        var clock = new FakeTimeProvider();
+        await using var api = Api().Clock(clock).Deadline(TimeSpan.FromSeconds(1)).Use(new StuckStartFunctionPlugin(clock));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given().When(Action(_ => Task.CompletedTask)).Then([], Ct));
+
+        Assert.Equal("When action: plugin StuckStartFunctionPlugin didn't start within 00:00:01.", error.Message);
     }
 
     [Fact]

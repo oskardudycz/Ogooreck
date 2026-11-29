@@ -14,7 +14,7 @@ Each language package is a separate build under `src/`. A package is the nearest
 
 | Package | Format                    | Compile                 |
 | ------- | ------------------------- | ----------------------- |
-| .NET    | `dotnet format`, then `dotnet tool restore` and `dotnet fantomas .` | `dotnet build` |
+| .NET    | `./build.sh agent-check` (`build.cmd` on Windows): `dotnet tool restore`, `dotnet format` and `dotnet fantomas .` | the same target: `dotnet build` |
 | Gradle  | `./gradlew spotlessApply` | `./gradlew testClasses` |
 
 Edits outside any package, such as the root `README.md` or `.agents`, do not trigger a check. The hooks do not use `git diff`, because you can have your own uncommitted changes that the agent did not make.
@@ -61,4 +61,4 @@ Run the tests for the hooks and the plugin from the repository root:
 node --test .agents/hooks/*.spec.ts .opencode/plugins/*.spec.ts
 ```
 
-The tests use the Node.js test runner, so they need no dependencies. Unit specs test the small functions without I/O. Integration specs run the hooks and the plugin against a temporary Git repository with fake packages. A fake `gradlew` script and a fake `dotnet` command record each task they run.
+The tests use the Node.js test runner, so they need no dependencies. Unit specs test the small functions without I/O. Integration specs run the hooks and the plugin against a temporary Git repository with fake packages. A fake `gradlew` script and a fake `build.sh` record each task they run.

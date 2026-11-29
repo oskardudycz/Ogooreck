@@ -89,7 +89,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpThatFailsAfterTheDeadline_ReportsThatTheApplicationKeptProducingMessages()
+    public async Task ACatchUpThatFailsAfterTheDeadline_AddsWhatTheCatchUpReported()
     {
         await using var api = ApiWithAShortDeadline()
             .CatchUp(PassingTheDeadline)
@@ -125,7 +125,7 @@ public class CatchUpFailureTests
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given().When(Responding()).Then([ExpectResponse(OK)], Ct));
 
-        Assert.StartsWith("The application kept producing messages for longer than 00:00:00.0010000 after the When request", error.Message);
+        Assert.Equal("When request: the app didn't catch up within 00:00:00.0010000.", error.Message);
     }
 
     [Fact]
@@ -140,6 +140,22 @@ public class CatchUpFailureTests
         Assert.Equal(
             "When request: the catch-up around the step returned without running the step; it must call the step exactly once.",
             error.Message);
+    }
+
+    [Fact]
+    public async Task ACatchUpAroundTheStep_ThatThrowsBeforeRunningTheStep_FailsWithItsError()
+    {
+        var thrown = new InvalidOperationException("The tracked session could not start.");
+        await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
+            .CatchUp((step, ct) => throw thrown);
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given().When(Responding()).Then([ExpectResponse(OK)], Ct));
+
+        Assert.Equal(
+            "When request: the catch-up around the step failed before running the step: The tracked session could not start.",
+            error.Message);
+        Assert.Same(thrown, error.InnerException);
     }
 
     [Fact]
@@ -191,7 +207,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpAroundTheStep_ThatFailsAfterTheDeadline_ReportsThatTheApplicationKeptProducingMessages()
+    public async Task ACatchUpAroundTheStep_ThatFailsAfterTheDeadline_AddsWhatTheCatchUpReported()
     {
         await using var api = ApiWithAShortDeadline()
             .CatchUp(async (step, ct) =>
@@ -221,7 +237,7 @@ public class CatchUpFailureTests
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given().When(Responding()).Then([ExpectResponse(OK)], Ct));
 
-        Assert.StartsWith("The application kept producing messages for longer than 00:00:00.0010000 after the When request", error.Message);
+        Assert.Equal("When request: the app didn't catch up within 00:00:00.0010000.", error.Message);
     }
 
     [Fact]

@@ -1,15 +1,42 @@
 using System.Runtime.ExceptionServices;
+using System.Text.Json;
 using Ogooreck.Assertions;
 
 namespace Ogooreck.API;
 
-internal sealed class StepCatchUp(SpecificationSettings settings, CancellationToken ct): IDisposable
+internal sealed class StepCatchUp: IDisposable
 {
-    private readonly CancellationTokenSource deadlineTimer = new(Timeout.InfiniteTimeSpan, settings.Clock);
-    private readonly CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    private readonly SpecificationSettings settings;
+    private readonly CancellationToken ct;
+    private readonly JsonSerializerOptions json;
+    private readonly CancellationTokenSource deadlineTimer;
+    private readonly CancellationTokenSource deadline;
+    private readonly CancellationTokenSource stopping;
+    private readonly CatchUpProgress progress;
+    private readonly Dictionary<object, CatchUpContext> contexts = [];
     private CancellationTokenRegistration deadlineRegistration;
+    private long? deadlineStarted;
+
+    public StepCatchUp(SpecificationSettings settings, JsonSerializerOptions json, Func<ConsumerReport, bool> expected,
+        Func<string> where, CancellationToken ct)
+    {
+        this.settings = settings;
+        this.ct = ct;
+        this.json = json;
+        deadlineTimer = new CancellationTokenSource(Timeout.InfiniteTimeSpan, settings.Clock);
+        deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        stopping = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
+        progress = new CatchUpProgress(expected,
+            report => new AssertionException($"{where()}: {report.Describe("failed on", json)}", report.Error!));
+    }
 
     public bool StepFinished { get; private set; }
+
+    public IReadOnlyList<ConsumerReport> Failures => progress.Failures;
+
+    public IReadOnlyList<ConsumerReport> Skips => progress.Skips;
+
+    public string[] Skipped => [.. progress.Skips.Select(skip => skip.Describe("skipped", json))];
 
     private bool DeadlinePassed => deadline.IsCancellationRequested && !ct.IsCancellationRequested;
 
@@ -47,123 +74,165 @@ internal sealed class StepCatchUp(SpecificationSettings settings, CancellationTo
             }
         };
         var wrapped = once;
-        foreach (var aroundStep in Enumerable.Reverse(settings.AroundSteps.Items))
+        foreach (var tracker in Enumerable.Reverse(settings.AroundSteps.Items))
         {
             var inner = wrapped;
-            wrapped = token => aroundStep(inner, token);
+            wrapped = _ => Tracked(tracker, inner);
         }
 
-        var running = Started(() => wrapped(deadline.Token));
-        var completed = await Within(running);
-
-        Exception? failure = null;
-        if (completed)
-        {
-            try
-            {
-                await running;
-            }
-            catch (Exception exception)
-            {
-                failure = exception;
-            }
-        }
+        var running = wrapped(stopping.Token);
+        var deadlinePassing = Task.Delay(Timeout.Infinite, deadline.Token);
+        var finished = await Task.WhenAny(progress.Unexpected, running, deadlinePassing);
+        var completed = finished != deadlinePassing;
+        var failure = completed ? await FailureOf(finished) : null;
+        Observe([running]);
 
         if (ct.IsCancellationRequested)
             ExceptionDispatchInfo.Throw(failure ?? new OperationCanceledException(ct));
         if (calls == 0)
-            throw new AssertionException(
-                $"{where()}: the catch-up around the step returned without running the step; it must call the step exactly once.");
+            throw failure is null
+                ? new AssertionException(
+                    $"{where()}: the catch-up around the step returned without running the step; it must call the step exactly once.")
+                : new AssertionException($"{where()}: the catch-up around the step failed before running the step: {failure.Message}", failure);
         if (calls > 1)
             throw new AssertionException(
                 $"{where()}: the catch-up around the step called the step {calls} times; it must call the step exactly once. The step ran once.");
         if (stepError is not null)
             ExceptionDispatchInfo.Throw(stepError);
+        if (failure is not null && progress.Raised(failure))
+        {
+            await stopping.CancelAsync();
+            throw failure;
+        }
+
         if (!completed || failure is not null && DeadlinePassed)
-            throw KeptProducing(where(), failure);
+            throw DidNotCatchUp(where(), failure);
         if (failure is not null)
             throw new AssertionException($"{where()}: the catch-up around the step failed: {failure.Message}", failure);
     }
 
-    public async Task AfterStep(string where)
+    public async Task AfterStep(string where, ICatchUp[] stepCatchUps)
     {
-        var catchUps = settings.CatchUps.Items;
+        ICatchUp[] catchUps = [.. settings.CatchUps.Items, .. stepCatchUps];
         if (catchUps.Length == 0)
             return;
 
         while (true)
         {
             var before = settings.RecordedCount;
-            for (var index = 0; index < catchUps.Length; index++)
+            var running = catchUps.Select(CaughtUp).ToArray();
+            var pending = running.ToList();
+            var deadlinePassing = Task.Delay(Timeout.Infinite, deadline.Token);
+            while (pending.Count > 0)
             {
-                var catchUp = catchUps[index];
-                var running = Started(() => catchUp(deadline.Token));
-                var completed = await Within(running);
-                ct.ThrowIfCancellationRequested();
-                if (!completed)
-                    throw KeptProducing(where, null);
+                var finished = await Task.WhenAny([progress.Unexpected, .. pending, deadlinePassing]);
+                var failure = await FailureOf(finished);
+                if (failure is null)
+                {
+                    pending.Remove(finished);
+                    continue;
+                }
 
-                try
+                Observe(pending);
+                if (progress.Raised(failure))
                 {
-                    await running;
+                    await stopping.CancelAsync();
+                    throw failure;
                 }
-                catch (Exception exception) when (!ct.IsCancellationRequested)
-                {
-                    if (DeadlinePassed)
-                        throw KeptProducing(where, exception);
-                    throw new AssertionException(
-                        $"{where}: catch-up function {index + 1} of {catchUps.Length} failed: {exception.Message}",
-                        exception);
-                }
+
+                ct.ThrowIfCancellationRequested();
+                if (DeadlinePassed)
+                    throw DidNotCatchUp(where, failure);
+                throw new AssertionException(
+                    $"{where}: catch-up function {Array.IndexOf(running, finished) + 1} of {catchUps.Length} failed: {failure.Message}",
+                    failure);
             }
 
             if (settings.RecordedCount == before)
                 return;
             ct.ThrowIfCancellationRequested();
             if (DeadlinePassed)
-                throw KeptProducing(where, null);
+                throw KeptProducing(where);
         }
     }
 
     public void Dispose()
     {
         deadlineRegistration.Dispose();
+        stopping.Dispose();
         deadline.Dispose();
         deadlineTimer.Dispose();
     }
 
+    public static async Task<Exception?> FailureOf(Task task)
+    {
+        try
+        {
+            await task;
+            return null;
+        }
+        catch (Exception exception)
+        {
+            return exception;
+        }
+    }
+
+    private async Task CaughtUp(ICatchUp catchUp)
+    {
+        var context = ContextOf(catchUp);
+        await catchUp.CatchUp(context);
+        context.Returned();
+        progress.ThrowIfFailed();
+    }
+
+    private async Task Tracked(IStepTracker tracker, Func<CancellationToken, Task> step)
+    {
+        var context = ContextOf(tracker);
+        await tracker.Track(step, context);
+        context.Returned();
+        progress.ThrowIfFailed();
+    }
+
+    private CatchUpContext ContextOf(object catchUp)
+    {
+        lock (contexts)
+        {
+            if (!contexts.TryGetValue(catchUp, out var context))
+                contexts[catchUp] = context = new CatchUpContext(progress, stopping.Token, TimeLeft);
+            return context;
+        }
+    }
+
+    private TimeSpan TimeLeft()
+    {
+        if (deadlineStarted is not { } started)
+            return settings.Deadline;
+        var left = settings.Deadline - settings.Clock.GetElapsedTime(started);
+        return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+    }
+
     private void StartDeadline()
     {
+        deadlineStarted = settings.Clock.GetTimestamp();
         deadlineRegistration = deadlineTimer.Token.Register(deadline.Cancel);
         deadlineTimer.CancelAfter(settings.Deadline);
     }
 
-    private static Task Started(Func<Task> start)
+
+    private static void Observe(IEnumerable<Task> tasks)
     {
-        try
-        {
-            return start();
-        }
-        catch (Exception exception)
-        {
-            return Task.FromException(exception);
-        }
+        foreach (var task in tasks)
+            _ = task.ContinueWith(running => running.Exception, TaskContinuationOptions.OnlyOnFaulted);
     }
 
-    private async Task<bool> Within(Task running)
+    private AssertionException DidNotCatchUp(string where, Exception? exception)
     {
-        if (await Task.WhenAny(running, Task.Delay(Timeout.Infinite, deadline.Token)) == running)
-            return true;
-
-        _ = running.ContinueWith(task => task.Exception, TaskContinuationOptions.OnlyOnFaulted);
-        return false;
+        var message = $"{where}: the app didn't catch up within {settings.Deadline}.{progress.Describe()}";
+        return exception is null or OperationCanceledException
+            ? new AssertionException(message)
+            : new AssertionException($"{message} The catch-up reported: {exception.Message}", exception);
     }
 
-    private AssertionException KeptProducing(string where, Exception? exception) =>
-        exception is null
-            ? new AssertionException(
-                $"The application kept producing messages for longer than {settings.Deadline} after the {where}.")
-            : new AssertionException(
-                $"The application kept producing messages for longer than {settings.Deadline} after the {where}. The catch-up reported: {exception.Message}",
-                exception);
+    private AssertionException KeptProducing(string where) =>
+        new($"The application kept producing messages for longer than {settings.Deadline} after the {where}.");
 }

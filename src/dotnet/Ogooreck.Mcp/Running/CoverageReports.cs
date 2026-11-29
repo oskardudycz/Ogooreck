@@ -6,11 +6,18 @@ namespace Ogooreck.Mcp;
 
 internal static class CoverageReports
 {
-    public static Coverage Read(string results, string library, string? files, int top, CoverageSort sort, SourceFiles sources)
+    public static Coverage[] Read(string results, string? library, string? files, int top, CoverageSort sort, SourceFiles sources)
     {
-        var methods = Directory.EnumerateFiles(results, "coverage*.json", SearchOption.AllDirectories)
-            .Select(report => JsonNode.Parse(File.ReadAllText(report))![$"{library}.dll"])
-            .OfType<JsonObject>()
+        var modules = Directory.EnumerateFiles(results, "coverage*.json", SearchOption.AllDirectories)
+            .SelectMany(report => JsonNode.Parse(File.ReadAllText(report))!.AsObject())
+            .ToLookup(module => Path.GetFileNameWithoutExtension(module.Key), module => module.Value!.AsObject());
+        var libraries = library is null ? modules.Select(module => module.Key).Order(StringComparer.Ordinal).ToArray() : [library];
+        return libraries.Select(name => Of(name, modules[name], files, top, sort, sources)).ToArray();
+    }
+
+    private static Coverage Of(string library, IEnumerable<JsonObject> modules, string? files, int top, CoverageSort sort, SourceFiles sources)
+    {
+        var methods = modules
             .SelectMany(module => module)
             .Select(file => (File: sources.Relative(file.Key), Classes: file.Value!.AsObject()))
             .Where(file => !file.File.Contains("/obj/", StringComparison.Ordinal))

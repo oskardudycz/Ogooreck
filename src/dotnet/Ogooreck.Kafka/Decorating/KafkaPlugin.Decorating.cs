@@ -16,12 +16,12 @@ namespace Ogooreck.Kafka;
 /// It works in-process only.
 /// </summary>
 /// <remarks>
-/// It waits for the consumers the app resolves from its services and for nothing else, and it creates no topics or other resources. It works with Confluent's default consumer settings and with retries inside the loop,
-/// for a consume loop that handles each message before it calls <c>Consume</c> again. A loop that hands messages to other tasks needs <see cref="CatchingUpWith"/>.
+/// It waits for the consumers the app resolves from its services, each <c>IConsumer</c> registration made with a factory or an instance, as <c>ConsumerBuilder</c> requires, and for nothing else, and it creates no topics or other resources. It works with Confluent's default consumer settings and with retries inside the loop,
+/// for a consume loop that handles each message before it calls <c>Consume</c> again. A loop that hands messages to other tasks needs <see cref="CatchingUpWith(Func{CancellationToken, Task})"/>.
 /// Before the first step it waits until each consumer has an assignment, has started fetching and its own consumer group is stable. Other groups on the broker are never looked at.
 /// At the start of that step and of every catch-up round, it lists the members of the groups of the consumers it decorated.
 /// It asks the broker through each decorated consumer's connection, so each request waits behind that consumer's open fetch, up to its <c>fetch.wait.max.ms</c> (500 ms by default). Set it low in the test app's consumers, for example to 10 ms, so catch-ups take milliseconds.
-/// A member of such a group that isn't a decorated consumer fails the step, because it takes partitions the plugin can't wait for. The failure says to resolve that consumer from DI or to use <see cref="CatchingUpWith"/>.
+/// A member of such a group that isn't a decorated consumer fails the step, because it takes partitions the plugin can't wait for. The failure says to resolve that consumer from DI or to use <see cref="CatchingUpWith(Func{CancellationToken, Task})"/>.
 /// It doesn't see consumers that use <c>Assign()</c> without a group, and a consumer that joins after a check is found by the next one.
 /// An app that has no consumer is not waited for, and its producer topics are not checked.
 /// Run one app per test project, for example through an assembly fixture, or give each copy of the app its own group and topic names: two copies in one group split the messages.
@@ -40,21 +40,24 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
 
     private readonly KafkaRegistry<TKey, TValue> registry;
     private readonly KafkaReading<TKey, TValue> reading;
-    private readonly Func<CancellationToken, Task>? catchingUpWith;
+    private readonly ICatchUp? catchingUpWith;
     private readonly KafkaPublishing<TKey, TValue>? publishing;
+    private readonly int attempts;
+    private readonly string[] waitingOnlyFor;
 
-    internal KafkaPlugin() : this(new KafkaRegistry<TKey, TValue>(), KafkaReading<TKey, TValue>.Default, null, null)
+    internal KafkaPlugin() : this(new KafkaRegistry<TKey, TValue>(), KafkaReading<TKey, TValue>.Default, null, null, null, 3, [])
     {
     }
 
     private KafkaPlugin(KafkaRegistry<TKey, TValue> registry, KafkaReading<TKey, TValue> reading,
-        Func<CancellationToken, Task>? catchingUpWith, object? origin,
-        KafkaPublishing<TKey, TValue>? publishing = null)
+        ICatchUp? catchingUpWith, object? origin, KafkaPublishing<TKey, TValue>? publishing, int attempts, string[] waitingOnlyFor)
     {
         this.registry = registry;
         this.reading = reading;
         this.catchingUpWith = catchingUpWith;
         this.publishing = publishing;
+        this.attempts = attempts;
+        this.waitingOnlyFor = waitingOnlyFor;
         Origin = origin ?? this;
     }
 
@@ -127,19 +130,69 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
     /// </code>
     /// </example>
     public KafkaPlugin<TKey, TValue> CatchingUpWith(Func<CancellationToken, Task> catchUp) =>
-        With(catchingUpWith: catchingUpWith is null
-            ? catchUp
-            : async ct =>
-            {
-                await catchingUpWith(ct);
-                await catchUp(ct);
-            });
+        CatchingUpWith(new FunctionCatchUp(catchUp));
+
+    /// <summary>
+    /// Returns a plugin that waits with your own <see cref="ICatchUp"/> instead of its catch-up and its check, for apps whose consumers it can't wait for.
+    /// It reports its progress, failures and skips through the <see cref="CatchUpContext"/>. Calling it again adds a wait: both run, the first one first.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Kafka.CatchingUpWith(new TopicsDrained(admin, "shop-events"))
+    /// </code>
+    /// </example>
+    public KafkaPlugin<TKey, TValue> CatchingUpWith(ICatchUp catchUp) =>
+        With(catchingUpWith: catchingUpWith is null ? catchUp : new Sequence(catchingUpWith, catchUp));
+
+    /// <summary>
+    /// Returns a plugin that fails the step once the app's consumers read the same record more than <paramref name="attempts"/> times,
+    /// for example a consumer that seeks back to a record it can't handle. The default is 3 attempts.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Kafka.ConsumerFailsAfter(attempts: 5)
+    /// </code>
+    /// </example>
+    public KafkaPlugin<TKey, TValue> ConsumerFailsAfter(int attempts) =>
+        new(registry, reading, catchingUpWith, Origin, publishing, attempts, waitingOnlyFor);
+
+    /// <summary>
+    /// Returns a plugin that waits after each step only for the consumers of the consumer groups you name, for a test that doesn't need the others to catch up.
+    /// The plugin fails to start when none of the app's consumers is in a named group.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Kafka.WaitingOnlyFor("shop-shipping")
+    /// </code>
+    /// </example>
+    public KafkaPlugin<TKey, TValue> WaitingOnlyFor(params string[] groups) =>
+        new(registry, reading, catchingUpWith, Origin, publishing, attempts, [.. waitingOnlyFor, .. groups]);
+
+    /// <summary>
+    /// Checks that the consumers of <paramref name="group"/> failed on <paramref name="message"/> after the When step: they read it more times than <see cref="ConsumerFailsAfter"/> allows.
+    /// The step then doesn't fail on it.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Kafka.ExpectConsumerGroupFailure("shop-shipping", new OrderPlaced(cartId))
+    /// </code>
+    /// </example>
+    public Expectation ExpectConsumerGroupFailure(string group, object message) =>
+        ApiSpecification.ExpectConsumerFailure(message, ConsumerOf(group));
+
+    /// <summary>Checks that a consumer failed on <paramref name="message"/> after the When step, as <c>ApiSpecification.ExpectConsumerFailure</c> does.</summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Kafka.ExpectConsumerFailure(new OrderPlaced(cartId))
+    /// </code>
+    /// </example>
+    public Expectation ExpectConsumerFailure(object message) => ApiSpecification.ExpectConsumerFailure(message);
 
     /// <inheritdoc />
     public void Register(SpecificationPluginRegistration registration)
     {
         var run = new Run(this, registration);
-        registration.Services(run.Decorate).Starting(run.Start);
+        registration.Services(run.Decorate).Starting(new Assignment(run));
         if (publishing is not null)
             registration.Publishing(async (request, ct) =>
             {
@@ -149,18 +202,36 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
                     services.GetRequiredService<IProducer<TKey, TValue>>(), publishing, reading);
                 await publisher.Publish(request, ct);
             });
-        if (catchingUpWith is null)
-            registration.Recording(Published, reading.Read, run.CatchUp);
-        else
-            registration.Recording(Published, reading.Read, catchingUpWith);
+        registration.Recording(Published, reading.Read, catchingUpWith ?? run);
     }
 
-    private KafkaPlugin<TKey, TValue> With(KafkaReading<TKey, TValue>? reading = null,
-        Func<CancellationToken, Task>? catchingUpWith = null,
+    private KafkaPlugin<TKey, TValue> With(KafkaReading<TKey, TValue>? reading = null, ICatchUp? catchingUpWith = null,
         KafkaPublishing<TKey, TValue>? publishing = null) =>
-        new(registry, reading ?? this.reading, catchingUpWith ?? this.catchingUpWith, Origin, publishing ?? this.publishing);
+        new(registry, reading ?? this.reading, catchingUpWith ?? this.catchingUpWith, Origin, publishing ?? this.publishing,
+            attempts, waitingOnlyFor);
 
-    private sealed class Run(KafkaPlugin<TKey, TValue> plugin, SpecificationPluginRegistration registration)
+    private static string ConsumerOf(string group) => $"Kafka consumer group {group}";
+
+    private sealed class FunctionCatchUp(Func<CancellationToken, Task> catchUp): ICatchUp
+    {
+        public Task CatchUp(CatchUpContext context) => catchUp(context.Token);
+    }
+
+    private sealed class Sequence(ICatchUp first, ICatchUp second): ICatchUp
+    {
+        public async Task CatchUp(CatchUpContext context)
+        {
+            await first.CatchUp(context);
+            await second.CatchUp(context);
+        }
+    }
+
+    private sealed class Assignment(Run run): ICatchUp
+    {
+        public Task CatchUp(CatchUpContext context) => run.Start(context);
+    }
+
+    private sealed class Run(KafkaPlugin<TKey, TValue> plugin, SpecificationPluginRegistration registration): ICatchUp
     {
         private ConcurrentQueue<TrackedConsumer<TKey, TValue>> Consumers =>
             registration.AppServices.GetRequiredKeyedService<ConcurrentQueue<TrackedConsumer<TKey, TValue>>>(plugin.Origin);
@@ -182,72 +253,104 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
                 services.TryAddScoped<IKafkaPublisher>(provider => new KafkaPublisher<TKey, TValue>(
                     provider.GetRequiredService<IProducer<TKey, TValue>>(), publishing, plugin.reading));
             if (consumer)
-                services.Decorate<IConsumer<TKey, TValue>>(inner =>
-                    TrackedConsumer<TKey, TValue>.Decorate(inner, plugin.registry.Consumers, consumers));
+                DecorateEachConsumer(services, consumers);
         }
 
-        public async Task Start(CancellationToken ct)
+        public async Task Start(CatchUpContext context)
         {
             var own = Consumers.ToArray();
             if (own.Length == 0)
                 return;
 
             using (var waiting = KafkaTracing.Source.StartActivity("Kafka wait for the consumers' assignment and fetching")!)
-                await Until(async () =>
-                    {
-                        foreach (var consumer in own)
-                            consumer.RememberMemberId();
-                        return NotAssigned(own) ?? NotFetching(own) ?? Rebalancing(own, await own[0].Ask(KafkaGroups.Describe));
-                    },
-                    registration.Deadline, registration.Clock.GetTimestamp(), ct, waiting);
+            {
+                string? last = null;
+                while (true)
+                {
+                    foreach (var consumer in own)
+                        consumer.RememberMemberId();
+                    ConsumerGroupDescription[] groups = own.Any(consumer => string.IsNullOrEmpty(consumer.MemberId))
+                        ? []
+                        : [.. OwnGroups(own, await own[0].Ask(admin => KafkaGroups.DescribeActive(admin, registration.Deadline)).WaitAsync(context.Token))];
+                    foreach (var group in groups)
+                        Report(context, group, ProblemOf(own, group));
+                    var found = NotAssigned(own) ?? NotFetching(own) ?? Rebalancing(groups);
+                    if (found is null)
+                        break;
+                    if (found != last)
+                        waiting.AddEvent(new ActivityEvent(last = found));
+                    await Task.Delay(PollInterval, registration.Clock, context.Token);
+                }
+            }
             using (KafkaTracing.Source.StartActivity("Kafka read the end offsets"))
                 foreach (var consumer in own)
                 {
-                    foreach (var (partition, end) in await EndOffsets(consumer))
+                    foreach (var (partition, end) in await EndOffsets(consumer).WaitAsync(context.Token))
                         consumer.Baseline[partition] = end;
                 }
 
             if (plugin.catchingUpWith is null)
-                await CheckForOutsiders(own);
+                await CheckForOutsiders(own, own[0], context).WaitAsync(context.Token);
+            CheckWaitingOnlyFor(own);
         }
 
-        public async Task CatchUp(CancellationToken ct)
+        public async Task CatchUp(CatchUpContext context)
         {
-            var started = registration.Clock.GetTimestamp();
             var own = Consumers.ToArray();
             if (own.Length == 0)
                 return;
 
-            var limit = registration.Deadline * 0.9;
-            var reading = ReadEnds(own);
-            var ends = await Task.WhenAny(reading,
-                Task.Delay(limit - registration.Clock.GetElapsedTime(started), registration.Clock, ct)) == reading
-                ? await reading
-                : null;
-            ct.ThrowIfCancellationRequested();
-            if (ends is null)
-            {
-                _ = reading.ContinueWith(task => task.Exception, TaskContinuationOptions.OnlyOnFaulted);
-                throw new AssertionException(
-                    $"The broker did not answer within {limit.TotalSeconds:0.#} seconds. {Report(own, CachedEnds(own))}".TrimEnd());
-            }
+            var waited = own.Where(consumer => plugin.waitingOnlyFor.Length == 0 || plugin.waitingOnlyFor.Contains(consumer.GroupId))
+                .ToArray();
+            foreach (var group in waited.GroupBy(consumer => consumer.GroupId!))
+                context.NotCaughtUp(ConsumerOf(group.Key), group.Any(consumer => !consumer.InsideConsume)
+                    ? Report([.. group], CachedEnds([.. group]))
+                    : "the broker did not answer the end offsets request");
 
-            using (var waiting = KafkaTracing.Source.StartActivity("Kafka wait for the consumers to catch up")!)
-                await Until(() => Task.FromResult<string?>(Report(own, ends)), limit, started, ct, waiting);
-        }
-
-        private async Task<Dictionary<TrackedConsumer<TKey, TValue>, Dictionary<TopicPartition, long>>> ReadEnds(
-            TrackedConsumer<TKey, TValue>[] own)
-        {
-            await CheckForOutsiders(own);
             var ends = new Dictionary<TrackedConsumer<TKey, TValue>, Dictionary<TopicPartition, long>>();
             using (KafkaTracing.Source.StartActivity("Kafka read the end offsets"))
-                foreach (var consumer in own)
-                    ends[consumer] = await EndOffsets(consumer);
-            foreach (var consumer in own)
+                foreach (var consumer in waited)
+                    ends[consumer] = await EndOffsets(consumer).WaitAsync(context.Token);
+            await CheckForOutsiders(own, waited[0], context).WaitAsync(context.Token);
+            foreach (var consumer in waited)
                 foreach (var (partition, end) in ends[consumer])
                     consumer.Baseline.TryAdd(partition, end);
-            return ends;
+
+            using var waiting = KafkaTracing.Source.StartActivity("Kafka wait for the consumers to catch up");
+            while (true)
+            {
+                var changed = plugin.registry.Changed.Next;
+                foreach (var consumer in waited)
+                    foreach (var repeated in consumer.TakeRepeatedReads())
+                        context.Failed(ConsumerOf(consumer.GroupId!), plugin.reading.Read(repeated.Message),
+                            new InvalidOperationException($"read {repeated.Reads} times"));
+
+                var behind = 0;
+                foreach (var group in waited.GroupBy(consumer => consumer.GroupId!))
+                {
+                    var report = Report([.. group], ends);
+                    if (report.Length == 0)
+                        context.CaughtUp(ConsumerOf(group.Key));
+                    else
+                    {
+                        behind++;
+                        context.NotCaughtUp(ConsumerOf(group.Key), report);
+                    }
+                }
+
+                if (behind == 0)
+                    return;
+                await changed.WaitAsync(context.Token);
+            }
+        }
+
+        private void CheckWaitingOnlyFor(TrackedConsumer<TKey, TValue>[] own)
+        {
+            var groups = own.Select(consumer => consumer.GroupId).Distinct().ToArray();
+            var missing = plugin.waitingOnlyFor.Where(group => !groups.Contains(group)).ToArray();
+            if (missing.Length > 0)
+                throw new InvalidOperationException(
+                    $"Kafka plugin: WaitingOnlyFor names group {string.Join(", ", missing)}, but the app's consumers are in: {string.Join(", ", groups)}.");
         }
 
         private void Record(object?[] arguments)
@@ -256,11 +359,13 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
             plugin.registry.Published.Add(new KafkaMessage<TKey, TValue>(topic, (Message<TKey, TValue>)arguments[1]!));
         }
 
-        private async Task CheckForOutsiders(TrackedConsumer<TKey, TValue>[] own)
+        private async Task CheckForOutsiders(TrackedConsumer<TKey, TValue>[] own, TrackedConsumer<TKey, TValue> asking,
+            CatchUpContext context)
         {
             using var checking = KafkaTracing.Source.StartActivity("Kafka check the consumer groups for other members");
             var known = plugin.registry.Consumers.Keys.Select(consumer => consumer.MemberId).ToHashSet();
-            var groups = OwnGroups(own, await own[0].Ask(KafkaGroups.Describe));
+            var groups = OwnGroups(own,
+                await asking.Ask(admin => KafkaGroups.Describe(admin, [.. own.Select(consumer => consumer.GroupId!).Distinct()], registration.Deadline)));
 
             foreach (var group in groups)
                 foreach (var member in group.Members.Where(member => !known.Contains(member.ConsumerId)))
@@ -268,12 +373,33 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
                         $"Consumer group {group.GroupId} has a member (client {member.ClientId}, member id {member.ConsumerId}) that isn't a consumer the Kafka plugin decorated, so it takes partitions Ogooreck can't wait for. Resolve that consumer from DI, so the plugin wraps it, or configure the Kafka plugin with .CatchingUpWith(...) with your own wait.");
         }
 
-        private static IEnumerable<ConsumerGroupDescription> OwnGroups(TrackedConsumer<TKey, TValue>[] own,
+        private static ConsumerGroupDescription[] OwnGroups(TrackedConsumer<TKey, TValue>[] own,
             IReadOnlyList<ConsumerGroupDescription> groups)
         {
-            var ownMembers = own.Select(consumer => consumer.MemberId).ToHashSet();
-            return groups.Where(group => group.Members.Any(member => ownMembers.Contains(member.ConsumerId)));
+            var memberships = (from grouped in groups
+                               from member in grouped.Members
+                               from consumer in own
+                               where consumer.MemberId == member.ConsumerId
+                               select (Consumer: consumer, Group: grouped)).ToArray();
+            foreach (var (consumer, group) in memberships)
+                consumer.GroupId = group.GroupId;
+            return [.. memberships.Select(membership => membership.Group).Distinct()];
         }
+
+        private void DecorateEachConsumer(IServiceCollection services, ConcurrentQueue<TrackedConsumer<TKey, TValue>> consumers)
+        {
+            for (var index = 0; index < services.Count; index++)
+            {
+                var original = services[index];
+                if (!original.IsKeyedService && original.ServiceType == typeof(IConsumer<TKey, TValue>))
+                    services[index] = new ServiceDescriptor(typeof(IConsumer<TKey, TValue>), provider =>
+                        TrackedConsumer<TKey, TValue>.Decorate(Resolve(original, provider), plugin.registry, plugin.attempts, consumers),
+                        original.Lifetime);
+            }
+        }
+
+        private static IConsumer<TKey, TValue> Resolve(ServiceDescriptor original, IServiceProvider provider) =>
+            (IConsumer<TKey, TValue>)(original.ImplementationInstance ?? original.ImplementationFactory!(provider));
 
         private static bool IsRegistered<TService>(IServiceCollection services) =>
             services.Any(descriptor => descriptor.ServiceType == typeof(TService) && !descriptor.IsKeyedService);
@@ -289,8 +415,23 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
                 .Select(consumer => $"the Kafka consumer of topics [{string.Join(", ", consumer.Topics)}] has not started fetching its partitions")
                 .FirstOrDefault();
 
-        private static string? Rebalancing(TrackedConsumer<TKey, TValue>[] own, IReadOnlyList<ConsumerGroupDescription> groups) =>
-            OwnGroups(own, groups).Where(KafkaGroups.IsRebalancing).Select(group => $"the consumer group {group.GroupId} is still rebalancing").FirstOrDefault();
+        private static string? Rebalancing(IEnumerable<ConsumerGroupDescription> groups) =>
+            groups.Where(group => KafkaGroupReadiness.IsRebalancing(group.State)).Select(group => $"the consumer group {group.GroupId} is still rebalancing").FirstOrDefault();
+
+        private static string? ProblemOf(TrackedConsumer<TKey, TValue>[] own, ConsumerGroupDescription group)
+        {
+            var members = own.Where(consumer => group.Members.Any(member => member.ConsumerId == consumer.MemberId)).ToArray();
+            return KafkaGroupReadiness.ProblemOf(NotAssigned(members) is null, NotFetching(members) is null, group.State);
+        }
+
+        private static void Report(CatchUpContext context, ConsumerGroupDescription group, string? problem)
+        {
+            var consumer = $"Kafka consumer group {group.GroupId}";
+            if (problem is null)
+                context.CaughtUp(consumer);
+            else
+                context.NotCaughtUp(consumer, problem);
+        }
 
         private static Dictionary<TrackedConsumer<TKey, TValue>, Dictionary<TopicPartition, long>> CachedEnds(
             TrackedConsumer<TKey, TValue>[] own) =>
@@ -305,7 +446,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
         private static string Report(TrackedConsumer<TKey, TValue>[] own,
             Dictionary<TrackedConsumer<TKey, TValue>, Dictionary<TopicPartition, long>> ends) =>
             string.Join("; ", own.Where(consumer => IsBehind(consumer, ends[consumer])).Select(consumer =>
-                $"the Kafka consumer of topics [{string.Join(", ", consumer.Topics)}] has not caught up (inside Consume: {consumer.InsideConsume}): {string.Join("; ", ends[consumer].Select(entry => Describe(consumer, entry.Key, entry.Value)))}"));
+                $"the consumer of topics [{string.Join(", ", consumer.Topics)}] has not caught up (inside Consume: {consumer.InsideConsume}): {string.Join("; ", ends[consumer].Select(entry => Describe(consumer, entry.Key, entry.Value)))}"));
 
         private static string Describe(TrackedConsumer<TKey, TValue> consumer, TopicPartition partition, long end)
         {
@@ -313,21 +454,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
             return $"{partition.Topic} partition {partition.Partition.Value} position {(position == Offset.Unset ? "unset" : position.Value)}, end offset {end}";
         }
 
-        private static Task<Dictionary<TopicPartition, long>> EndOffsets(TrackedConsumer<TKey, TValue> consumer) =>
-            consumer.Ask(admin => KafkaGroups.EndOffsets(admin, consumer.Inner.Assignment));
-
-        private async Task Until(Func<Task<string?>> problem, TimeSpan limit, long started, CancellationToken ct,
-            Activity waiting)
-        {
-            string? last = null;
-            while (await problem() is { Length: > 0 } found)
-            {
-                if (found != last)
-                    waiting.AddEvent(new ActivityEvent(last = found));
-                if (registration.Clock.GetElapsedTime(started) >= limit)
-                    throw new AssertionException($"{found}, after waiting {limit.TotalSeconds:0.#} seconds.");
-                await Task.Delay(PollInterval, registration.Clock, ct);
-            }
-        }
+        private Task<Dictionary<TopicPartition, long>> EndOffsets(TrackedConsumer<TKey, TValue> consumer) =>
+            consumer.Ask(admin => KafkaGroups.EndOffsets(admin, consumer.Inner.Assignment, registration.Deadline));
     }
 }

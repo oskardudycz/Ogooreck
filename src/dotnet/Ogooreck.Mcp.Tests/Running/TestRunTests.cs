@@ -33,13 +33,13 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
         Assert.Empty(run.OutputTail);
         Assert.Empty(run.RunningWhenAborted);
         Assert.Empty(run.NeverEnded);
-        Assert.Null(run.Coverage);
+        Assert.Empty(run.Coverage);
     }
 
     [Fact]
     public async Task TestRun_WithCoverage_ReturnsTheLinesAndBranchesOfTheLibraryThatNoTestRan()
     {
-        var coverage = (await runs.Covering("Ogooreck.Sample.Api", Fixture, "--filter", "FullyQualifiedName~RespondsWithCreated")).Result.Coverage!;
+        var coverage = Assert.Single((await runs.Covering("Ogooreck.Sample.Api", Fixture, "--filter", "FullyQualifiedName~RespondsWithCreated")).Result.Coverage);
 
         Assert.Equal("Ogooreck.Sample.Api", coverage.Library);
         Assert.InRange(coverage.Lines.Covered, 1, coverage.Lines.Valid - 1);
@@ -55,7 +55,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     [Fact]
     public async Task TestRun_WithCoverage_OfATestingPlatformProject_ReturnsTheCoverageOfTheLibrary()
     {
-        var coverage = (await runs.Covering("Ogooreck", TestingPlatformProject, "--framework", "net11.0")).Result.Coverage!;
+        var coverage = Assert.Single((await runs.Covering("Ogooreck", TestingPlatformProject, "--framework", "net11.0")).Result.Coverage);
 
         Assert.Equal("Ogooreck", coverage.Library);
         Assert.InRange(coverage.Lines.Covered, 1, coverage.Lines.Valid - 1);
@@ -69,9 +69,9 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     [Fact]
     public async Task TestRun_WithCoverageOfSomeFiles_SortedByFile_CountsAndListsOnlyThoseFiles_UpToTheTop()
     {
-        var whole = (await runs.Covering("Ogooreck", TestingPlatformProject, "--framework", "net11.0")).Result.Coverage!;
-        var coverage = (await runs.Covering(new CoverageScope("Ogooreck", "src/dotnet/Ogooreck/API/Telemetry/", 2, "file"),
-            TestingPlatformProject, "--framework", "net11.0")).Result.Coverage!;
+        var whole = Assert.Single((await runs.Covering("Ogooreck", TestingPlatformProject, "--framework", "net11.0")).Result.Coverage);
+        var coverage = Assert.Single((await runs.Covering(new CoverageScope("Ogooreck", "src/dotnet/Ogooreck/API/Telemetry/", 2, "file"),
+            TestingPlatformProject, "--framework", "net11.0")).Result.Coverage);
 
         Assert.InRange(coverage.Lines.Valid, 1, whole.Lines.Valid - 1);
         Assert.Equal(2, coverage.UncoveredLines.Length);
@@ -83,9 +83,32 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
+    public async Task TestRun_WithTheCoverageEachProjectConfigures_ReturnsTheCoverageOfTheLibraryItsTestsCover()
+    {
+        var coverage = Assert.Single((await runs.Of(TestingPlatformProject, "--framework", "net11.0", "--coverlet")).Result.Coverage);
+
+        Assert.Equal("Ogooreck", coverage.Library);
+        Assert.InRange(coverage.Lines.Covered, 1, coverage.Lines.Valid - 1);
+        Assert.All(coverage.UncoveredLines, file => Assert.StartsWith("src/dotnet/Ogooreck/", file));
+    }
+
+    [Fact]
+    public async Task TestRun_SavesTheSpansOfTheRun_InAFileOfItsOwn()
+    {
+        var run = (await runs.Of(Fixture)).Result;
+        var other = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithCreated")).Result;
+
+        Assert.NotEqual(run.SpansFile, other.SpansFile);
+        var spans = JsonSerializer.Deserialize<CollectedSpan[]>(await File.ReadAllTextAsync(run.SpansFile, TestContext.Current.CancellationToken),
+            JsonSerializerOptions.Web)!;
+        Assert.Equal(run.Spans, spans.Length);
+        Assert.Contains(spans, span => span.Name == FailingTest);
+    }
+
+    [Fact]
     public async Task TestRun_WithCoverage_OfALibraryTheTestsNeverLoaded_HasNoLines()
     {
-        var coverage = (await runs.Covering("Ogooreck.Missing", Fixture, "--no-such-option")).Result.Coverage!;
+        var coverage = Assert.Single((await runs.Covering("Ogooreck.Missing", Fixture, "--no-such-option")).Result.Coverage);
 
         Assert.Equal(new CoverageCounts(0, 0), coverage.Lines);
         Assert.Empty(coverage.UncoveredLines);
@@ -213,12 +236,21 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     [Fact]
     public async Task TestRun_OfAnFSharpProject_NamesTheTestAndTheLineOfEachStep()
     {
-        var (fsharp, run) = await runs.Of("Ogooreck.Wolverine.FSharp.Tests");
+        var artifacts = Directory.CreateTempSubdirectory("ogooreck-mcp-artifacts-");
+        try
+        {
+            var run = await server.TestRun("Ogooreck.Wolverine.FSharp.Tests",
+                ["--artifacts-path", artifacts.FullName, "--framework", "net11.0"], build: true);
 
-        Assert.Equal(0, run.ExitCode);
-        var steps = Structured<SlowSteps>(await fsharp.Call("ogooreck_slowest_steps", new() { ["top"] = 50 }));
-        Assert.Contains(steps.Steps, step => step.Test == "PlacingAnOrderTests.placing an order publishes OrderPlaced" &&
-                                             step.Location.StartsWith("src/dotnet/Ogooreck.Wolverine.FSharp.Tests/PlacingAnOrderTests.fs:"));
+            Assert.Equal(0, run.ExitCode);
+            var steps = Structured<SlowSteps>(await server.Call("ogooreck_slowest_steps", new() { ["top"] = 50 }));
+            Assert.Contains(steps.Steps, step => step.Test == "PlacingAnOrderTests.placing an order publishes OrderPlaced" &&
+                                                 step.Location.StartsWith("src/dotnet/Ogooreck.Wolverine.FSharp.Tests/PlacingAnOrderTests.fs:"));
+        }
+        finally
+        {
+            artifacts.Delete(true);
+        }
     }
 
     [Fact]

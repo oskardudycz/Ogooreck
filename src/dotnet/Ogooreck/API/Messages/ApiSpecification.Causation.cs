@@ -82,7 +82,8 @@ public partial class ApiSpecification
                 return;
             }
 
-            await Waiting.Until(outcome, call, _ => Task.FromResult(CausationMismatch(roots, outcome)),
+            await Waiting.Until(outcome, call, () => Task.WhenAny(recordings.Select(recording => recording.Next)),
+                _ => Task.FromResult(CausationMismatch(roots, outcome)),
                 found => $"{outcome.When}: {call} did not find the tree within {outcome.Deadline}: {found}");
         });
 

@@ -31,7 +31,7 @@ public sealed class ShippingService(
             while (true)
             {
                 var result = consumer.Consume(stoppingToken);
-                if (HeaderOf(result, "messageType") != typeof(OrderPlaced).FullName)
+                if (result.IsPartitionEOF || HeaderOf(result, "messageType") != typeof(OrderPlaced).FullName)
                     continue;
 
                 if (blocked)
@@ -41,6 +41,12 @@ public sealed class ShippingService(
                 }
 
                 var placed = JsonSerializer.Deserialize<OrderPlaced>(result.Message.Value, JsonSerializerOptions.Web)!;
+                if (faults.Rereads(placed.CartId))
+                {
+                    consumer.Seek(result.TopicPartitionOffset);
+                    continue;
+                }
+
                 await faults.ShippingOf(placed.CartId).WaitAsync(stoppingToken);
                 await Handle(result, placed, stoppingToken);
             }

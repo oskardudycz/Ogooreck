@@ -1,12 +1,15 @@
 using System.IO.Compression;
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using ModelContextProtocol.Client;
 using static Bullseye.Targets;
 using static SimpleExec.Command;
 
 var frameworkOption = Array.IndexOf(args, "--framework");
 var framework = frameworkOption < 0 ? "net11.0" : args[frameworkOption + 1];
-var targets = frameworkOption < 0 ? args : [.. args[..frameworkOption], .. args[(frameworkOption + 2)..]];
+var noBuild = args.Contains("--no-build");
+var options = frameworkOption < 0 ? args : [.. args[..frameworkOption], .. args[(frameworkOption + 2)..]];
+var targets = options.Where(option => option != "--no-build").ToArray();
 const string configuration = "Release";
 const string resultsDirectory = "results";
 
@@ -18,10 +21,7 @@ Target("clean", () =>
 Target("compile", dependsOn: ["clean", "docs"], () =>
     Run("dotnet", $"build Ogooreck.slnx --configuration {configuration}"));
 
-Target("run-tests", dependsOn: ["compile"], () =>
-    Run("dotnet",
-        $"test --solution Ogooreck.slnx --no-build --configuration {configuration} --framework {framework}" +
-        $" --results-directory {resultsDirectory} --report-trx --coverlet --hangdump --hangdump-timeout 5m --max-parallel-test-modules 4"));
+Target("run-tests", dependsOn: ["clean", "docs"], () => RunTests(framework, noBuild));
 
 Target("verify-format", dependsOn: ["restore-tools"], () =>
 {
@@ -29,9 +29,16 @@ Target("verify-format", dependsOn: ["restore-tools"], () =>
     Run("dotnet", "fantomas --check .");
 });
 
-Target("check-coverage", dependsOn: ["run-tests"], CheckCoverage);
+Target("fix", dependsOn: ["restore-tools"], () =>
+{
+    Run("dotnet", "format Ogooreck.slnx");
+    Run("dotnet", "fantomas .");
+});
 
-Target("test", dependsOn: ["verify-format", "check-coverage"]);
+Target("agent-check", dependsOn: ["fix"], () =>
+    Run("dotnet", "build Ogooreck.slnx"));
+
+Target("test", dependsOn: ["verify-format", "run-tests"]);
 
 Target("pack", dependsOn: ["compile"], forEach: ["./Ogooreck", "./Ogooreck.Wolverine", "./Ogooreck.Marten", "./Ogooreck.Kafka", "./Ogooreck.RabbitMQ", "./Ogooreck.Mcp"], project =>
     Run("dotnet", $"pack {project} -o ./artifacts --configuration Release"));
@@ -103,52 +110,86 @@ static async Task TestSkill()
     }
 }
 
-static void CheckCoverage()
+static async Task RunTests(string framework, bool noBuild)
 {
-    var reports = Directory.GetFiles(resultsDirectory, "coverage.*.json")
-        .Select(report => JsonNode.Parse(File.ReadAllText(report))!.AsObject())
-        .ToArray();
-    string[] libraries = ["Ogooreck", "Ogooreck.Wolverine", "Ogooreck.Marten", "Ogooreck.Kafka", "Ogooreck.RabbitMQ", "Ogooreck.Mcp"];
-    var notCovered = libraries.Where(library => !IsFullyCovered(library, reports)).ToArray();
+    var server = Directory.CreateTempSubdirectory("ogooreck-mcp-");
+    try
+    {
+        await RunTestsThroughMcp(framework, noBuild, server);
+    }
+    finally
+    {
+        server.Delete(true);
+    }
+}
 
+static async Task RunTestsThroughMcp(string framework, bool noBuild, DirectoryInfo server)
+{
+    Run("dotnet", $"build Ogooreck.Mcp --configuration {configuration} --framework net10.0 --output {server.FullName}");
+    Console.WriteLine(noBuild
+        ? "Running the tests through the Ogooreck MCP server's ogooreck_test_run, without building them (--no-build)"
+        : "Running the tests through the Ogooreck MCP server's ogooreck_test_run, which builds them first");
+    await using var mcp = await McpClient.CreateAsync(new StdioClientTransport(new StdioClientTransportOptions
+    {
+        Name = "ogooreck",
+        Command = "dotnet",
+        Arguments = [Path.Combine(server.FullName, "Ogooreck.Mcp.dll")],
+        StandardErrorLines = Console.Error.WriteLine
+    }));
+    var called = await mcp.CallToolAsync("ogooreck_test_run", new Dictionary<string, object?>
+    {
+        ["project"] = "Ogooreck.slnx",
+        ["arguments"] = (string[])
+        [
+            .. noBuild ? ["--no-build"] : Array.Empty<string>(),
+            "--configuration", configuration, "--framework", framework, "--coverlet",
+            "--hangdump", "--hangdump-timeout", "5m", "--max-parallel-test-modules", "4"
+        ],
+        ["coverageTop"] = int.MaxValue
+    });
+    if (called.IsError is true || called.StructuredContent is not { } content)
+        throw new InvalidOperationException($"ogooreck_test_run failed: {string.Join('\n', called.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Select(text => text.Text))}");
+
+    var run = content.Deserialize<TestRun>(JsonSerializerOptions.Web)!;
+    Directory.CreateDirectory(resultsDirectory);
+    File.Copy(run.SpansFile, Path.Combine(resultsDirectory, "spans.json"), overwrite: true);
+    Console.WriteLine($"{run.Status}: {run.Tests.Passed} passed, {run.Tests.Failed} failed, {run.Tests.Skipped} skipped of {run.Tests.Total} in {run.Seconds:F0} s");
+    Console.WriteLine($"The {run.Spans} spans of the run are in {Path.GetFullPath(Path.Combine(resultsDirectory, "spans.json"))}: read them with the MCP server's ogooreck_import_spans.");
+    foreach (var error in run.BuildErrors)
+        Console.WriteLine($"  build error {error.Code} at {error.Location}: {error.Message}");
+    foreach (var test in run.FailedTests)
+    {
+        Console.WriteLine($"  failed: {test.Name}\n    {test.Message}");
+        foreach (var failed in test.Runs)
+            Console.WriteLine($"    run at {failed.Location}, span id {failed.SpanId}");
+    }
+    foreach (var error in run.RunErrors.Concat(run.OutputTail))
+        Console.WriteLine($"  {error}");
+    foreach (var test in run.RunningWhenAborted)
+        Console.WriteLine($"  running when aborted: {test}");
+    if (run.Status != "passed")
+        throw new InvalidOperationException($"The tests {run.Status}.");
+
+    string[] libraries = ["Ogooreck", "Ogooreck.Wolverine", "Ogooreck.Marten", "Ogooreck.Kafka", "Ogooreck.RabbitMQ", "Ogooreck.Mcp"];
+    var notCovered = libraries.Where(library => !IsFullyCovered(library, run.Coverage)).ToArray();
     if (notCovered.Length > 0)
         throw new InvalidOperationException($"{string.Join(", ", notCovered)} need 100% line and branch coverage from their own test projects. Remove branches no public call can reach, and cover the rest through the public API.");
 }
 
-static bool IsFullyCovered(string library, JsonObject[] reports)
+static bool IsFullyCovered(string library, Coverage[] reports)
 {
-    var methods = reports
-        .SelectMany(report => report.Where(module => module.Key == $"{library}.dll"))
-        .SelectMany(module => module.Value!.AsObject())
-        .SelectMany(file => file.Value!.AsObject()
-            .SelectMany(type => type.Value!.AsObject())
-            .Select(method => (File: file.Key, Method: method.Value!.AsObject())))
-        .ToArray();
-    var lines = methods
-        .SelectMany(entry => entry.Method["Lines"]!.AsObject()
-            .Select(line => (Location: $"{entry.File}:{line.Key}", Hits: (int)line.Value!)))
-        .GroupBy(line => line.Location, line => line.Hits)
-        .ToDictionary(line => line.Key, line => line.Sum());
-    var branches = methods
-        .SelectMany(entry => entry.Method["Branches"]!.AsArray()
-            .Select(branch => (Location: $"{entry.File}:{branch!["Line"]}",
-                Key: $"{entry.File}:{branch["Line"]}:{branch["Offset"]}:{branch["EndOffset"]}:{branch["Path"]}:{branch["Ordinal"]}",
-                Hits: (int)branch["Hits"]!)))
-        .GroupBy(branch => (branch.Location, branch.Key), branch => branch.Hits)
-        .Select(branch => (branch.Key.Location, Hits: branch.Sum()))
-        .ToArray();
+    if (reports.SingleOrDefault(report => report.Library == library) is not { } coverage)
+    {
+        Console.WriteLine($"{library} coverage: no test loaded it");
+        return false;
+    }
 
-    var coveredBranches = branches.Count(branch => branch.Hits > 0);
-    Console.WriteLine($"{library} coverage: lines {lines.Count(line => line.Value > 0)}/{lines.Count}, branches {coveredBranches}/{branches.Length}");
-
-    var gaps = lines.Where(line => line.Value == 0).Select(line => line.Key)
-        .Concat(branches.Where(branch => branch.Hits == 0).Select(branch => branch.Location))
-        .Distinct()
-        .Order();
-    foreach (var gap in gaps)
-        Console.WriteLine($"  not fully covered: {gap}");
-
-    return lines.Count > 0 && lines.All(line => line.Value > 0) && coveredBranches == branches.Length;
+    Console.WriteLine($"{library} coverage: lines {coverage.Lines.Covered}/{coverage.Lines.Valid}, branches {coverage.Branches.Covered}/{coverage.Branches.Valid}");
+    foreach (var lines in coverage.UncoveredLines)
+        Console.WriteLine($"  not covered: {lines}");
+    foreach (var branches in coverage.PartlyCoveredBranches)
+        Console.WriteLine($"  partly covered branches: {branches}");
+    return coverage.Lines.Valid > 0 && coverage.Lines.Covered == coverage.Lines.Valid && coverage.Branches.Covered == coverage.Branches.Valid;
 }
 
 static void EnsureDirectoriesDeleted(params string[] paths)
@@ -173,3 +214,18 @@ static void DeleteDirectory(DirectoryInfo baseDir)
 
     baseDir.Delete(true);
 }
+
+internal sealed record TestRun(string Status, double Seconds, TestCounts Tests, FailedTest[] FailedTests, BuildError[] BuildErrors, string[] RunErrors,
+    int Spans, string SpansFile, string[] OutputTail, string[] RunningWhenAborted, Coverage[] Coverage);
+
+internal sealed record TestCounts(int Total, int Passed, int Failed, int Skipped);
+
+internal sealed record FailedTest(string Name, string? Message, FailedRun[] Runs);
+
+internal sealed record FailedRun(string Location, string SpanId);
+
+internal sealed record BuildError(string Location, string Code, string Message);
+
+internal sealed record Coverage(string Library, CoverageCounts Lines, CoverageCounts Branches, string[] UncoveredLines, string[] PartlyCoveredBranches);
+
+internal sealed record CoverageCounts(int Covered, int Valid);

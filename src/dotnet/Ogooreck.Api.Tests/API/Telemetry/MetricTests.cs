@@ -1,6 +1,8 @@
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
+using Microsoft.Extensions.DependencyInjection;
 using Ogooreck.API;
 using Ogooreck.Assertions;
-using Ogooreck.Testing;
 using Xunit;
 using static System.Net.HttpStatusCode;
 using static Ogooreck.Api.Tests.Fixtures.ShopRequests;
@@ -53,7 +55,7 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
                 .Then([ExpectMetric("orders.placed", Web, 1)], TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            $"When request POST /carts/{otherCartId}/orders: ExpectMetric(orders.placed, {{channel=web}}, 1): expected an increase of 1 since the baseline, but found 2, which is more.",
+            $"When request POST /carts/{otherCartId}/orders: ExpectMetric(orders.placed, {{channel=web}}, 1): expected an increase of 1 since the baseline, but found 2.",
             error.Message);
     }
 
@@ -90,30 +92,57 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
                 .When(PlaceOrder(otherCartId))
                 .Then([ExpectMetric("http.server.request.duration", route, 0.034)], TestContext.Current.CancellationToken));
 
-        Assert.Contains("expected an increase of 0.034 since the baseline, but found 1, which is more.", error.Message);
+        Assert.Contains("expected an increase of 0.034 since the baseline, but found 1.", error.Message);
     }
 
     [Fact]
-    public Task ExpectMetric_CountsAMeasurementWithoutATraceIdByTags() =>
-        api.Given()
+    public async Task ExpectMetric_CountsAMeasurementWithoutATraceIdByTags()
+    {
+        await using var spec = api.With(setup => setup.Use(new CartExpiriesHandled()));
+
+        await spec.Given()
             .When(ExpireCart(cartId))
             .Then([
                 ExpectResponse(Accepted),
                 ExpectMetric("carts.expired", new Dictionary<string, string> { ["cart.id"] = cartId.ToString() }, 1)
             ], TestContext.Current.CancellationToken);
+    }
 
     [Fact]
-    public async Task ExpectMetric_WithNoMatchingTags_FailsAtTheDeadlineWithIncreaseZero()
+    public async Task ExpectMetric_OnAMeasurementInsideASpanThatEndsAfterTheStep_CountsIt()
     {
-        await using var spec = api.With(setup => setup.Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(2)));
+        var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tags = new Dictionary<string, string> { ["work.id"] = cartId.ToString() };
+        await using var spec = api.With(setup => setup.CatchUp(_ =>
+        {
+            ending.TrySetResult();
+            return Task.CompletedTask;
+        }));
+
+        await spec.Given()
+            .When(Action(context =>
+            {
+                var previous = Activity.Current;
+                var work = Work.StartActivity("work", ActivityKind.Internal, context.Traceparent)!;
+                WorkDone.Add(1, new KeyValuePair<string, object?>("work.id", cartId.ToString()));
+                Activity.Current = previous;
+                _ = ending.Task.ContinueWith(_ => work.Stop(), TaskScheduler.Default);
+                return Task.CompletedTask;
+            }))
+            .Then([ExpectMetric("work.done", tags, 1)], TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ExpectMetric_WithNoMatchingTags_FailsAtOnceWithIncreaseZero()
+    {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            spec.Given(AddProduct(cartId, "socks"))
+            api.Given(AddProduct(cartId, "socks"))
                 .When(PlaceOrder(cartId))
                 .Then([ExpectMetric("orders.placed", new Dictionary<string, string> { ["channel"] = "phone" }, 1)],
                     TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            $"When request POST /carts/{cartId}/orders: ExpectMetric(orders.placed, {{channel=phone}}, 1): expected an increase of 1 since the baseline, but found 0 when the deadline of 00:00:02 passed.",
+            $"When request POST /carts/{cartId}/orders: ExpectMetric(orders.placed, {{channel=phone}}, 1): expected an increase of 1 since the baseline, but found 0.",
             error.Message);
     }
 
@@ -133,6 +162,16 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
         Assert.Equal(
             $"Then was cancelled while ExpectMetric(orders.placed, {{cart.id={cartId}}}, 1) was waiting, after the When request GET /carts/{cartId}.",
             error.Message);
+    }
+
+    private static readonly ActivitySource Work = new("Ogooreck.Api.Tests.Work");
+
+    private static readonly Counter<int> WorkDone = new Meter("Ogooreck.Api.Tests.Work").CreateCounter<int>("work.done");
+
+    private sealed class CartExpiriesHandled: ISpecificationPlugin
+    {
+        public void Register(SpecificationPluginRegistration registration) =>
+            registration.CatchUp(ct => registration.AppServices.GetRequiredService<CartExpiries>().AllHandled(ct));
     }
 
     private static TestStep PlaceOrders(Guid first, Guid second) =>

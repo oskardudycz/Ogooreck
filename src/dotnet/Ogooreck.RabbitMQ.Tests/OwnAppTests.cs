@@ -1,10 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
 using Ogooreck.Assertions;
 using Ogooreck.RabbitMQ.Tests.Fixtures;
 using Ogooreck.Sample.RabbitMQ.Events;
 using Ogooreck.Sample.RabbitMQ.Orders;
-using Ogooreck.Testing;
 using Xunit;
 using static System.Net.HttpStatusCode;
 using static Ogooreck.API.ApiSpecification;
@@ -64,20 +64,26 @@ public class OwnAppTests(RabbitMQBroker broker)
     [Fact]
     public async Task BlockedHandler_FailsCatchUpAtTheDeadline_NamingTheQueue()
     {
-        var clock = new PassingLaterClock();
-        await using var app = new RabbitMQApi(broker, AppSettings.Own() with { Deadline = TimeSpan.FromSeconds(2) });
+        var clock = new FakeTimeProvider();
+        var deadline = TimeSpan.FromSeconds(2);
+        await using var app = new RabbitMQApi(broker, AppSettings.Own() with { Deadline = deadline });
         app.Faults.BlockTheHandlerOf(orderId);
-        await using var shop = app.With(spec => spec.Clock(clock).CatchUp(async (step, token) =>
-        {
-            await step(token);
-            await app.Faults.HandlerBlocked.WaitAsync(token);
-            clock.PassFromNow();
-        }));
+        await using var shop = app.With(spec => spec.Clock(clock)
+            .CatchUp(async (step, token) =>
+            {
+                await step(token);
+                await app.Faults.HandlerBlocked.WaitAsync(token);
+            })
+            .CatchUp(_ =>
+            {
+                clock.Advance(deadline);
+                return Task.CompletedTask;
+            }));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             shop.Given().When(PlaceOrder(orderId)).Then([], ct));
 
-        Assert.Contains($"Queues not caught up: {app.Queues.ShippingQueue}. Handlers running: 1. Requeues pending: 0.",
+        Assert.Contains($"RabbitMQ queue {app.Queues.ShippingQueue}: not caught up. Handlers running: 1. Requeues pending: 0.",
             error.Message);
     }
 

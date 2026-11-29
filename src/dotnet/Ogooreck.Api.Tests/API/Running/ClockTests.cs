@@ -1,3 +1,4 @@
+using Ogooreck.Api.Tests.API.Messages.Fixtures;
 using Ogooreck.API;
 using Ogooreck.Assertions;
 using Ogooreck.Testing;
@@ -18,12 +19,13 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     [Fact]
     public async Task ExpectationThatNeverHolds_FailsAtTheDeadlineOfTheClock()
     {
-        await using var spec = api.With(setup => setup.Clock(new PassingClock()).Deadline(OneMinute));
+        var recorded = new Recorded<Observed>();
+        await using var spec = api.With(setup => setup.Clock(new PassingClock()).Deadline(OneMinute).Recording(recorded, observed => observed));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            spec.Given().When(GetCart(cartId)).Then([ExpectTrace(Span("never"))], ct));
+            spec.Given().When(GetCart(cartId)).Then([ExpectPublishedIn(recorded, new OrderPlaced(cartId))], ct));
 
-        Assert.Contains("No span 'never', when the deadline of 00:01:00 passed.", error.Message);
+        Assert.Contains("ExpectPublishedIn(Recorded<Observed>, ...): after 00:01:00", error.Message);
     }
 
     [Fact]
@@ -37,7 +39,7 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             spec.Given().When(GetCart(cartId)).Then([], ct));
 
-        Assert.StartsWith($"The application kept producing messages for longer than 00:01:00 after the When request GET /carts/{cartId}.",
+        Assert.StartsWith($"When request GET /carts/{cartId}: the app didn't catch up within 00:01:00.",
             error.Message);
     }
 

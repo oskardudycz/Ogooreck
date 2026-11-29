@@ -12,10 +12,10 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
 
     public Recorded<KafkaMessage<string, string>> Published { get; } = new();
 
-    public Task Start(TimeSpan deadline)
+    public Task Start(CatchUpContext context, TimeSpan requestTimeout)
     {
         lock (gate)
-            return started ??= StartConsumer(deadline);
+            return (started ??= StartConsumer(requestTimeout)).WaitAsync(context.Token);
     }
 
     public async ValueTask DisposeAsync()
@@ -24,7 +24,7 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
         await consuming;
     }
 
-    private async Task StartConsumer(TimeSpan deadline)
+    private async Task StartConsumer(TimeSpan requestTimeout)
     {
         var servers = await bootstrapServers();
         var assigned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -37,14 +37,14 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
             .SetPartitionsAssignedHandler((assigning, partitions) =>
             {
                 var ends = partitions.Select(partition =>
-                    new TopicPartitionOffset(partition, assigning.QueryWatermarkOffsets(partition, deadline).High)).ToList();
+                    new TopicPartitionOffset(partition, assigning.QueryWatermarkOffsets(partition, requestTimeout).High)).ToList();
                 assigned.TrySetResult();
                 return ends;
             })
             .Build();
         consumer.Subscribe(topics);
         consuming = Task.Run(() => Consume(consumer));
-        await assigned.Task.WaitAsync(deadline);
+        await assigned.Task;
     }
 
     private void Consume(IConsumer<string, string> consumer)

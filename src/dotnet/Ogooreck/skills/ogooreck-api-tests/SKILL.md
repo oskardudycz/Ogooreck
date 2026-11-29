@@ -89,10 +89,12 @@ Then lists the expectations of the When step, run in order; the first that fails
 | Messages the app published | `ExpectPublished(...)`, exact and in order; `ExpectNothingPublished()` |
 | Events the app appended | `ExpectAppended(...)`; `ExpectNothingAppended()` |
 | Which caused which | `ExpectCausation(Published(message, Sent(command)))`, nodes `Published`, `Sent`, `Appended` |
+| A consumer failed on a message (its tool stays on it) | `ExpectConsumerFailure(message)` |
+| A consumer skipped a message (its tool moved past it) | `ExpectConsumerSkip(message)` |
 | Spans, metrics | `ExpectTrace(...)`, `ExpectCorrelatedTrace()`, `ExpectMetric(name, tags, increase)` |
 | Business logic result | `Then(events...)`, `Then(state)`, `Then(assertions...)`, `ThenThrows<TException>(...)` |
 
-Telemetry is an output too: when alerts, dashboards or an investigation need a span or an attribute, check it with `ExpectTrace`, so a change that drops it fails a test. With several recorders, name one with `ExpectPublishedIn(...)` or `ExpectAppendedIn(...)`. For a read model with no idle signal, wrap the When request in `Eventually(...)`.
+Telemetry is an output too: when alerts, dashboards or an investigation need a span or an attribute, check it with `ExpectTrace`, so a change that drops it fails a test. For an app in process, `ExpectTrace` and `ExpectMetric` wait until no span of the test's steps is open, then check once; a background worker that records a metric outside a request needs its own catch-up. With several recorders, name one with `ExpectPublishedIn(...)` or `ExpectAppendedIn(...)`. For a read model with no idle signal, wrap the When request in `Eventually(...)`.
 
 - Check only what the When step caused. Ogooreck leaves Given messages and events out of `ExpectPublished` and `ExpectAppended` on purpose, so never publish or append in Given and look for those messages in Then, or check that they're absent: that tests Ogooreck, not the app. If the reaction to a message is the behaviour, publish it in When.
 - Check the app's reaction, not your input. After `When(Publish(new OrderPlaced(id)))`, check the `ShipOrder` the app sent, or `ExpectCausation(Published(new OrderPlaced(id), Sent(new ShipOrder(id))))`, never that `OrderPlaced` was published.
@@ -427,7 +429,7 @@ public Task PlacedOrder_EventuallyShowsAsPlaced() =>
 ```
 <!-- endSnippet -->
 
-What each plugin waits for: Wolverine, its tracked session (run those tests serially); Marten, its async projections; Kafka (`Decorating`), every consumer the app gets from DI back in `Consume` at the end offsets (set a low `fetch.wait.max.ms` in the test app); RabbitMQ, a probe per consumed queue and no running or requeued handler. `KafkaPlugin.Consuming(...)`, for an app out of process, doesn't wait: `ExpectPublished` passes once the messages arrive, and `ExpectNothingPublished` fails. A consumer the plugin can't wait for needs `CatchUp(ct => ...)`; give it to one test with `api.With(spec => spec.CatchUp(...))`.
+What each plugin waits for: Wolverine, its tracked session (run those tests serially; `ExpectDeadLettered(message)` for a dead-lettered message, `ExpectHandlerFailure(message)` for one delivered more than `ConsumerFailsAfter(attempts)` times); Marten, each async projection the daemon runs (`WaitingOnlyFor<TView>()` to pick some; `ExpectProjectionFailure<TView>(event)` and `ExpectProjectionSkipped<TView>(event)` for a projection that failed or an event Marten skipped); Kafka (`Decorating`), every consumer the app gets from DI back in `Consume` at the end offsets (set a low `fetch.wait.max.ms` in the test app; `WaitingOnlyFor(groups...)` to pick some; `ExpectConsumerGroupFailure(group, message)` for a record read more than `ConsumerFailsAfter(attempts)` times); RabbitMQ, a probe per consumed queue and no running or requeued handler (`WaitingOnlyFor(queues...)` to pick some; `ExpectQueueConsumerFailure(queue, message)` for a message delivered more than `ConsumerFailsAfter(attempts)` times, `ExpectQueueConsumerRejected(queue, message)` for one rejected without requeue). `KafkaPlugin.Consuming(...)`, for an app out of process, doesn't wait: `ExpectPublished` passes once the messages arrive, and `ExpectNothingPublished` fails. A consumer the plugin can't wait for needs `CatchUp(ct => ...)`; give it to one test with `api.With(spec => spec.CatchUp(...))`. Write it as an `ICatchUp` (or an `IStepTracker` that wraps the step) to report `NotCaughtUp(consumer, progress)` on its `CatchUpContext`: a step that doesn't catch up within the deadline then fails with "the app didn't catch up within <deadline>" and each consumer's last progress.
 
 ## Trace context
 
@@ -502,5 +504,5 @@ Ask which test takes longest, whether it always does, what makes it long, and wh
 ### Passes here, fails elsewhere
 
 - The MCP server's export makes Ogooreck listen to every `ActivitySource`, which can hide a bug in code that behaves differently with a listener. Run the test with plain `dotnet test` too.
-- For a CI run, download the Collector's spans file and read it with `ogooreck_import_spans`; `ogooreck_export_spans` keeps a local run to compare.
+- For a CI run, download the spans file the run saved, or its Collector's file, and read it with `ogooreck_import_spans`. Every `ogooreck_test_run` saves its own spans in `SpansFile`, so you can return to an earlier local run the same way.
 - To find code no test reaches, pass `coverage` with the library name, and narrow it with `coverageFiles`, `coverageTop` and `coverageSort`.

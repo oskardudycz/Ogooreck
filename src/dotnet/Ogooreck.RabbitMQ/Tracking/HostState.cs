@@ -6,31 +6,28 @@ using RabbitMQ.Client;
 
 namespace Ogooreck.RabbitMQ;
 
-internal sealed class HostState(Recorded<RabbitMQMessage> published)
+internal sealed class HostState(Recorded<RabbitMQMessage> published, int attempts)
 {
     private readonly Lock gate = new();
     private readonly ConcurrentDictionary<string, ProbeArrival> probes = new();
     private readonly Dictionary<string, int> decoratedConsumers = [];
-    private int running;
-    private readonly List<MessageKey> pendingRequeues = [];
+    private readonly Dictionary<string, int> running = [];
+    private readonly List<(string Queue, MessageKey Message)> pendingRequeues = [];
+    private readonly Dictionary<(string Queue, MessageKey Message), int> deliveries = [];
+    private readonly Dictionary<(string Queue, MessageKey Message), Exception> lastErrors = [];
+    private readonly HashSet<(string Queue, MessageKey Message)> failing = [];
+    private readonly List<DeliveryReport> reports = [];
+    private int reported;
+    private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public IConnection? Connection { get; private set; }
 
-    public int Running
+    public Task Changed
     {
         get
         {
             lock (gate)
-                return running;
-        }
-    }
-
-    public int PendingRequeues
-    {
-        get
-        {
-            lock (gate)
-                return pendingRequeues.Count;
+                return changed.Task;
         }
     }
 
@@ -62,53 +59,129 @@ internal sealed class HostState(Recorded<RabbitMQMessage> published)
             return decoratedConsumers.GetValueOrDefault(queue);
     }
 
-    public void Consuming(string queue)
+    public int RunningOn(string queue)
     {
         lock (gate)
-            decoratedConsumers[queue] = decoratedConsumers.GetValueOrDefault(queue) + 1;
+            return running.GetValueOrDefault(queue);
     }
 
-    public void HandlerStarted(MessageKey message, bool redelivered)
+    public int PendingRequeuesOn(string queue)
+    {
+        lock (gate)
+            return pendingRequeues.Count(pending => pending.Queue == queue);
+    }
+
+    public void Consuming(string queue) =>
+        Changing(() => decoratedConsumers[queue] = decoratedConsumers.GetValueOrDefault(queue) + 1);
+
+    public bool HandlerStarted(Delivery delivery, bool redelivered)
+    {
+        var counted = false;
+        Changing(() =>
+        {
+            var key = (delivery.Queue, delivery.Key);
+            var delivered = redelivered ? deliveries.GetValueOrDefault(key) + 1 : 1;
+            deliveries[key] = delivered;
+            if (redelivered)
+                pendingRequeues.Remove(key);
+            if (failing.Contains(key))
+                return;
+            if (delivered > attempts)
+            {
+                failing.Add(key);
+                reports.Add(new DeliveryReport(delivery, true,
+                    lastErrors.GetValueOrDefault(key) ?? new InvalidOperationException($"delivered {delivered} times")));
+                return;
+            }
+
+            running[delivery.Queue] = running.GetValueOrDefault(delivery.Queue) + 1;
+            counted = true;
+        });
+        return counted;
+    }
+
+    public void HandlerFailed(Delivery delivery, Exception error)
+    {
+        lock (gate)
+            lastErrors[(delivery.Queue, delivery.Key)] = error;
+    }
+
+    public void HandlerDone(Delivery delivery, bool counted)
+    {
+        if (counted)
+            Changing(() => running[delivery.Queue]--);
+    }
+
+    public void RequeuePending(IEnumerable<Delivery> requeued) =>
+        Changing(() => pendingRequeues.AddRange(requeued.Select(delivery => (delivery.Queue, delivery.Key)).Where(key => !failing.Contains(key))));
+
+    public void RequeueFailed(IEnumerable<Delivery> requeued) =>
+        Changing(() =>
+        {
+            foreach (var delivery in requeued)
+                pendingRequeues.Remove((delivery.Queue, delivery.Key));
+        });
+
+    public void Rejected(IEnumerable<Delivery> rejected) =>
+        Changing(() =>
+        {
+            foreach (var delivery in rejected)
+            {
+                reports.Add(new DeliveryReport(delivery, false, lastErrors.GetValueOrDefault((delivery.Queue, delivery.Key))));
+                Forget(delivery);
+            }
+        });
+
+    public void Acknowledged(IEnumerable<Delivery> acknowledged)
+    {
+        lock (gate)
+            foreach (var delivery in acknowledged)
+                Forget(delivery);
+    }
+
+    public IReadOnlyList<DeliveryReport> TakeReports()
     {
         lock (gate)
         {
-            running++;
-            if (redelivered)
-                pendingRequeues.Remove(message);
+            var taken = reports[reported..];
+            reported = reports.Count;
+            return taken;
         }
     }
 
-    public void HandlerDone()
-    {
-        lock (gate)
-            running--;
-    }
+    public void ProbeArrived(string probe, ProbeArrival arrival) => Changing(() => probes[probe] = arrival);
 
-    public void RequeuePending(IEnumerable<MessageKey> messages)
-    {
-        lock (gate)
-            pendingRequeues.AddRange(messages);
-    }
-
-    public void RequeueFailed(IEnumerable<MessageKey> messages)
-    {
-        lock (gate)
-            foreach (var message in messages)
-                pendingRequeues.Remove(message);
-    }
-
-    public void ProbeArrived(string probe, ProbeArrival arrival) => probes[probe] = arrival;
-
-    public bool ProbeCounts(string probe) =>
+    public bool ProbeCounts(string probe, string queue) =>
         probes.TryGetValue(probe, out var arrival)
         && arrival.Channel.EveryTagBelowIsDone(arrival.DeliveryTag)
-        && Running == 0
-        && PendingRequeues == 0;
+        && RunningOn(queue) == 0
+        && PendingRequeuesOn(queue) == 0;
 
     public static string? HeaderOf(IReadOnlyBasicProperties properties, string name) =>
         properties.Headers is { } headers && headers.TryGetValue(name, out var value)
             ? value is byte[] bytes ? Encoding.UTF8.GetString(bytes) : Convert.ToString(value, CultureInfo.InvariantCulture)
             : null;
+
+    private void Forget(Delivery delivery)
+    {
+        var key = (delivery.Queue, delivery.Key);
+        deliveries.Remove(key);
+        lastErrors.Remove(key);
+        failing.Remove(key);
+    }
+
+    private void Changing(Action change)
+    {
+        TaskCompletionSource signalled;
+        lock (gate)
+        {
+            change();
+            signalled = changed;
+            changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        signalled.SetResult();
+    }
 
     private void Published(object?[] arguments) =>
         published.Add(new RabbitMQMessage(NameOf(arguments[0]), NameOf(arguments[1]),

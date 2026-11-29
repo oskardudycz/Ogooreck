@@ -17,6 +17,7 @@ public class KafkaApi: ApiSpecification<Program>
             .UseSetting("Kafka:Topic", app.Topic)
             .UseSetting("Kafka:ShippingGroupId", app.ShippingGroupId)
             .UseSetting("Kafka:Consumer:fetch.wait.max.ms", "10")
+            .UseSetting("Kafka:Consumer:enable.partition.eof", $"{app.PartitionEof}".ToLowerInvariant())
             .UseSetting("Shipping:Enabled", $"{app.Shipping}")
             .UseSetting("Shipping:BlockHandler", $"{app.BlockHandler}");
         if (app.BillingGroupId is not null)

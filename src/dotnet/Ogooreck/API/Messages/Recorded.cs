@@ -16,6 +16,7 @@ public sealed class Recorded<T>
     private readonly Channel<T> channel = Channel.CreateUnbounded<T>();
     private readonly List<T> items = [];
     private readonly Lock gate = new();
+    private TaskCompletionSource added = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Adds an item. It never blocks and never throws.</summary>
     /// <example>
@@ -23,7 +24,27 @@ public sealed class Recorded<T>
     /// Messaging.Wolverine.Published.Add(envelope);
     /// </code>
     /// </example>
-    public void Add(T item) => channel.Writer.TryWrite(item);
+    public void Add(T item)
+    {
+        channel.Writer.TryWrite(item);
+        TaskCompletionSource arrived;
+        lock (gate)
+        {
+            arrived = added;
+            added = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        arrived.SetResult();
+    }
+
+    internal Task Next
+    {
+        get
+        {
+            lock (gate)
+                return added.Task;
+        }
+    }
 
     internal IReadOnlyList<T> Items()
     {

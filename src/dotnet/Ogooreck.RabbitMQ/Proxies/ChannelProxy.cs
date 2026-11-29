@@ -28,7 +28,7 @@ internal class ChannelProxy: DispatchProxy
             case nameof(IChannel.BasicConsumeAsync):
                 var queue = (string)arguments[0]!;
                 var autoAck = (bool)arguments[1]!;
-                arguments[6] = ConsumerProxy.Create((IAsyncBasicConsumer)arguments[6]!, channel, host, autoAck);
+                arguments[6] = ConsumerProxy.Create((IAsyncBasicConsumer)arguments[6]!, channel, host, queue, autoAck);
                 return Consuming((Task<string>)Forwarding.Call(inner, method, arguments)!, queue);
             case nameof(IChannel.BasicAckAsync):
                 return Settling(method, arguments, (bool)arguments[1]!, false);
@@ -62,5 +62,10 @@ internal class ChannelProxy: DispatchProxy
             host.RequeueFailed(requeued);
             throw;
         }
+
+        if (method.Name == nameof(IChannel.BasicAckAsync))
+            host.Acknowledged(settled);
+        else if (!requeue)
+            host.Rejected(settled);
     }
 }

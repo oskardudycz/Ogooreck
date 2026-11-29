@@ -48,12 +48,13 @@ public class SharedAppTests
     public async Task With_ChangesTheDeadlineOfTheVariantOnly()
     {
         await using var app = For<Program>();
-        var strict = app.With(spec => spec.Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(1)));
+        var strict = app.With(spec => spec.Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(1))
+            .CatchUp(token => Task.Delay(Timeout.Infinite, token)));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            strict.Given().When(GetCart(cartId)).Then([ExpectTrace(Span("never"))], ct));
+            strict.Given().When(GetCart(cartId)).Then([], ct));
 
-        Assert.Contains("when the deadline of 00:00:01 passed", error.Message);
+        Assert.Contains("the app didn't catch up within 00:00:01.", error.Message);
     }
 
     [Fact]

@@ -22,10 +22,10 @@ public sealed class SpecificationPluginRegistration
     private readonly bool inProcess;
     private readonly Func<IServiceProvider> appServices;
     private readonly OwnedItems<RecordingSource>.Slot recordings;
-    private readonly OwnedItems<Func<CancellationToken, Task>>.Slot catchUps;
-    private readonly OwnedItems<Func<Func<CancellationToken, Task>, CancellationToken, Task>>.Slot aroundSteps;
+    private readonly OwnedItems<ICatchUp>.Slot catchUps;
+    private readonly OwnedItems<IStepTracker>.Slot aroundSteps;
     private readonly OwnedItems<Action<IServiceCollection>>.Slot services;
-    private readonly OwnedItems<Func<CancellationToken, Task>>.Slot starting;
+    private readonly OwnedItems<ICatchUp>.Slot starting;
 
     internal SpecificationPluginRegistration(SpecificationSettings settings, object owner, string plugin, bool inProcess,
         Func<IServiceProvider> appServices)
@@ -86,12 +86,8 @@ public sealed class SpecificationPluginRegistration
     /// </code>
     /// </example>
     public SpecificationPluginRegistration Recording<T>(Recorded<T> recorded, Func<T, Observed> read,
-        Func<CancellationToken, Task> catchUp)
-    {
-        recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true));
-        catchUps.Add(catchUp);
-        return this;
-    }
+        Func<CancellationToken, Task> catchUp) =>
+        Recording(recorded, read, new FunctionCatchUp(catchUp));
 
     /// <summary>
     /// Adds a source of the messages the app publishes, for <c>ExpectPublished</c> and <c>ExpectNothingPublished</c>, with a catch-up that wraps each step, such as Wolverine's tracked sessions.
@@ -103,12 +99,8 @@ public sealed class SpecificationPluginRegistration
     /// </code>
     /// </example>
     public SpecificationPluginRegistration Recording<T>(Recorded<T> recorded, Func<T, Observed> read,
-        Func<Func<CancellationToken, Task>, CancellationToken, Task> aroundStep)
-    {
-        recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true));
-        aroundSteps.Add(aroundStep);
-        return this;
-    }
+        Func<Func<CancellationToken, Task>, CancellationToken, Task> aroundStep) =>
+        Recording(recorded, read, new FunctionTracker(aroundStep));
 
     /// <summary>Adds a source of the events the app appends, such as an event store's listener, for <c>ExpectAppended</c> and <c>ExpectNothingAppended</c>, without catch-up. Repeatable.</summary>
     /// <example>
@@ -129,12 +121,8 @@ public sealed class SpecificationPluginRegistration
     /// </code>
     /// </example>
     public SpecificationPluginRegistration Appending<T>(Recorded<T> recorded, Func<T, Observed> read,
-        Func<CancellationToken, Task> catchUp)
-    {
-        recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true, RecordingRole.Appended));
-        catchUps.Add(catchUp);
-        return this;
-    }
+        Func<CancellationToken, Task> catchUp) =>
+        Appending(recorded, read, new FunctionCatchUp(catchUp));
 
     /// <summary>
     /// Adds a source of the events the app appends, such as an event store's listener, for <c>ExpectAppended</c> and <c>ExpectNothingAppended</c>, with a catch-up that wraps each step, such as Wolverine's tracked sessions.
@@ -146,12 +134,8 @@ public sealed class SpecificationPluginRegistration
     /// </code>
     /// </example>
     public SpecificationPluginRegistration Appending<T>(Recorded<T> recorded, Func<T, Observed> read,
-        Func<Func<CancellationToken, Task>, CancellationToken, Task> aroundStep)
-    {
-        recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true, RecordingRole.Appended));
-        aroundSteps.Add(aroundStep);
-        return this;
-    }
+        Func<Func<CancellationToken, Task>, CancellationToken, Task> aroundStep) =>
+        Appending(recorded, read, new FunctionTracker(aroundStep));
 
     /// <summary>Adds a catch-up function that isn't tied to a recorder, run after each step. Repeatable.</summary>
     /// <example>
@@ -159,7 +143,68 @@ public sealed class SpecificationPluginRegistration
     /// registration.CatchUp(ct =&gt; projections.WaitUntilIdle(ct))
     /// </code>
     /// </example>
-    public SpecificationPluginRegistration CatchUp(Func<CancellationToken, Task> catchUp)
+    public SpecificationPluginRegistration CatchUp(Func<CancellationToken, Task> catchUp) =>
+        CatchUp(new FunctionCatchUp(catchUp));
+
+    /// <summary>Adds a source of the messages the app publishes, for <c>ExpectPublished</c> and <c>ExpectNothingPublished</c>, with a catch-up that reports how far each consumer got. Repeatable.</summary>
+    /// <example>
+    /// <code>
+    /// registration.Recording(Published, Read, new QueuesCatchUp(state))
+    /// </code>
+    /// </example>
+    public SpecificationPluginRegistration Recording<T>(Recorded<T> recorded, Func<T, Observed> read, ICatchUp catchUp)
+    {
+        recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true));
+        catchUps.Add(catchUp);
+        return this;
+    }
+
+    /// <summary>Adds a source of the messages the app publishes, for <c>ExpectPublished</c> and <c>ExpectNothingPublished</c>, with a catch-up that wraps each step and reports how far each consumer got, such as Wolverine's tracked sessions. Repeatable.</summary>
+    /// <example>
+    /// <code>
+    /// registration.Recording(Published, Read, new SessionTracker(registration))
+    /// </code>
+    /// </example>
+    public SpecificationPluginRegistration Recording<T>(Recorded<T> recorded, Func<T, Observed> read, IStepTracker tracker)
+    {
+        recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true));
+        aroundSteps.Add(tracker);
+        return this;
+    }
+
+    /// <summary>Adds a source of the events the app appends, for <c>ExpectAppended</c> and <c>ExpectNothingAppended</c>, with a catch-up that reports how far each consumer got, such as an event store's projections. Repeatable.</summary>
+    /// <example>
+    /// <code>
+    /// registration.Appending(Appended, Read, new ProjectionsCatchUp(registration))
+    /// </code>
+    /// </example>
+    public SpecificationPluginRegistration Appending<T>(Recorded<T> recorded, Func<T, Observed> read, ICatchUp catchUp)
+    {
+        recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true, RecordingRole.Appended));
+        catchUps.Add(catchUp);
+        return this;
+    }
+
+    /// <summary>Adds a source of the events the app appends, for <c>ExpectAppended</c> and <c>ExpectNothingAppended</c>, with a catch-up that wraps each step and reports how far each consumer got. Repeatable.</summary>
+    /// <example>
+    /// <code>
+    /// registration.Appending(Appended, Read, new SessionTracker(registration))
+    /// </code>
+    /// </example>
+    public SpecificationPluginRegistration Appending<T>(Recorded<T> recorded, Func<T, Observed> read, IStepTracker tracker)
+    {
+        recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true, RecordingRole.Appended));
+        aroundSteps.Add(tracker);
+        return this;
+    }
+
+    /// <summary>Adds a catch-up that isn't tied to a recorder and reports how far each consumer got, run after each step. Repeatable.</summary>
+    /// <example>
+    /// <code>
+    /// registration.CatchUp(new ProjectionsCatchUp(registration))
+    /// </code>
+    /// </example>
+    public SpecificationPluginRegistration CatchUp(ICatchUp catchUp)
     {
         catchUps.Add(catchUp);
         return this;
@@ -179,14 +224,26 @@ public sealed class SpecificationPluginRegistration
 
     /// <summary>
     /// Adds a function that runs once, after the host starts and before the first step, in the order the functions were added.
-    /// A failure fails the first step, naming the plugin.
+    /// A failure fails the first step, naming the plugin. It runs under the specification's deadline, from the start of the plugin start.
     /// </summary>
     /// <example>
     /// <code>
     /// registration.Starting(ct =&gt; consumer.StartAsync(ct))
     /// </code>
     /// </example>
-    public SpecificationPluginRegistration Starting(Func<CancellationToken, Task> start)
+    public SpecificationPluginRegistration Starting(Func<CancellationToken, Task> start) =>
+        Starting(new FunctionCatchUp(start));
+
+    /// <summary>
+    /// Adds a start that runs once, after the host starts and before the first step, and reports how far it got, such as consumers waiting for partitions.
+    /// It runs under the specification's deadline, from the start of the plugin start: when the deadline passes first, the first step fails with "plugin &lt;name&gt; didn't start within &lt;deadline&gt;" and the start's last progress.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// registration.Starting(new PartitionsAssigned(consumers))
+    /// </code>
+    /// </example>
+    public SpecificationPluginRegistration Starting(ICatchUp start)
     {
         if (!settings.IsPluginOfAParent(owner))
             starting.Add(start);

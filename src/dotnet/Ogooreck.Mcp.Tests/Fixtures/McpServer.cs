@@ -11,6 +11,8 @@ public sealed class McpServer: IAsyncLifetime
 {
     private static readonly ActivitySource Calls = new("Ogooreck.Mcp.Tests");
 
+    public Dictionary<string, string?> Environment { get; init; } = [];
+
     private readonly DirectoryInfo files = Directory.CreateTempSubdirectory("ogooreck-mcp-tests-");
 
     public McpClient Client { get; private set; } = null!;
@@ -23,7 +25,8 @@ public sealed class McpServer: IAsyncLifetime
             Name = "ogooreck",
             Command = "dotnet",
             Arguments = [Server],
-            WorkingDirectory = SourceDirectory
+            WorkingDirectory = SourceDirectory,
+            EnvironmentVariables = Environment
         }), cancellationToken: TestContext.Current.CancellationToken);
 
     public async ValueTask DisposeAsync()
@@ -52,7 +55,7 @@ public sealed class McpServer: IAsyncLifetime
     private static async Task<FileStream> ProjectFiles(Dictionary<string, object?> run)
     {
         var arguments = run.GetValueOrDefault("arguments") as string[] ?? [];
-        var rewritesFiles = (run.GetValueOrDefault("coverage") is not null || !arguments.Contains("--no-build"))
+        var rewritesFiles = (run.GetValueOrDefault("coverage") is not null || arguments.Contains("--coverlet") || !arguments.Contains("--no-build"))
                             && !arguments.Contains("--artifacts-path");
         var project = ProjectName($"{run["project"]}");
         using var waiting = Calls.StartActivity($"wait for the files of {project}");

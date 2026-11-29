@@ -24,7 +24,30 @@ public class UnresponsiveBrokerTests
             var error = await Assert.ThrowsAsync<AssertionException>(() =>
                 shop.Given().When(Action(_ => broker.StopAnswering())).Then([], ct));
 
-            Assert.Contains("The broker did not answer within 1.8 seconds.", error.Message);
+            Assert.Contains($"Kafka consumer group {AppSettings.Shared.ShippingGroupId}: the broker did not answer the end offsets request.",
+                error.Message);
+        }
+        finally
+        {
+            await broker.AnswerAgain();
+        }
+    }
+
+    [Fact]
+    public async Task PluginStart_WhenTheBrokerStopsAnswering_FailsTheFirstStepAtTheDeadline()
+    {
+        await using var broker = new KafkaBroker();
+        await broker.InitializeAsync();
+        var app = AppSettings.Own(await broker.NewTopic()) with { Deadline = TimeSpan.FromSeconds(2) };
+        await using var shop = new KafkaApi(broker, app, Messaging.Kafka);
+        await broker.StopAnswering();
+
+        try
+        {
+            var error = await Assert.ThrowsAsync<AssertionException>(() =>
+                shop.Given().When(GetCart(Guid.NewGuid())).Then([ExpectResponse(OK)], ct));
+
+            Assert.Equal("When request: plugin KafkaPlugin`2 didn't start within 00:00:02.", error.Message);
         }
         finally
         {

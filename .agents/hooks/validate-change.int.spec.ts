@@ -126,7 +126,7 @@ describe('validate-change hook script', { concurrency: true }, () => {
     assert.match(run.stderr, /testClasses output/);
   });
 
-  it('formats C# and F# and builds the edited .NET solution', async () => {
+  it('runs the agent check of the edited .NET solution', async () => {
     const root = await createRepository();
     await addDotnetPackage(root, 'src/dotnet', 0);
 
@@ -135,10 +135,7 @@ describe('validate-change hook script', { concurrency: true }, () => {
 
     assert.deepEqual(run, { exitCode: 0, stdout: '', stderr: '' });
     assert.deepEqual(await checkRuns(root), [
-      'src/dotnet format',
-      'src/dotnet tool',
-      'src/dotnet fantomas',
-      'src/dotnet build',
+      'src/dotnet agent-check',
     ]);
   });
 
@@ -151,7 +148,7 @@ describe('validate-change hook script', { concurrency: true }, () => {
 
     assert.equal(run.exitCode, 2);
     assert.match(run.stderr, /Check failed in src\/dotnet\./);
-    assert.match(run.stderr, /build output in .*src\/dotnet/);
+    assert.match(run.stderr, /agent-check output in .*src\/dotnet/);
   });
 
   it('checks both the Gradle build and the .NET solution edited in one session', async () => {
@@ -166,10 +163,7 @@ describe('validate-change hook script', { concurrency: true }, () => {
     assert.deepEqual(await checkRuns(root), [
       'src/jvm spotlessApply',
       'src/jvm testClasses',
-      'src/dotnet format',
-      'src/dotnet tool',
-      'src/dotnet fantomas',
-      'src/dotnet build',
+      'src/dotnet agent-check',
     ]);
   });
 

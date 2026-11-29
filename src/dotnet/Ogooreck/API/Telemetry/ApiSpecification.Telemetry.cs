@@ -10,9 +10,11 @@ public partial class ApiSpecification
     private const string CausationId = "messaging.message.causation_id";
 
     /// <summary>
-    /// Checks what the app did inside: waits until the test's finished spans contain the expected tree, and fails at the deadline listing those spans.
+    /// Checks what the app did inside: the test's finished spans contain the expected tree, and the failure lists those spans.
     /// The test's spans are those whose trace id belongs to a Given step or an attempt of the When step, so spans of parallel tests don't count.
-    /// A child expected span may be anywhere below its parent in the same trace. Spans that finish after the response are waited for.
+    /// A child expected span may be anywhere below its parent in the same trace. For an app in process, the When step waits until no span of the test's steps is open,
+    /// and the tree is checked once; a span that never ends fails the step at the deadline, naming it. Over OTLP or with your own source, it waits until the tree arrives,
+    /// and fails at the deadline.
     /// </summary>
     /// <example>
     /// <code>
@@ -28,7 +30,16 @@ public partial class ApiSpecification
             RequireTelemetry(outcome, call);
 
             IReadOnlyList<RecordedSpan> spans = [];
-            await Waiting.Until(outcome, call,
+            if (outcome.Telemetry.ChecksSpansOnce)
+            {
+                spans = outcome.Telemetry.Spans();
+                if (SpanTree.MismatchOf(root, spans) is { } found)
+                    throw new AssertionException(
+                        $"{outcome.When}: {call}: {found}.{Environment.NewLine}Finished spans of the test:{Environment.NewLine}{SpanTree.Describe(spans)}");
+                return;
+            }
+
+            await Waiting.Until(outcome, call, () => outcome.Telemetry.SpansArrived,
                 _ =>
                 {
                     spans = outcome.Telemetry.Spans();
@@ -36,7 +47,8 @@ public partial class ApiSpecification
                 },
                 mismatch =>
                     $"{outcome.When}: {call}: {mismatch}, when the deadline of {outcome.Deadline} passed.{Environment.NewLine}Finished spans of the test:{Environment.NewLine}{SpanTree.Describe(spans)}");
-        });
+        })
+        { WaitsForSpans = true };
 
     /// <summary>Describes a span for <c>ExpectTrace</c> by its name, with the spans expected below it. Any attributes are allowed.</summary>
     /// <example>
@@ -64,7 +76,7 @@ public partial class ApiSpecification
     /// Checks that correlation ids flow through the app's handlers. It checks the test's finished spans once, after catch-up:
     /// every span in a trace that carries <c>messaging.message.correlation_id</c> carries the same one,
     /// and a span with <c>messaging.message.causation_id</c> is below the span whose <c>messaging.message.id</c> it names, in the same trace.
-    /// It fails when no span carries a correlation id. Put it after an <c>ExpectTrace</c> that waits for the last span you care about.
+    /// It fails when no span carries a correlation id. For an app in process, put it next to an <c>ExpectTrace</c> or <c>ExpectMetric</c>, which make the When step wait until no span of the test's steps is open.
     /// </summary>
     /// <example>
     /// <code>
@@ -89,9 +101,11 @@ public partial class ApiSpecification
         });
 
     /// <summary>
-    /// Checks what the app reports: waits until the increase of metric <paramref name="name"/> since the baseline, taken before the When step,
+    /// Checks what the app reports: the increase of metric <paramref name="name"/> since the baseline, taken before the When step,
     /// summed across series whose tags include <paramref name="tags"/>, equals <paramref name="increase"/>.
-    /// It fails at once when the increase is greater, and at the deadline otherwise.
+    /// For an app in process, the When step waits until no span of the test's steps is open, then the increase is checked once, so a wrong one fails at once;
+    /// a background worker that records outside any request needs a catch-up that waits for it. With an <c>OtlpReceiver</c> that waits for metrics exports, it checks once after the next export.
+    /// Otherwise it waits until the increase matches, fails at once when it is greater, and at the deadline when it is smaller.
     /// </summary>
     /// <remarks>
     /// A histogram counts its measurements, not their sum. Observable instruments count their latest value minus the baseline value.
@@ -111,7 +125,16 @@ public partial class ApiSpecification
             var call = $"ExpectMetric({name}, {SpanTree.Describe(tags)}, {Format(increase)})";
             RequireTelemetry(outcome, call);
 
-            await Waiting.Until(outcome, call,
+            if (outcome.Telemetry.ChecksMetricsOnce)
+            {
+                var increased = await outcome.Telemetry.Increase($"{outcome.When}: {call}", name, tags, outcome.CancellationToken);
+                if (increased != increase)
+                    throw new AssertionException(
+                        $"{outcome.When}: {call}: expected an increase of {Format(increase)} since the baseline, but found {Format(increased)}.");
+                return;
+            }
+
+            await Waiting.Until(outcome, call, () => outcome.Telemetry.MeasurementsArrived,
                 async ct =>
                 {
                     var found = await outcome.Telemetry.Increase($"{outcome.When}: {call}", name, tags, ct);
@@ -122,7 +145,8 @@ public partial class ApiSpecification
                 },
                 found =>
                     $"{outcome.When}: {call}: expected an increase of {Format(increase)} since the baseline, but found {found} when the deadline of {outcome.Deadline} passed.");
-        });
+        })
+        { WaitsForSpans = true, WaitsForMetrics = true };
 
     private static void RequireTelemetry(Outcome outcome, string call)
     {

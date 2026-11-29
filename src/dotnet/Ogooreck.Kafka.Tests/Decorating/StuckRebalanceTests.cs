@@ -28,7 +28,7 @@ public class StuckRebalanceTests(KafkaBroker broker): IAsyncDisposable
 
         var error = await FirstStepOf(group);
 
-        Assert.Contains($"consumer of topics [{group.Topic}] has no partitions assigned", error.Message);
+        Assert.Contains($"Kafka consumer group {group.ShippingGroupId}: has no partitions assigned.", error.Message);
     }
 
     private async Task<AppSettings> GroupWithAMemberThatDoesNotPoll()
