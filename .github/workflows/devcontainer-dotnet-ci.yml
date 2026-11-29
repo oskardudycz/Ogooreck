@@ -30,3 +30,11 @@ jobs:
           configFile: .devcontainer/dotnet/devcontainer.json
           push: never
           runCmd: cd src/dotnet && ./build.sh test
+
+      - name: Upload the spans of the tests
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: spans-devcontainer
+          path: src/dotnet/results/spans.json
+          if-no-files-found: ignore
