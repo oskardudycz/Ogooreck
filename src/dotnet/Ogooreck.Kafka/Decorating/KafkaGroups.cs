@@ -20,6 +20,8 @@ internal static class KafkaGroups
     public static async Task<IReadOnlyList<ConsumerGroupDescription>> Describe(IAdminClient admin, IReadOnlyCollection<string> groups,
         TimeSpan timeout)
     {
+        if (groups.Count == 0)
+            return [];
         using (KafkaTracing.Source.StartActivity("Kafka DescribeConsumerGroups"))
             return (await admin.DescribeConsumerGroupsAsync(groups,
                 new DescribeConsumerGroupsOptions { RequestTimeout = timeout })).ConsumerGroupDescriptions;

@@ -64,7 +64,7 @@ internal sealed class StepCondition(CatchUpContext context, int attempts, Handle
     public bool IsCompleted()
     {
         lock (gate)
-            return abandoned || open.Count == 0;
+            return abandoned || open.Count + failing.Count == 0;
     }
 
     public void ReportFailure(Guid id)

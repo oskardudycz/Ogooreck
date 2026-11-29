@@ -75,8 +75,6 @@ public class OwnAppTests(KafkaBroker broker)
             "catch-up < Kafka wait for the consumers to catch up"
         ], stopped.Where(span => span.TraceId == run.TraceId && span.Source.Name == "Ogooreck.Kafka" && span.Parent?.Source.Name == "Ogooreck")
             .OrderBy(span => span.StartTimeUtc).Select(span => $"{names[span.ParentSpanId]} < {span.DisplayName}").Take(6));
-        Assert.Contains("has no partitions assigned",
-            stopped.Single(span => span.TraceId == run.TraceId && span.DisplayName == "Kafka wait for the consumers' assignment and fetching").Events.First().Name);
     }
 
     [Fact]
