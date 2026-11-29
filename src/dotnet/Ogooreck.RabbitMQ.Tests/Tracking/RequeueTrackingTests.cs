@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Ogooreck.API;
 using Ogooreck.Assertions;
 using Ogooreck.RabbitMQ.Tests.Fixtures;
-using Ogooreck.Testing;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using Xunit;
@@ -20,13 +20,18 @@ public class RequeueTrackingTests(RabbitMQBroker broker)
     [Fact]
     public async Task NackOfSeveralDeliveriesWithRequeue_CountsEachOfThemPending()
     {
-        var clock = new PassingLaterClock();
-        await using var app = new RabbitMQApi(broker, AppSettings.Own() with { Deadline = TimeSpan.FromSeconds(2) });
-        await using var shop = app.With(spec => spec.Clock(clock));
+        var clock = new FakeTimeProvider();
+        var deadline = TimeSpan.FromSeconds(2);
+        await using var app = new RabbitMQApi(broker, AppSettings.Own() with { Deadline = deadline });
+        await using var shop = app.With(spec => spec.Clock(clock).CatchUp(_ =>
+        {
+            clock.Advance(deadline);
+            return Task.CompletedTask;
+        }));
         using var release = new CancellationTokenSource();
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(NackThreeTogetherThenBlockOnTheRedelivery(app, clock, release.Token)).Then([ExpectResponse(NotFound)], ct));
+            shop.Given().When(NackThreeTogetherThenBlockOnTheRedelivery(app, release.Token)).Then([ExpectResponse(NotFound)], ct));
         await release.CancelAsync();
 
         Assert.Contains("Handlers running: 1. Requeues pending: 2.", error.Message);
@@ -40,8 +45,7 @@ public class RequeueTrackingTests(RabbitMQBroker broker)
         await shop.Given().When(NackOnAClosedChannel(shop)).Then([ExpectResponse(NotFound)], ct);
     }
 
-    private TestStep NackThreeTogetherThenBlockOnTheRedelivery(RabbitMQApi shop, PassingLaterClock clock,
-        CancellationToken release) =>
+    private TestStep NackThreeTogetherThenBlockOnTheRedelivery(RabbitMQApi shop, CancellationToken release) =>
         Request(async client =>
         {
             var connection = shop.Services.Provider.GetRequiredService<IConnection>();
@@ -65,7 +69,6 @@ public class RequeueTrackingTests(RabbitMQBroker broker)
                 await channel.BasicPublishAsync(string.Empty, queue.QueueName, "{}"u8.ToArray(), ct);
             await channel.BasicConsumeAsync(queue.QueueName, false, consumer, ct);
             await blocked.Task.WaitAsync(ct);
-            clock.PassFromNow();
             return await client.GetAsync($"/orders/{orderId}", ct);
         });
 

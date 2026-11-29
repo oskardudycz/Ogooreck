@@ -116,7 +116,7 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
             {
                 options.Projections.All.Clear();
                 options.Events.StreamIdentity = StreamIdentity.AsString;
-            })))).Use(EventStore.Marten.WithoutCatchUp());
+            })))).Use(EventStore.Marten);
 
         await api.Given(AppendToStream("cart-123", new ProductAdded(cartId, "socks")))
             .When(AppendToStream("cart-123", new ProductAdded(cartId, "shoes")))

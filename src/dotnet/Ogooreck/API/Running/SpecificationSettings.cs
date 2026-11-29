@@ -21,13 +21,13 @@ internal sealed class SpecificationSettings
 
     public OwnedItems<RecordingSource> Recordings { get; } = new();
 
-    public OwnedItems<Func<CancellationToken, Task>> CatchUps { get; } = new();
+    public OwnedItems<ICatchUp> CatchUps { get; } = new();
 
-    public OwnedItems<Func<Func<CancellationToken, Task>, CancellationToken, Task>> AroundSteps { get; } = new();
+    public OwnedItems<IStepTracker> AroundSteps { get; } = new();
 
     public OwnedItems<Action<IServiceCollection>> Services { get; } = new();
 
-    public OwnedItems<Func<CancellationToken, Task>> Starting { get; } = new();
+    public OwnedItems<ICatchUp> Starting { get; } = new();
 
     public TimeSpan Deadline { get; set; } = TimeSpan.FromSeconds(30);
 
@@ -142,10 +142,10 @@ internal sealed class SpecificationSettings
 
     public bool Started => startingDone && (parent?.Started ?? true);
 
-    public async Task EnsureStarted(string step, Diagnostics diagnostics, CancellationToken ct)
+    public async Task EnsureStarted(string step, JsonSerializerOptions json, Diagnostics diagnostics, CancellationToken ct)
     {
         if (parent is not null)
-            await parent.EnsureStarted(step, diagnostics, ct);
+            await parent.EnsureStarted(step, json, diagnostics, ct);
         await startingGate.WaitAsync(ct);
         try
         {
@@ -156,17 +156,12 @@ internal sealed class SpecificationSettings
 
             foreach (var (name, start) in Starting.Named)
             {
-                try
-                {
-                    using (var plugin = Diagnostics.Start($"start plugin {name}", null, diagnostics))
-                        await plugin.Within(() => start(ct));
-                }
-                catch (Exception exception)
-                {
-                    startingFailure = new AssertionException(
-                        $"{step}: plugin {name} failed to start: {exception.Message}", exception);
-                    throw startingFailure;
-                }
+                using var plugin = Diagnostics.Start($"start plugin {name}", null, diagnostics);
+                var failure = await PluginStart.Run(start, step, name, this, json, plugin, ct);
+                if (failure is null)
+                    continue;
+                startingFailure = failure;
+                throw startingFailure;
             }
 
             startingDone = true;

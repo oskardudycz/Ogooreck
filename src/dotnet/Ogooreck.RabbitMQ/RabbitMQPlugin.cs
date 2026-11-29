@@ -112,22 +112,96 @@ public sealed partial class RabbitMQPlugin: IDerivedPlugin
     /// Messaging.RabbitMQ.CatchingUpWith(ct =&gt; WaitUntilTheQueuesAreEmpty(ct))
     /// </code>
     /// </example>
-    public RabbitMQPlugin CatchingUpWith(Func<CancellationToken, Task> catchUp) => With(settings with { CatchUp = catchUp });
+    public RabbitMQPlugin CatchingUpWith(Func<CancellationToken, Task> catchUp) =>
+        CatchingUpWith(new FunctionCatchUp(catchUp));
+
+    /// <summary>
+    /// Returns a plugin that shares <see cref="Published"/> and replaces its catch-up and its check for consumers with your own <see cref="ICatchUp"/>,
+    /// which reports its progress, failures and skips through the <see cref="CatchUpContext"/>.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.RabbitMQ.CatchingUpWith(new QueuesEmpty(broker, "shipping"))
+    /// </code>
+    /// </example>
+    public RabbitMQPlugin CatchingUpWith(ICatchUp catchUp) => With(settings with { CatchUp = catchUp });
+
+    /// <summary>
+    /// Returns a plugin that shares <see cref="Published"/> and fails the step once RabbitMQ delivers a message more than <paramref name="attempts"/> times to a queue's consumers,
+    /// with the handler's last exception, or "delivered 4 times" when it only nacked or rejected the message with requeue. The default is 3 attempts.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.RabbitMQ.ConsumerFailsAfter(attempts: 5)
+    /// </code>
+    /// </example>
+    public RabbitMQPlugin ConsumerFailsAfter(int attempts) => With(settings with { Attempts = attempts });
+
+    /// <summary>
+    /// Returns a plugin that shares <see cref="Published"/> and waits after each step only for the consumers of the queues you name, for a test that doesn't need the others to catch up.
+    /// The first step fails when the app consumes none of the named queues.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.RabbitMQ.WaitingOnlyFor("shipping")
+    /// </code>
+    /// </example>
+    public RabbitMQPlugin WaitingOnlyFor(params string[] queues) =>
+        With(settings with { WaitingOnlyFor = [.. settings.WaitingOnlyFor, .. queues] });
+
+    /// <summary>
+    /// Checks that the consumers of <paramref name="queue"/> failed on <paramref name="message"/> after the When step: RabbitMQ delivered it more times than <see cref="ConsumerFailsAfter"/> allows.
+    /// The step then doesn't fail on it.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.RabbitMQ.ExpectQueueConsumerFailure("shipping", new ShipOrder(orderId))
+    /// </code>
+    /// </example>
+    public Expectation ExpectQueueConsumerFailure(string queue, object message) =>
+        ApiSpecification.ExpectConsumerFailure(message, RabbitMQCatchUp.ConsumerOf(queue));
+
+    /// <summary>Checks that the consumers of <paramref name="queue"/> rejected or nacked <paramref name="message"/> without requeue after the When step.</summary>
+    /// <example>
+    /// <code>
+    /// Messaging.RabbitMQ.ExpectQueueConsumerRejected("shipping", new ShipOrder(orderId))
+    /// </code>
+    /// </example>
+    public Expectation ExpectQueueConsumerRejected(string queue, object message) =>
+        ApiSpecification.ExpectConsumerSkip(message, RabbitMQCatchUp.ConsumerOf(queue));
+
+    /// <summary>Checks that a consumer failed on <paramref name="message"/> after the When step, as <c>ApiSpecification.ExpectConsumerFailure</c> does.</summary>
+    /// <example>
+    /// <code>
+    /// Messaging.RabbitMQ.ExpectConsumerFailure(new ShipOrder(orderId))
+    /// </code>
+    /// </example>
+    public Expectation ExpectConsumerFailure(object message) => ApiSpecification.ExpectConsumerFailure(message);
+
+    /// <summary>Checks that a consumer skipped <paramref name="message"/> after the When step, as <c>ApiSpecification.ExpectConsumerSkip</c> does.</summary>
+    /// <example>
+    /// <code>
+    /// Messaging.RabbitMQ.ExpectConsumerSkip(new ShipOrder(orderId))
+    /// </code>
+    /// </example>
+    public Expectation ExpectConsumerSkip(object message) => ApiSpecification.ExpectConsumerSkip(message);
 
     /// <inheritdoc />
     public void Register(SpecificationPluginRegistration registration)
     {
         registration.Services(services =>
         {
-            var host = new HostState(Published);
+            var host = new HostState(Published, settings.Attempts);
             services.AddKeyedSingleton(Origin, host);
             services.Decorate<IConnection>(host.Decorate);
             if (settings.Publishing is { } publishing)
                 services.TryAddScoped<IRabbitMQPublisher>(provider =>
                     new RabbitMQPublisher(provider.GetRequiredService<IConnection>(), publishing, settings));
         });
-        registration.Recording(Published, Observe, settings.CatchUp ?? (ct =>
-            new RabbitMQCatchUp(registration.AppServices.GetRequiredKeyedService<HostState>(Origin), registration).Run(ct)));
+        registration.Recording(Published, Observe,
+            settings.CatchUp ?? new RabbitMQCatchUp(registration, Origin, settings.WaitingOnlyFor, Observe));
+        if (settings.WaitingOnlyFor.Length > 0)
+            registration.Starting(_ => CheckWaitingOnlyFor(registration.AppServices.GetRequiredKeyedService<HostState>(Origin)));
         if (settings.Publishing is { } publishing)
             registration.Publishing(async (request, ct) =>
             {
@@ -139,9 +213,24 @@ public sealed partial class RabbitMQPlugin: IDerivedPlugin
             });
     }
 
+    private Task CheckWaitingOnlyFor(HostState host)
+    {
+        var consumed = host.ConsumedQueues;
+        var missing = settings.WaitingOnlyFor.Where(queue => !consumed.Contains(queue)).ToArray();
+        return missing.Length == 0
+            ? Task.CompletedTask
+            : throw new InvalidOperationException(
+                $"RabbitMQ plugin: WaitingOnlyFor names queue {string.Join(", ", missing)}, but the app consumes only: {string.Join(", ", consumed)}.");
+    }
+
     private RabbitMQPlugin With(PluginSettings changed) => new(Published, changed, Origin);
 
     private Observed Observe(RabbitMQMessage message) =>
         settings.Read?.Invoke(message)
         ?? settings.Reader.Read(name => HostState.HeaderOf(message.Properties, name), message.Body);
+
+    private sealed class FunctionCatchUp(Func<CancellationToken, Task> catchUp): ICatchUp
+    {
+        public Task CatchUp(CatchUpContext context) => catchUp(context.Token);
+    }
 }

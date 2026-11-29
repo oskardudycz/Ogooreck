@@ -72,6 +72,12 @@ internal sealed class Diagnostics: IDisposable
         return this;
     }
 
+    public Diagnostics Tag(string key, string[] value)
+    {
+        activity.SetTag(key, value);
+        return this;
+    }
+
     public Diagnostics Tag(string key, int value)
     {
         activity.SetTag(key, value);

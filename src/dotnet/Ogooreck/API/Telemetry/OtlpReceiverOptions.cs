@@ -6,8 +6,9 @@ namespace Ogooreck.API;
 public sealed class OtlpReceiverOptions
 {
     /// <summary>
-    /// When true, each <see cref="ITelemetrySource.Collect"/> of the receiver waits until the next two metrics exports of each process that is exporting arrive (the one in flight may predate the latest increment), so that the metric baseline
-    /// and each <c>ExpectMetric</c> check include everything the app exported up to that point. The wait is bounded by the specification's deadline.
+    /// When true, the receiver waits until the next two metrics exports of each process that is exporting arrive (the one in flight may predate the latest increment): before the metric baseline,
+    /// and after the When step when Then has an <c>ExpectMetric</c>, which then checks once. The wait after the When step is part of its catch-up, so at the deadline the step names each process
+    /// still waited for, as "metrics export of &lt;service.instance.id or service.name&gt;: waiting for the next export".
     /// The default is false: <c>Collect</c> returns at once, because data arrives when the app exports it.
     /// </summary>
     /// <example>

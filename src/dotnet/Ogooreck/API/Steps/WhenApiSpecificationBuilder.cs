@@ -78,7 +78,7 @@ public sealed class WhenApiSpecificationBuilder
             for (var index = 0; index < given.Length; index++)
             {
                 var step = given[index];
-                var (response, where, _) = await Run(step, $"Given step {index + 1}", started, responses, telemetry, [], givenSpan, ct);
+                var (response, where, _, _) = await Run(step, $"Given step {index + 1}", started, responses, telemetry, [], _ => false, _ => [], givenSpan, ct);
 
                 if (response is not null && !step.MayFail && (int)response.StatusCode >= 400)
                     throw new AssertionException(
@@ -90,9 +90,15 @@ public sealed class WhenApiSpecificationBuilder
 
         var eventually = when is EventuallyStep;
         var responseExpectations = eventually ? expectations.Where(expectation => expectation.ChecksResponse).ToArray() : [];
-        var (whenResponse, whenWhere, whenTraceId) = await Run(when, WhenPhase, started, responses, telemetry, responseExpectations, run, ct);
+        var expectedFailures = expectations.Select(expectation => expectation.ExpectsFailure).OfType<Func<ConsumerReport, bool>>().ToArray();
+        var (whenResponse, whenWhere, whenTraceId, whenCatchUp) = await Run(when, WhenPhase, started, responses, telemetry, responseExpectations,
+            report => expectedFailures.Any(expected => expected(report)), where => telemetry.CatchUpsFor(expectations, where), run, ct);
         var outcome = new Outcome(whenResponse, whenWhere, when.Kind, settings.Json ?? started.Json, whenTraceId,
-            settings.Recordings.Items, telemetry, settings.Deadline, settings.Clock, ct);
+            settings.Recordings.Items, telemetry, settings.Deadline, settings.Clock, ct)
+        {
+            Failures = whenCatchUp.Failures,
+            Skips = whenCatchUp.Skips
+        };
 
         using var then = Diagnostics.Start("Then", null, run);
         for (var index = 0; index < expectations.Length; index++)
@@ -127,7 +133,7 @@ public sealed class WhenApiSpecificationBuilder
                     startingApp.Fail(exception);
                     throw;
                 }
-        await settings.EnsureStarted(firstStep, before, ct);
+        await settings.EnsureStarted(firstStep, settings.Json ?? started.Json, before, ct);
         return started;
     }
 
@@ -138,9 +144,10 @@ public sealed class WhenApiSpecificationBuilder
                 $"Then was cancelled before {(phase == WhenPhase ? "the When step" : phase)} started.", ct);
     }
 
-    private async Task<(HttpResponseMessage? Response, string Where, ActivityTraceId TraceId)> Run(TestStep step,
+    private async Task<(HttpResponseMessage? Response, string Where, ActivityTraceId TraceId, StepCatchUp CatchUp)> Run(TestStep step,
         string phase, StartedHost started, List<HttpResponseMessage> responses, TestTelemetry telemetry,
-        Expectation[] responseExpectations, Diagnostics parent, CancellationToken ct)
+        Expectation[] responseExpectations, Func<ConsumerReport, bool> expectedFailure, Func<Func<string>, IEnumerable<ICatchUp>> stepCatchUps,
+        Diagnostics parent, CancellationToken ct)
     {
         ThrowIfCancelledBefore(phase, ct);
 
@@ -151,7 +158,7 @@ public sealed class WhenApiSpecificationBuilder
         StepHandler? sending = null;
         HttpResponseMessage? response = null;
         string Where() => WhereOf(phase, step, sending?.LastRequest ?? lastRequest);
-        using var catchUp = new StepCatchUp(settings, ct);
+        using var catchUp = new StepCatchUp(settings, settings.Json ?? started.Json, expectedFailure, Where, ct);
 
         async Task<HttpResponseMessage?> Send(CancellationToken token)
         {
@@ -217,14 +224,16 @@ public sealed class WhenApiSpecificationBuilder
             using (var catchingUp = Diagnostics.Start("catch-up", Diagnostics.CatchUps, span, phaseTag))
                 try
                 {
-                    await catchingUp.Within(() => catchUp.AfterStep(Where()));
+                    await catchingUp.Within(() => catchUp.AfterStep(Where(), [.. stepCatchUps(Where)]));
+                    if (catchUp.Skipped is { Length: > 0 } skipped)
+                        catchingUp.Tag("ogooreck.catch_up.skipped", skipped);
                 }
                 catch (Exception exception) when (!ct.IsCancellationRequested)
                 {
                     catchingUp.Fail(exception);
                     throw;
                 }
-            return (response, Where(), traceId);
+            return (response, Where(), traceId, catchUp);
         }
         catch (Exception exception) when (ct.IsCancellationRequested)
         {

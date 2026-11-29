@@ -20,6 +20,12 @@ public sealed class Expectation
     internal Func<Outcome, Task> Verify { get; }
 
     internal bool ChecksResponse { get; }
+
+    internal Func<ConsumerReport, bool>? ExpectsFailure { get; init; }
+
+    internal bool WaitsForSpans { get; init; }
+
+    internal bool WaitsForMetrics { get; init; }
 }
 
 /// <summary>A check of the When step's response, given to <c>ExpectResponse</c>.</summary>
@@ -37,4 +43,9 @@ public sealed class ResponseExpectation
 
 internal sealed record Outcome(HttpResponseMessage? Response, string When, string WhenKind, JsonSerializerOptions Json,
     ActivityTraceId WhenTraceId, IReadOnlyList<RecordingSource> Recordings, TestTelemetry Telemetry, TimeSpan Deadline,
-    TimeProvider Clock, CancellationToken CancellationToken);
+    TimeProvider Clock, CancellationToken CancellationToken)
+{
+    public IReadOnlyList<ConsumerReport> Failures { get; init; } = [];
+
+    public IReadOnlyList<ConsumerReport> Skips { get; init; } = [];
+}

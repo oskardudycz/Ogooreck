@@ -10,6 +10,25 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
 
     public bool IsOff => settings.Telemetry is TelemetryOff;
 
+    public bool ChecksSpansOnce => settings.Telemetry is InProcessTelemetry;
+
+    public bool ChecksMetricsOnce => settings.Telemetry is InProcessTelemetry or OtlpReceiver { WaitsForMetricsExport: true };
+
+    public Task SpansArrived => settings.Spans.Next;
+
+    public Task MeasurementsArrived => settings.Measurements.Next;
+
+    public bool Traces(string traceId) => traceIds.Contains(traceId);
+
+    public IEnumerable<ICatchUp> CatchUpsFor(IReadOnlyList<Expectation> expectations, Func<string> where)
+    {
+        if (settings.Telemetry is InProcessTelemetry source && expectations.Any(expectation => expectation.WaitsForSpans))
+            yield return new SpansCatchUp(source, this, where);
+        if (settings.Telemetry is OtlpReceiver { WaitsForMetricsExport: true } receiver
+            && expectations.Any(expectation => expectation.WaitsForMetrics))
+            yield return receiver.MetricsExport();
+    }
+
     public void Add(ActivityTraceId traceId) => traceIds.Add(traceId.ToHexString());
 
     public IReadOnlyList<RecordedSpan> Spans() =>
@@ -24,7 +43,8 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
     public async Task<double> Increase(string where, string name, IReadOnlyDictionary<string, string> tags,
         CancellationToken ct)
     {
-        await Collect(where, ct);
+        if (settings.Telemetry is not OtlpReceiver { WaitsForMetricsExport: true })
+            await Collect(where, ct);
         var measurements = settings.Measurements.Items();
         var counted = measurements
             .Select((measurement, index) => (Measurement: measurement, BeforeBaseline: index < baseline))

@@ -11,9 +11,10 @@ internal class ConsumerProxy: DispatchProxy
     private ChannelState channel = null!;
     private HostState host = null!;
     private bool autoAck;
+    private string queue = null!;
 
     public static IAsyncBasicConsumer Create(IAsyncBasicConsumer inner, ChannelState channel, HostState host,
-        bool autoAck)
+        string queue, bool autoAck)
     {
         var proxy = Create<IAsyncBasicConsumer, ConsumerProxy>();
         var consumer = (ConsumerProxy)(object)proxy;
@@ -21,6 +22,7 @@ internal class ConsumerProxy: DispatchProxy
         consumer.channel = channel;
         consumer.host = host;
         consumer.autoAck = autoAck;
+        consumer.queue = queue;
         return proxy;
     }
 
@@ -36,8 +38,9 @@ internal class ConsumerProxy: DispatchProxy
     {
         var deliveryTag = (ulong)arguments[1]!;
         var redelivered = (bool)arguments[2]!;
+        var routingKey = (string)arguments[4]!;
         var properties = (IReadOnlyBasicProperties)arguments[5]!;
-        var message = MessageKey.Of((string)arguments[4]!, (ReadOnlyMemory<byte>)arguments[6]!);
+        var body = (ReadOnlyMemory<byte>)arguments[6]!;
 
         if (HostState.HeaderOf(properties, ProbeHeader) is { } probe)
         {
@@ -48,17 +51,24 @@ internal class ConsumerProxy: DispatchProxy
             return;
         }
 
+        var delivery = new Delivery(queue, MessageKey.Of(routingKey, body),
+            new RabbitMQMessage((string)arguments[3]!, routingKey, properties, body.ToArray()));
         if (!autoAck)
-            channel.Unsettled(deliveryTag, message);
-        host.HandlerStarted(message, redelivered);
+            channel.Unsettled(deliveryTag, delivery);
+        var counted = host.HandlerStarted(delivery, redelivered);
         try
         {
             await (Task)Forwarding.Call(inner, method, arguments)!;
         }
+        catch (Exception error)
+        {
+            host.HandlerFailed(delivery, error);
+            throw;
+        }
         finally
         {
             channel.Done(deliveryTag);
-            host.HandlerDone();
+            host.HandlerDone(delivery, counted);
         }
     }
 }

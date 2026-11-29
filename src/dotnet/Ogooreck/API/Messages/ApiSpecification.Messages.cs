@@ -96,7 +96,7 @@ public partial class ApiSpecification
             var recording = RecordingFor(recorder?.Recorded, wording, call, ExpectInForm, outcome);
             if (!recording.HasCatchUp)
             {
-                await Waiting.Until(outcome, call,
+                await Waiting.Until(outcome, call, () => recording.Next,
                     _ => Task.FromResult(SubsequenceMismatch(wording, recording.MessagesOf(outcome), expected, outcome)),
                     found => $"{outcome.When}: {call}: {found}");
                 return;

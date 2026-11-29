@@ -25,10 +25,7 @@ type Command = [executable: string, ...arguments: string[]];
 const checkCommands = (directory: string): Command[] => {
   if (!isGradleBuild(directory)) {
     return [
-      ['dotnet', 'format'],
-      ['dotnet', 'tool', 'restore'],
-      ['dotnet', 'fantomas', '.'],
-      ['dotnet', 'build'],
+      [join(directory, process.platform === 'win32' ? 'build.cmd' : 'build.sh'), 'agent-check'],
     ];
   }
 

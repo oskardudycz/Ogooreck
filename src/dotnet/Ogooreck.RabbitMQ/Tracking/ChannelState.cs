@@ -6,7 +6,7 @@ internal sealed class ChannelState(IChannel inner)
 {
     private readonly Lock gate = new();
     private readonly HashSet<ulong> doneAhead = [];
-    private readonly SortedDictionary<ulong, MessageKey> unsettled = [];
+    private readonly SortedDictionary<ulong, Delivery> unsettled = [];
     private ulong doneThrough;
 
     public IChannel Inner { get; } = inner;
@@ -27,21 +27,21 @@ internal sealed class ChannelState(IChannel inner)
             return doneThrough >= deliveryTag - 1;
     }
 
-    public void Unsettled(ulong deliveryTag, MessageKey message)
+    public void Unsettled(ulong deliveryTag, Delivery delivery)
     {
         lock (gate)
-            unsettled[deliveryTag] = message;
+            unsettled[deliveryTag] = delivery;
     }
 
-    public IReadOnlyList<MessageKey> Settle(ulong deliveryTag, bool multiple)
+    public IReadOnlyList<Delivery> Settle(ulong deliveryTag, bool multiple)
     {
         lock (gate)
         {
             var tags = unsettled.Keys.Where(tag => multiple ? tag <= deliveryTag : tag == deliveryTag).ToList();
-            var messages = tags.Select(tag => unsettled[tag]).ToList();
+            var deliveries = tags.Select(tag => unsettled[tag]).ToList();
             foreach (var tag in tags)
                 unsettled.Remove(tag);
-            return messages;
+            return deliveries;
         }
     }
 }

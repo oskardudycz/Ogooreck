@@ -24,6 +24,16 @@ public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServ
     }
 
     [Fact]
+    public async Task TestRun_WithAHangTimeout_OfTestsThatFinish_PassesWithoutStoppingThem()
+    {
+        var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~RespondsWithCreated"], hangTimeout: 5);
+
+        Assert.Equal("passed", run.Status);
+        Assert.Equal(new TestCounts(1, 1, 0, 0), run.Tests);
+        Assert.Empty(run.RunningWhenAborted);
+    }
+
+    [Fact]
     public async Task TestRun_WithAHangTimeout_StopsAHungTestOfATestingPlatformProject()
     {
         var run = await server.TestRun(TestingPlatformProject,

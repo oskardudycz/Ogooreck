@@ -69,7 +69,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task AppThatKeepsPublishing_FailsAtTheDeadlineSayingSo()
+    public async Task AppThatKeepsPublishing_FailsAtTheDeadlineSayingTheAppDidNotCatchUp()
     {
         await using var spec = AppApi.WithDeadline(TwoSeconds);
         spec.Clock(new PassingClock());
@@ -80,7 +80,7 @@ public class CatchUpTests(AppApi api, BareApp app)
                 .Then([ExpectNothingPublished()], TestContext.Current.CancellationToken));
 
         Assert.StartsWith(
-            $"The application kept producing messages for longer than 00:00:02 after the When request POST /heartbeats/{heartbeatId}.",
+            $"When request POST /heartbeats/{heartbeatId}: the app didn't catch up within 00:00:02.",
             error.Message);
     }
 
@@ -231,7 +231,7 @@ public class CatchUpTests(AppApi api, BareApp app)
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             spec.Given().When(Action(_ => Task.CompletedTask)).Then([], TestContext.Current.CancellationToken));
 
-        Assert.StartsWith("The application kept producing messages for longer than 00:00:02 after the When action.",
+        Assert.StartsWith("When action: the app didn't catch up within 00:00:02.",
             error.Message);
     }
 
@@ -290,7 +290,7 @@ public class CatchUpTests(AppApi api, BareApp app)
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             spec.Given().When(Action(_ => Task.CompletedTask)).Then([], TestContext.Current.CancellationToken));
 
-        Assert.Equal("The application kept producing messages for longer than 00:00:01 after the When action.", error.Message);
+        Assert.Equal("When action: the app didn't catch up within 00:00:01.", error.Message);
     }
 
     [Fact]

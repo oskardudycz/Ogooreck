@@ -85,7 +85,7 @@ public class CriticalPathTests(McpServer server, SharedRuns runs): IClassFixture
         Assert.Equal("dotnet test", path.Span.Name);
         Assert.Equal(("dotnet test", true), (path.Segments[0].Name, path.Segments[0].Self));
         Assert.Contains(path.Segments, segment => segment.Name.StartsWith($"{Fixture}.", StringComparison.Ordinal));
-        Assert.Equal(path.Span.Milliseconds, path.Segments.Sum(segment => segment.Milliseconds), 3);
+        Assert.Equal(path.Span.Milliseconds, path.Segments.Sum(segment => segment.Milliseconds), tolerance: 0.001);
     }
 
     [Fact]

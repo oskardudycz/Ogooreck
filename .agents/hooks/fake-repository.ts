@@ -32,9 +32,9 @@ export const addDotnetPackage = async (
   path: string,
   buildExitCode: BuildExitCode,
 ) => {
-  await writeCheck(root, path, 'build', buildExitCode);
+  await writeCheck(root, path, 'agent-check', buildExitCode);
   await writeFile(join(root, path, 'Package.slnx'), '<Solution />');
-  await writeExecutable(join(root, 'fake-bin', 'dotnet'), 'exec node check.cjs "$@"');
+  await writeExecutable(join(root, path, 'build.sh'), 'exec node check.cjs "$@"');
 };
 
 const writeCheck = async (

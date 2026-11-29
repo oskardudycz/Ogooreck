@@ -115,11 +115,12 @@ public sealed class OtlpReceiver: ITelemetrySource
     /// Otlp.Collect(ct) // called by the specification before the baseline and before each ExpectMetric
     /// </code>
     /// </example>
-    public async Task Collect(CancellationToken ct)
-    {
-        if (!WaitsForMetricsExport)
-            return;
+    public Task Collect(CancellationToken ct) => WaitsForMetricsExport ? Exports(null, ct) : Task.CompletedTask;
 
+    internal ICatchUp MetricsExport() => new ExportCatchUp(this);
+
+    private async Task Exports(CatchUpContext? context, CancellationToken ct)
+    {
         Dictionary<string, long> before;
         lock (gate)
             before = senders.ToDictionary(sender => sender.Key, sender => sender.Value.Exports);
@@ -134,9 +135,10 @@ public sealed class OtlpReceiver: ITelemetrySource
                 var now = clock.GetUtcNow();
                 var delivered = senders.Where(sender => sender.Value.Exports - before.GetValueOrDefault(sender.Key) >= 2)
                     .Select(sender => sender.Key).ToHashSet();
-                var awaited = senders.Where(sender => !delivered.Contains(sender.Key))
-                    .Select(sender => sender.Value.SilentAt - now)
+                var waiting = senders.Where(sender => !delivered.Contains(sender.Key)).ToList();
+                var awaited = waiting.Select(sender => sender.Value.SilentAt - now)
                     .Where(remaining => remaining > TimeSpan.Zero).ToList();
+                Report(context, delivered, waiting.Select(sender => sender.Key));
                 if (delivered.Count > 0 && awaited.Count == 0)
                     return;
                 untilSilent = awaited.Count > 0 ? awaited.Min() : null;
@@ -159,6 +161,21 @@ public sealed class OtlpReceiver: ITelemetrySource
     /// </code>
     /// </example>
     public ValueTask DisposeAsync() => app.DisposeAsync();
+
+    private static void Report(CatchUpContext? context, IEnumerable<string> delivered, IEnumerable<string> waiting)
+    {
+        if (context is null)
+            return;
+        foreach (var sender in delivered)
+            context.CaughtUp($"metrics export of {sender}");
+        foreach (var sender in waiting)
+            context.NotCaughtUp($"metrics export of {sender}", "waiting for the next export");
+    }
+
+    private sealed class ExportCatchUp(OtlpReceiver receiver): ICatchUp
+    {
+        public Task CatchUp(CatchUpContext context) => receiver.Exports(context, context.Token);
+    }
 
     private static async Task Forward(Uri endpoint, byte[] export, CancellationToken ct)
     {

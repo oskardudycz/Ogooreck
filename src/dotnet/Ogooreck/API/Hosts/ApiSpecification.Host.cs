@@ -185,13 +185,8 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable
     /// </code>
     /// </example>
     public ApiSpecification Recording<T>(Recorded<T> recorded, Func<T, Observed> read,
-        Func<CancellationToken, Task> catchUp)
-    {
-        settings.EnsureConfigurable("Recording(...)");
-        settings.Recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true));
-        settings.CatchUps.Add(catchUp);
-        return this;
-    }
+        Func<CancellationToken, Task> catchUp) =>
+        Recording(recorded, read, new FunctionCatchUp(catchUp));
 
     /// <summary>
     /// Adds a source of the messages the app publishes, for <c>ExpectPublished</c> and <c>ExpectNothingPublished</c>, with a catch-up that wraps each step.
@@ -203,13 +198,8 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable
     /// </code>
     /// </example>
     public ApiSpecification Recording<T>(Recorded<T> recorded, Func<T, Observed> read,
-        Func<Func<CancellationToken, Task>, CancellationToken, Task> aroundStep)
-    {
-        settings.EnsureConfigurable("Recording(...)");
-        settings.Recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true));
-        settings.AroundSteps.Add(aroundStep);
-        return this;
-    }
+        Func<Func<CancellationToken, Task>, CancellationToken, Task> aroundStep) =>
+        Recording(recorded, read, new FunctionTracker(aroundStep));
 
     /// <summary>Adds a source of the events the app appends, such as an event store's listener, for <c>ExpectAppended</c> and <c>ExpectNothingAppended</c>, without catch-up. Repeatable.</summary>
     /// <example>
@@ -231,13 +221,8 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable
     /// </code>
     /// </example>
     public ApiSpecification Appending<T>(Recorded<T> recorded, Func<T, Observed> read,
-        Func<CancellationToken, Task> catchUp)
-    {
-        settings.EnsureConfigurable("Appending(...)");
-        settings.Recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true, RecordingRole.Appended));
-        settings.CatchUps.Add(catchUp);
-        return this;
-    }
+        Func<CancellationToken, Task> catchUp) =>
+        Appending(recorded, read, new FunctionCatchUp(catchUp));
 
     /// <summary>
     /// Adds a source of the events the app appends, such as an event store's listener, for <c>ExpectAppended</c> and <c>ExpectNothingAppended</c>, with a catch-up that wraps each step.
@@ -249,13 +234,8 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable
     /// </code>
     /// </example>
     public ApiSpecification Appending<T>(Recorded<T> recorded, Func<T, Observed> read,
-        Func<Func<CancellationToken, Task>, CancellationToken, Task> aroundStep)
-    {
-        settings.EnsureConfigurable("Appending(...)");
-        settings.Recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true, RecordingRole.Appended));
-        settings.AroundSteps.Add(aroundStep);
-        return this;
-    }
+        Func<Func<CancellationToken, Task>, CancellationToken, Task> aroundStep) =>
+        Appending(recorded, read, new FunctionTracker(aroundStep));
 
     /// <summary>Adds a catch-up function that isn't tied to a recorder, run after each step. Repeatable.</summary>
     /// <example>
@@ -263,12 +243,8 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable
     /// spec.CatchUp(ct =&gt; kafka.WaitUntilIdle(ct))
     /// </code>
     /// </example>
-    public ApiSpecification CatchUp(Func<CancellationToken, Task> catchUp)
-    {
-        settings.EnsureConfigurable("CatchUp(...)");
-        settings.CatchUps.Add(catchUp);
-        return this;
-    }
+    public ApiSpecification CatchUp(Func<CancellationToken, Task> catchUp) =>
+        CatchUp(new FunctionCatchUp(catchUp));
 
     /// <summary>Adds a catch-up that wraps each step and isn't tied to a recorder. Catch-up is done when it returns. Repeatable.</summary>
     /// <example>
@@ -276,10 +252,90 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable
     /// spec.CatchUp((step, ct) =&gt; kafka.Tracking(step, ct))
     /// </code>
     /// </example>
-    public ApiSpecification CatchUp(Func<Func<CancellationToken, Task>, CancellationToken, Task> aroundStep)
+    public ApiSpecification CatchUp(Func<Func<CancellationToken, Task>, CancellationToken, Task> aroundStep) =>
+        CatchUp(new FunctionTracker(aroundStep));
+
+    /// <summary>
+    /// Adds a catch-up that reports how far each consumer got, run after each step. When the deadline passes first, the step fails with the last progress of each consumer that hadn't caught up. Repeatable.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// spec.CatchUp(new OrdersCatchUp(queue))
+    /// </code>
+    /// </example>
+    public ApiSpecification CatchUp(ICatchUp catchUp)
     {
         settings.EnsureConfigurable("CatchUp(...)");
-        settings.AroundSteps.Add(aroundStep);
+        settings.CatchUps.Add(catchUp);
+        return this;
+    }
+
+    /// <summary>Adds a catch-up that wraps each step and reports how far each consumer got. Catch-up is done when <see cref="IStepTracker.Track"/> returns. Repeatable.</summary>
+    /// <example>
+    /// <code>
+    /// spec.CatchUp(new SessionTracker(host))
+    /// </code>
+    /// </example>
+    public ApiSpecification CatchUp(IStepTracker tracker)
+    {
+        settings.EnsureConfigurable("CatchUp(...)");
+        settings.AroundSteps.Add(tracker);
+        return this;
+    }
+
+    /// <summary>Adds a source of the messages the app publishes, for <c>ExpectPublished</c> and <c>ExpectNothingPublished</c>, with a catch-up that reports how far each consumer got. Repeatable.</summary>
+    /// <example>
+    /// <code>
+    /// spec.Recording(consumedOrders, message =&gt; new Observed(message, null), new OrdersCatchUp(queue))
+    /// </code>
+    /// </example>
+    public ApiSpecification Recording<T>(Recorded<T> recorded, Func<T, Observed> read, ICatchUp catchUp)
+    {
+        settings.EnsureConfigurable("Recording(...)");
+        settings.Recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true));
+        settings.CatchUps.Add(catchUp);
+        return this;
+    }
+
+    /// <summary>Adds a source of the messages the app publishes, for <c>ExpectPublished</c> and <c>ExpectNothingPublished</c>, with a catch-up that wraps each step and reports how far each consumer got. Repeatable.</summary>
+    /// <example>
+    /// <code>
+    /// spec.Recording(consumedOrders, message =&gt; new Observed(message, null), new SessionTracker(host))
+    /// </code>
+    /// </example>
+    public ApiSpecification Recording<T>(Recorded<T> recorded, Func<T, Observed> read, IStepTracker tracker)
+    {
+        settings.EnsureConfigurable("Recording(...)");
+        settings.Recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true));
+        settings.AroundSteps.Add(tracker);
+        return this;
+    }
+
+    /// <summary>Adds a source of the events the app appends, for <c>ExpectAppended</c> and <c>ExpectNothingAppended</c>, with a catch-up that reports how far each consumer got. Repeatable.</summary>
+    /// <example>
+    /// <code>
+    /// spec.Appending(appendedEvents, observed =&gt; observed, new ProjectionsCatchUp(store))
+    /// </code>
+    /// </example>
+    public ApiSpecification Appending<T>(Recorded<T> recorded, Func<T, Observed> read, ICatchUp catchUp)
+    {
+        settings.EnsureConfigurable("Appending(...)");
+        settings.Recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true, RecordingRole.Appended));
+        settings.CatchUps.Add(catchUp);
+        return this;
+    }
+
+    /// <summary>Adds a source of the events the app appends, for <c>ExpectAppended</c> and <c>ExpectNothingAppended</c>, with a catch-up that wraps each step and reports how far each consumer got. Repeatable.</summary>
+    /// <example>
+    /// <code>
+    /// spec.Appending(appendedEvents, observed =&gt; observed, new SessionTracker(host))
+    /// </code>
+    /// </example>
+    public ApiSpecification Appending<T>(Recorded<T> recorded, Func<T, Observed> read, IStepTracker tracker)
+    {
+        settings.EnsureConfigurable("Appending(...)");
+        settings.Recordings.Add(RecordingSource.For(recorded, read, hasCatchUp: true, RecordingRole.Appended));
+        settings.AroundSteps.Add(tracker);
         return this;
     }
 

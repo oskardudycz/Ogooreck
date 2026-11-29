@@ -70,8 +70,8 @@ public class OwnAppTests(KafkaBroker broker)
             "start plugin KafkaPlugin`2 < Kafka wait for the consumers' assignment and fetching",
             "start plugin KafkaPlugin`2 < Kafka read the end offsets",
             "start plugin KafkaPlugin`2 < Kafka check the consumer groups for other members",
-            "catch-up < Kafka check the consumer groups for other members",
             "catch-up < Kafka read the end offsets",
+            "catch-up < Kafka check the consumer groups for other members",
             "catch-up < Kafka wait for the consumers to catch up"
         ], stopped.Where(span => span.TraceId == run.TraceId && span.Source.Name == "Ogooreck.Kafka" && span.Parent?.Source.Name == "Ogooreck")
             .OrderBy(span => span.StartTimeUtc).Select(span => $"{names[span.ParentSpanId]} < {span.DisplayName}").Take(6));
@@ -102,7 +102,6 @@ public class OwnAppTests(KafkaBroker broker)
             "Kafka wait for the consumers' assignment and fetching < Kafka ListConsumerGroups",
             "Kafka wait for the consumers' assignment and fetching < Kafka DescribeConsumerGroups",
             "Kafka read the end offsets < Kafka ListOffsets",
-            "Kafka check the consumer groups for other members < Kafka ListConsumerGroups",
             "Kafka check the consumer groups for other members < Kafka DescribeConsumerGroups"
         }, requests);
     }

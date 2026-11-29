@@ -18,9 +18,12 @@ public class ConfigurationTests(ApiSpecification<Program> api): IClassFixture<Ap
     [Fact]
     public async Task ExpectationThatNeverHolds_FailsAtTheConfiguredDeadline_NotTheDefault()
     {
-        await using var spec = api.With(setup => setup.Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(2)));
-        await Assert.ThrowsAsync<AssertionException>(() =>
-            spec.Given().When(GetCart(cartId)).Then([ExpectTrace(Span("never"))], TestContext.Current.CancellationToken));
+        await using var spec = api.With(setup => setup.Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(2))
+            .CatchUp(token => Task.Delay(Timeout.Infinite, token)));
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            spec.Given().When(GetCart(cartId)).Then([], TestContext.Current.CancellationToken));
+
+        Assert.Contains("the app didn't catch up within 00:00:02.", error.Message);
     }
 
     public static TheoryData<string, Expectation> TelemetryExpectations => new()

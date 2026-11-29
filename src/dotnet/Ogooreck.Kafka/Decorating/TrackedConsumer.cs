@@ -4,8 +4,11 @@ using Confluent.Kafka;
 
 namespace Ogooreck.Kafka;
 
-internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inner)
+internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inner, KafkaRegistry<TKey, TValue> registry,
+    int attempts)
 {
+    private readonly Lock gate = new();
+    private readonly List<RepeatedRead<TKey, TValue>> repeatedReads = [];
     private int inside;
 
     public IConsumer<TKey, TValue> Inner { get; } = inner;
@@ -18,6 +21,8 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
 
     public string? MemberId { get; private set; }
 
+    public string? GroupId { get; set; }
+
     public void RememberMemberId() => MemberId = Inner.MemberId;
 
     public bool InsideConsume => Volatile.Read(ref inside) > 0;
@@ -29,9 +34,36 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
     {
         RememberMemberId();
         Interlocked.Increment(ref inside);
+        registry.Changed.Raise();
     }
 
-    public void Leaving() => Interlocked.Decrement(ref inside);
+    public void Leaving(object? consumed)
+    {
+        if (consumed is ConsumeResult<TKey, TValue> { IsPartitionEOF: false } result)
+            Read(result);
+        Interlocked.Decrement(ref inside);
+        registry.Changed.Raise();
+    }
+
+    public IReadOnlyList<RepeatedRead<TKey, TValue>> TakeRepeatedReads()
+    {
+        lock (gate)
+        {
+            var taken = repeatedReads.ToArray();
+            repeatedReads.Clear();
+            return taken;
+        }
+    }
+
+    private void Read(ConsumeResult<TKey, TValue> result)
+    {
+        var reads = registry.Reads.AddOrUpdate(
+            new TopicPartitionOffsetKey(result.Topic, result.Partition.Value, result.Offset.Value), 1, (_, count) => count + 1);
+        if (reads != attempts + 1)
+            return;
+        lock (gate)
+            repeatedReads.Add(new RepeatedRead<TKey, TValue>(new KafkaMessage<TKey, TValue>(result.Topic, result.Message), reads));
+    }
 
     public Task<T> Ask<T>(Func<IAdminClient, Task<T>> request)
     {
@@ -47,15 +79,14 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
         admin.Dispose();
     }
 
-    public static IConsumer<TKey, TValue> Decorate(IConsumer<TKey, TValue> consumer,
-        ConcurrentDictionary<TrackedConsumer<TKey, TValue>, byte> everyConsumer,
-        ConcurrentQueue<TrackedConsumer<TKey, TValue>> ownConsumers)
+    public static IConsumer<TKey, TValue> Decorate(IConsumer<TKey, TValue> consumer, KafkaRegistry<TKey, TValue> registry,
+        int attempts, ConcurrentQueue<TrackedConsumer<TKey, TValue>> ownConsumers)
     {
-        var tracked = new TrackedConsumer<TKey, TValue>(consumer);
-        everyConsumer[tracked] = 0;
+        var tracked = new TrackedConsumer<TKey, TValue>(consumer, registry, attempts);
+        registry.Consumers[tracked] = 0;
         ownConsumers.Enqueue(tracked);
         var proxy = DispatchProxy.Create<IConsumer<TKey, TValue>, TrackingProxy>();
-        ((TrackingProxy)(object)proxy).Initialize(tracked, everyConsumer);
+        ((TrackingProxy)(object)proxy).Initialize(tracked, registry.Consumers);
         return proxy;
     }
 
@@ -77,13 +108,14 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
             if (called.Name == nameof(IConsumer<TKey, TValue>.Consume))
             {
                 tracked.Entering();
+                object? consumed = null;
                 try
                 {
-                    return called.Invoke(tracked.Inner, BindingFlags.DoNotWrapExceptions, null, args, null);
+                    return consumed = called.Invoke(tracked.Inner, BindingFlags.DoNotWrapExceptions, null, args, null);
                 }
                 finally
                 {
-                    tracked.Leaving();
+                    tracked.Leaving(consumed);
                 }
             }
 
@@ -96,3 +128,5 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
         }
     }
 }
+
+internal sealed record RepeatedRead<TKey, TValue>(KafkaMessage<TKey, TValue> Message, int Reads);

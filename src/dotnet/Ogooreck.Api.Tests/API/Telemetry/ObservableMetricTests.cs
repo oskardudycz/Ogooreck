@@ -22,14 +22,14 @@ public class ObservableMetricTests
             .When(OpenTwoCarts())
             .Then([ExpectMetric("carts.open", AnyTags, 2)], TestContext.Current.CancellationToken);
 
-        await using var other = For<Program>().Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(2));
+        await using var other = For<Program>();
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             other.Given(FiveOpenCarts())
                 .When(OpenTwoCarts())
                 .Then([ExpectMetric("carts.open", AnyTags, 7)], TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            "When request POST /carts: ExpectMetric(carts.open, {}, 7): expected an increase of 7 since the baseline, but found 2 when the deadline of 00:00:02 passed.",
+            "When request POST /carts: ExpectMetric(carts.open, {}, 7): expected an increase of 7 since the baseline, but found 2.",
             error.Message);
     }
 

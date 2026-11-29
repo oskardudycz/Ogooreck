@@ -12,7 +12,7 @@ public class ScenarioDiagramTests(SharedRuns runs)
     [Fact]
     public async Task ScenarioDiagram_ShowsTheStepsAndTheMessagesTheAppConsumed()
     {
-        var server = (await runs.Of("Ogooreck.Wolverine.Tests", "--filter", "FullyQualifiedName~ActionAdvancingAFakeClock", "--framework", "net11.0")).Server;
+        var server = (await runs.Built("Ogooreck.Wolverine.Tests", "--filter", "FullyQualifiedName~ActionAdvancingAFakeClock", "--framework", "net11.0")).Server;
 
         var diagram = Assert.Single(Structured<ScenarioDiagramResult>(await server.Call("ogooreck_scenario_diagram",
             new() { ["test"] = "ActionAdvancingAFakeClock_ExpiresTheCartAndPublishesCartExpired" })).Diagrams).Split('\n');
@@ -31,7 +31,7 @@ public class ScenarioDiagramTests(SharedRuns runs)
     [Fact]
     public async Task ScenarioDiagram_OfATestRunOnTwoFrameworks_DrawsEachTestProcessSeparately()
     {
-        var server = (await runs.Of("Ogooreck.Wolverine.Tests", "--filter", "FullyQualifiedName~ActionAdvancingAFakeClock")).Server;
+        var server = (await runs.Built("Ogooreck.Wolverine.Tests", "--filter", "FullyQualifiedName~ActionAdvancingAFakeClock")).Server;
 
         var diagrams = Structured<ScenarioDiagramResult>(await server.Call("ogooreck_scenario_diagram",
             new() { ["test"] = "ActionAdvancingAFakeClock_ExpiresTheCartAndPublishesCartExpired" })).Diagrams;

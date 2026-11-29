@@ -7,7 +7,8 @@ public sealed record AppSettings(
     bool Shipping = true,
     bool BlockHandler = false,
     string? BillingGroupId = null,
-    TimeSpan? Deadline = null)
+    TimeSpan? Deadline = null,
+    bool PartitionEof = false)
 {
     public static AppSettings Shared { get; } = new(SharedTopic, "shipping");
 

@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ogooreck.API;
 using Wolverine;
-using Wolverine.Tracking;
 
 namespace Ogooreck.Wolverine;
 
@@ -15,6 +14,8 @@ namespace Ogooreck.Wolverine;
 /// It records what the tracked session saw sent, so only messages published while a step runs count. Wolverine's own messages and the app's commands are recorded too;
 /// use <see cref="MessageTypes(Type[])"/> to keep only your messages. A test project usually holds one plugin in a static field.
 /// Wolverine's tracked sessions don't run in parallel, so keep the tests that use the plugin in one serial collection.
+/// The session ends when every message the step caused is done, or when Ogooreck's deadline passes. Messages that earlier steps caused and that keep running don't hold it.
+/// A message Wolverine moves to its dead letter queue is a skip; a message delivered more than <see cref="ConsumerFailsAfter"/> times fails the step at once.
 /// </remarks>
 /// <example>
 /// <code>
@@ -30,7 +31,10 @@ namespace Ogooreck.Wolverine;
 /// </example>
 public sealed class WolverinePlugin: IDerivedPlugin
 {
+    private const int DefaultAttempts = 3;
+
     private readonly Func<Type, bool> include;
+    private readonly int attempts;
 
     /// <summary>Creates a plugin that records every message the app publishes. Use <see cref="MessageTypes(Type[])"/> to keep Wolverine's own messages out.</summary>
     /// <example>
@@ -38,12 +42,13 @@ public sealed class WolverinePlugin: IDerivedPlugin
     /// public static readonly WolverinePlugin Wolverine = new();
     /// </code>
     /// </example>
-    public WolverinePlugin() : this(new Recorded<Envelope>(), _ => true, null) { }
+    public WolverinePlugin() : this(new Recorded<Envelope>(), _ => true, DefaultAttempts, null) { }
 
-    private WolverinePlugin(Recorded<Envelope> published, Func<Type, bool> include, object? origin)
+    private WolverinePlugin(Recorded<Envelope> published, Func<Type, bool> include, int attempts, object? origin)
     {
         Published = published;
         this.include = include;
+        this.attempts = attempts;
         Origin = origin ?? this;
     }
 
@@ -73,36 +78,64 @@ public sealed class WolverinePlugin: IDerivedPlugin
     /// Messaging.Wolverine.MessageTypes(type =&gt; type.Namespace == typeof(OrderPlaced).Namespace)
     /// </code>
     /// </example>
-    public WolverinePlugin MessageTypes(Func<Type, bool> accept) => new(Published, accept, Origin);
+    public WolverinePlugin MessageTypes(Func<Type, bool> accept) => new(Published, accept, attempts, Origin);
+
+    /// <summary>
+    /// Returns a plugin that shares <see cref="Published"/> and counts a handler as failed on a message when Wolverine delivers that message <paramref name="attempts"/> + 1 times,
+    /// for error policies that requeue or retry for ever. The step then fails at once with the handler's last exception. The default is 3 attempts.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Wolverine.ConsumerFailsAfter(attempts: 5)
+    /// </code>
+    /// </example>
+    public WolverinePlugin ConsumerFailsAfter(int attempts) => new(Published, include, attempts, Origin);
+
+    /// <summary>Checks that Wolverine moved <paramref name="message"/> to its dead letter queue after the When step, because its handler failed on it.</summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Wolverine.ExpectDeadLettered(new ShipOrder(cartId))
+    /// </code>
+    /// </example>
+    public Expectation ExpectDeadLettered(object message) =>
+        ApiSpecification.ExpectConsumerSkip(message, ConsumerOf(message));
+
+    /// <summary>
+    /// Checks that the handler of <paramref name="message"/> failed on it after the When step: Wolverine delivered it more than <see cref="ConsumerFailsAfter"/> times.
+    /// The When step then accepts that failure instead of failing at once.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Wolverine.ExpectHandlerFailure(new ShipOrder(cartId))
+    /// </code>
+    /// </example>
+    public Expectation ExpectHandlerFailure(object message) =>
+        ApiSpecification.ExpectConsumerFailure(message, ConsumerOf(message));
+
+    /// <summary>Checks that a handler failed on <paramref name="message"/> after the When step, as <c>ApiSpecification.ExpectConsumerFailure</c> does.</summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Wolverine.ExpectConsumerFailure(new ShipOrder(cartId))
+    /// </code>
+    /// </example>
+    public Expectation ExpectConsumerFailure(object message) => ApiSpecification.ExpectConsumerFailure(message);
+
+    /// <summary>Checks that Wolverine skipped <paramref name="message"/> after the When step, as <c>ApiSpecification.ExpectConsumerSkip</c> does.</summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Wolverine.ExpectConsumerSkip(new ShipOrder(cartId))
+    /// </code>
+    /// </example>
+    public Expectation ExpectConsumerSkip(object message) => ApiSpecification.ExpectConsumerSkip(message);
 
     /// <inheritdoc />
-    public void Register(SpecificationPluginRegistration registration)
-    {
-        var oneSessionAtATime = new SemaphoreSlim(1, 1);
+    public void Register(SpecificationPluginRegistration registration) =>
         registration
             .Services(services => services.TryAddScoped<IMessagePublisher, WolverinePublisher>())
-            .Recording(Published, Read, (step, ct) => Tracked(registration, oneSessionAtATime, step, ct))
+            .Recording(Published, Read, new SessionTracker(registration, include, Published, attempts, Read))
             .Publishing((request, ct) => Publish(registration, request, ct));
-    }
 
-    private async Task Tracked(SpecificationPluginRegistration registration, SemaphoreSlim oneSessionAtATime,
-        Func<CancellationToken, Task> step, CancellationToken ct)
-    {
-        await oneSessionAtATime.WaitAsync(ct);
-        try
-        {
-            var session = await registration.AppServices
-                .TrackActivity(registration.Deadline * 2)
-                .ExecuteAndWaitAsync((Func<IMessageContext, Task>)(_ => step(ct)));
-
-            foreach (var envelope in session.Sent.Envelopes().Where(sent => include(sent.Message!.GetType())))
-                Published.Add(envelope);
-        }
-        finally
-        {
-            oneSessionAtATime.Release();
-        }
-    }
+    private static string ConsumerOf(object message) => $"Wolverine handler of {message.GetType().Name}";
 
     private static async Task Publish(SpecificationPluginRegistration registration, PublishRequest request,
         CancellationToken ct)

@@ -13,7 +13,11 @@ internal sealed record PluginSettings
 
     public Func<RabbitMQMessage, Observed>? Read { get; init; }
 
-    public Func<CancellationToken, Task>? CatchUp { get; init; }
+    public ICatchUp? CatchUp { get; init; }
+
+    public int Attempts { get; init; } = 3;
+
+    public string[] WaitingOnlyFor { get; init; } = [];
 
     public RabbitMQPublishing? Publishing { get; init; }
 }

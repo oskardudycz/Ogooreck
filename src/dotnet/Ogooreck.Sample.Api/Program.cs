@@ -18,6 +18,7 @@ if (!string.IsNullOrEmpty(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(Channel.CreateUnbounded<string>());
+builder.Services.AddSingleton<CartExpiries>();
 builder.Services.AddHostedService<CartExpiryWorker>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -181,8 +182,9 @@ app.MapPost("/carts/{id}/orders", (string id, TimeProvider time, HttpRequest req
     return Results.Created($"/orders/{order.Id}", order);
 });
 
-app.MapPost("/carts/{id}/expiry", (string id, Channel<string> expiries) =>
+app.MapPost("/carts/{id}/expiry", (string id, Channel<string> expiries, CartExpiries progress) =>
 {
+    progress.Written();
     expiries.Writer.TryWrite(id);
     return Results.Accepted();
 });
@@ -220,14 +222,15 @@ void PublishOrderPlaced(string cartId, string correlationId)
     using var publish = tracing.StartActivity("publish OrderPlaced", ActivityKind.Producer)?
         .SetTag("messaging.message.id", messageId)
         .SetTag("messaging.message.correlation_id", correlationId);
-    var publishContext = publish?.Context ?? default;
+    var handle = tracing.StartActivity("handle OrderPlaced", ActivityKind.Consumer, publish?.Context ?? default)?
+        .SetTag("messaging.message.correlation_id", correlationId)
+        .SetTag("messaging.message.causation_id", messageId);
+    Activity.Current = publish;
 
     _ = Task.Run(async () =>
     {
-        using var handle = tracing.StartActivity("handle OrderPlaced", ActivityKind.Consumer, publishContext)?
-            .SetTag("messaging.message.correlation_id", correlationId)
-            .SetTag("messaging.message.causation_id", messageId);
-        await OrderHandling.Of(cartId);
+        using (handle)
+            await OrderHandling.Of(cartId);
     });
 }
 
@@ -273,7 +276,7 @@ public enum CartStatus
     Confirmed
 }
 
-public class CartExpiryWorker(Channel<string> expiries, IMeterFactory meters): BackgroundService
+public class CartExpiryWorker(Channel<string> expiries, CartExpiries progress, IMeterFactory meters): BackgroundService
 {
     private readonly Counter<int> cartsExpired = meters.Create("Ogooreck.Sample.Api").CreateCounter<int>("carts.expired");
 
@@ -281,7 +284,53 @@ public class CartExpiryWorker(Channel<string> expiries, IMeterFactory meters): B
     {
         Activity.Current = null;
         await foreach (var cartId in expiries.Reader.ReadAllAsync(stoppingToken))
+        {
             cartsExpired.Add(1, new KeyValuePair<string, object?>("cart.id", cartId));
+            progress.Handled();
+        }
+    }
+}
+
+public class CartExpiries
+{
+    private readonly Lock gate = new();
+    private int written;
+    private int handled;
+    private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public void Written()
+    {
+        lock (gate)
+            written++;
+    }
+
+    public void Handled()
+    {
+        TaskCompletionSource signalled;
+        lock (gate)
+        {
+            handled++;
+            signalled = changed;
+            changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        signalled.SetResult();
+    }
+
+    public async Task AllHandled(CancellationToken ct)
+    {
+        while (true)
+        {
+            Task next;
+            lock (gate)
+            {
+                if (handled >= written)
+                    return;
+                next = changed.Task;
+            }
+
+            await next.WaitAsync(ct);
+        }
     }
 }
 

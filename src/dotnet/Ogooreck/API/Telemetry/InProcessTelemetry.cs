@@ -12,6 +12,24 @@ internal sealed class InProcessTelemetry: ITelemetrySource
     private Recorded<RecordedMeasurement>? recorded;
     private Dictionary<string, RecordedMeasurement>? observed;
     private readonly Lock collecting = new();
+    private readonly Lock opening = new();
+    private readonly Dictionary<ActivitySpanId, Activity> open = [];
+    private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task Changed
+    {
+        get
+        {
+            lock (opening)
+                return changed.Task;
+        }
+    }
+
+    public IReadOnlyList<(string TraceId, string Name)> Open()
+    {
+        lock (opening)
+            return [.. open.Values.OrderBy(span => span.StartTimeUtc).Select(span => (span.TraceId.ToHexString(), span.DisplayName))];
+    }
 
     public void Attach(Recorded<RecordedSpan> spans, Recorded<RecordedMeasurement> measurements)
     {
@@ -20,7 +38,12 @@ internal sealed class InProcessTelemetry: ITelemetrySource
             ShouldListenTo = _ => true,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
             SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity => spans.Add(SpanOf(activity))
+            ActivityStarted = activity => Opening(() => open[activity.SpanId] = activity),
+            ActivityStopped = activity =>
+            {
+                spans.Add(SpanOf(activity));
+                Opening(() => open.Remove(activity.SpanId));
+            }
         };
         ActivitySource.AddActivityListener(activities);
 
@@ -67,6 +90,19 @@ internal sealed class InProcessTelemetry: ITelemetrySource
         activities?.Dispose();
         meters?.Dispose();
         return ValueTask.CompletedTask;
+    }
+
+    private void Opening(Action change)
+    {
+        TaskCompletionSource signalled;
+        lock (opening)
+        {
+            change();
+            signalled = changed;
+            changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        signalled.SetResult();
     }
 
     internal static string StringOf(object? value) =>
