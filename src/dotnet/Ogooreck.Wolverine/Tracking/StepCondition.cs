@@ -19,6 +19,7 @@ internal sealed class StepCondition(CatchUpContext context, int attempts, Handle
     private readonly Dictionary<Guid, Envelope> failing = [];
     private readonly HashSet<string> correlationIds = [];
     private bool abandoned;
+    private string? firstActivityId;
 
     public IReadOnlyCollection<string> CorrelationIds
     {
@@ -26,6 +27,33 @@ internal sealed class StepCondition(CatchUpContext context, int attempts, Handle
         {
             lock (gate)
                 return [.. correlationIds];
+        }
+    }
+
+    public string? FirstActivityId
+    {
+        get
+        {
+            lock (gate)
+                return firstActivityId;
+        }
+    }
+
+    public int Deliveries
+    {
+        get
+        {
+            lock (gate)
+                return deliveries.Values.Sum();
+        }
+    }
+
+    public int FailedMessages
+    {
+        get
+        {
+            lock (gate)
+                return deliveries.Keys.Count(id => errors.Of(id) is not null);
         }
     }
 
@@ -41,6 +69,7 @@ internal sealed class StepCondition(CatchUpContext context, int attempts, Handle
         var type = record.MessageEventType;
         lock (gate)
         {
+            firstActivityId ??= record.ActivityId;
             if (envelope.CorrelationId is { } correlationId)
                 correlationIds.Add(correlationId);
             if (Opens(record))

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Ogooreck.Assertions;
@@ -98,6 +100,30 @@ public class SessionTrackerTests
         await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()));
 
         await spec.Given().When(Publish(new ExternalNotice(cartId))).Then([], Ct);
+    }
+
+    [Fact]
+    public async Task TheWaitForTheHandlers_CountsTheDeliveriesItSaw_AndTheMessagesWhoseHandlerFailed()
+    {
+        var stopped = new ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name is "Ogooreck" or "Ogooreck.Wolverine",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = stopped.Enqueue
+        };
+        ActivitySource.AddActivityListener(listener);
+        await using var app = App();
+        await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()));
+
+        await spec.Given().When(Publish(new ScheduledReminder(cartId))).Then([], Ct);
+
+        var test = $"{typeof(SessionTrackerTests).FullName}.{nameof(TheWaitForTheHandlers_CountsTheDeliveriesItSaw_AndTheMessagesWhoseHandlerFailed)}";
+        var runs = stopped.Where(span => $"{span.GetTagItem("test.case.name")}" == test).Select(span => span.TraceId).ToHashSet();
+        var steps = stopped.Where(span => runs.Contains(span.TraceId)).Select(span => $"{span.GetTagItem("ogooreck.step.trace_id")}").ToHashSet();
+        var waiting = Assert.Single(stopped, span => steps.Contains(span.TraceId.ToHexString()) && span.DisplayName == "Wolverine wait for the handlers");
+        Assert.Equal(1, waiting.GetTagItem("ogooreck.wolverine.deliveries"));
+        Assert.Equal(0, waiting.GetTagItem("ogooreck.wolverine.failed_messages"));
     }
 
     [Fact]
