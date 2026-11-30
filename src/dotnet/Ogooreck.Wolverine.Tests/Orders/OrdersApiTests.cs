@@ -10,8 +10,7 @@ namespace Ogooreck.Wolverine.Tests.Orders;
 
 public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
 {
-    private static readonly DateTimeOffset now =
-        new(2026, 11, 30, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset now = ShopApi.Now;
 
     private readonly Guid cartId = Guid.NewGuid();
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
@@ -19,23 +18,14 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
     #region WolverineExpectPublished
 
     [Fact]
-    public Task PlacingAnOrder_PublishesOrderPlaced() =>
-        api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([
-                ExpectResponse(Created),
-                ExpectPublished(
-                    new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
-            ], ct);
-
-    [Fact]
-    public Task CheckingOut_PlacesTheOrderAndClosesTheCart() =>
+    public Task CheckingOut_ConfirmsTheCartAndPlacesTheOrder() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
             .Then([
+                ExpectResponse(Accepted),
                 ExpectPublished(
-                    new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] },
-                    new CartClosed(cartId))
+                    new CartConfirmed(cartId, now),
+                    new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
             ], ct);
 
     [Fact]
@@ -71,7 +61,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
 
     [Fact]
     public Task ConfirmedPayment_MarksTheOrderPaid() =>
-        api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+        api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(Publish(new PaymentConfirmed(cartId)))
             .Then([ExpectPublished(new OrderPaid(cartId))], ct);
 
@@ -99,7 +89,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
 
     [Fact]
     public Task PlacedOrder_EventuallyShowsAsPlaced() =>
-        api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+        api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(Eventually(GetOrder(cartId)))
             .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);
 

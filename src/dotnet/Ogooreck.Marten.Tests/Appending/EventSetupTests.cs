@@ -53,10 +53,12 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
             ], ct);
 
     [Fact]
-    public Task PlacingAnOrder_AfterAppendingProducts_AppendsOnlyTheOrder() =>
+    public Task CheckingOut_AfterAppendingProducts_AppendsOnlyItsOwnEvents() =>
         shop.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectAppended(new OrderPlaced(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([
+                ExpectAppended(new CartConfirmed(cartId), new OrderPlaced(cartId))
+            ], ct);
 
     #endregion
 

@@ -17,10 +17,6 @@ public static class ShopRequests
         Request(client => client.GetAsync($"/carts/{cartId}",
             TestContext.Current.CancellationToken));
 
-    public static TestStep PlaceOrder(Guid cartId) =>
-        Request(client => client.PostAsync($"/carts/{cartId}/orders", null,
-            TestContext.Current.CancellationToken));
-
     public static TestStep CheckOut(Guid cartId) =>
         Request(client => client.PostAsync($"/carts/{cartId}/checkout", null,
             TestContext.Current.CancellationToken));

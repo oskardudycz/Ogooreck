@@ -28,7 +28,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     private TestStep PlaceOrderReadAgainAndAgain() =>
         Request(async client =>
         {
-            var response = await client.PostAsync($"/carts/{cartId}/placed-orders", null, ct);
+            var response = await client.PostAsync($"/carts/{cartId}/checkout", null, ct);
             await faults.Reread(cartId).WaitAsync(ct);
             return response;
         });
@@ -40,8 +40,8 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
         await using var shop = broker.App.With(spec => spec.Clock(new FakeTimeProvider()));
 
         await shop.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
             shop.Given().When(PlaceOrderReadAgainAndAgain()).Then([], ct));
 
         Assert.Equal(
-            $"When request POST /carts/{cartId}/placed-orders: Kafka consumer group {app.ShippingGroupId} failed on OrderPlaced {Json}: read 4 times",
+            $"When request POST /carts/{cartId}/checkout: Kafka consumer group {app.ShippingGroupId} failed on OrderPlaced {Json}: read 4 times",
             error.Message);
     }
 
@@ -67,8 +67,8 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
         await using var shop = new KafkaApi(broker, app, Messaging.Kafka, new SharedFaultsPlugin(faults));
 
         await shop.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -78,8 +78,8 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
         await using var shop = new KafkaApi(broker, app, Messaging.Kafka.ConsumerFailsAfter(attempts: 1));
 
         await shop.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
         await using var shop = new KafkaApi(broker, app, new BlockedGroup(broker, app.Topic, release.Task),
             Messaging.Kafka.WaitingOnlyFor(app.ShippingGroupId));
 
-        await shop.Given(PlaceOrderToShip(cartId))
+        await shop.Given(CheckOut(cartId))
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK)], ct);
     }
@@ -150,7 +150,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
         var waited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var shop = broker.PublishOnly.With(spec => spec.Use(Messaging.Kafka.CatchingUpWith(new Marking(waited))));
 
-        await shop.Given().When(PlaceOrderToShip(cartId)).Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId))], ct);
+        await shop.Given().When(CheckOut(cartId)).Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId))], ct);
 
         Assert.True(waited.Task.IsCompleted);
     }

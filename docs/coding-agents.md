@@ -46,7 +46,7 @@ The server sets `OTEL_EXPORTER_OTLP_ENDPOINT` for the test run and receives the 
 
 Start from the failure message and the spans. `ogooreck_test_run` runs a test project, or a whole solution, and returns each failed test with its message, the file and line of its When step, and the span id of its run.
 
-- **A failing test.** The message names the step, such as `When request POST /carts/{id}/orders`, what it expected and what it found. `ogooreck_test_spans` shows the span tree of the test, so you see which request, handler or catch-up went wrong. `ogooreck_scenario_diagram` draws the steps and the messages they caused.
+- **A failing test.** The message names the step, such as `When request POST /carts/{id}/checkout`, what it expected and what it found. `ogooreck_test_spans` shows the span tree of the test, so you see which request, handler or catch-up went wrong. `ogooreck_scenario_diagram` draws the steps and the messages they caused.
 - **A flaky test.** Run it with `repeat` or `repeatFor` until it fails, and with `repeatUntil` to stop only at the failure you're after. `ogooreck_concurrent_spans`, given the span id of the failed run, lists what ran at the same time, in other tests too. Shared data, the real clock, two copies of the app on one consumer group, and a message without `traceparent` are the usual causes; [deterministic test data](given-when-then.md#deterministic-test-data) avoids most of them.
 - **A hanging test.** Run it with `hangTimeout`, for example 0.5. The run stops once the tests have sent no span for that many seconds, and names the test that was running and the spans that never ended. A test without any Ogooreck span hung before its first step.
 - **A slow test or run.** `ogooreck_test_run` lists the slowest tests, each with `SpanSeconds`, the part of its time its spans cover. `ogooreck_critical_path` shows the chain of spans that set the time, and the time no span covers, such as a build or a wait for a lock. `ogooreck_slowest_steps` lists the slowest steps, catch-ups, app starts and expectations. The usual causes are an app started for each test class instead of one shared fixture, a catch-up waiting for a consumer's next poll, and work without spans.
@@ -56,7 +56,7 @@ The [reference](reference.md#mcp-server-tools) lists all the tools.
 
 ## Teach agents to write Ogooreck tests
 
-The Ogooreck package ships an [agent skill](https://agentskills.io), `skills/ogooreck-api-tests/SKILL.md`, that teaches agents to write and debug Ogooreck tests, with the samples from these docs. NuGet's [`dotnet-package-skills`](https://github.com/NuGet/Client.Tools/tree/main/dotnet-package-skills) tool copies the skills of your project's packages to where agents read them. Run it in the test project that references Ogooreck:
+The Ogooreck package ships an [agent skill](https://agentskills.io), `skills/ogooreck-tests/SKILL.md`, that teaches agents to write and debug Ogooreck tests, with the samples from these docs. NuGet's [`dotnet-package-skills`](https://github.com/NuGet/Client.Tools/tree/main/dotnet-package-skills) tool copies the skills of your project's packages to where agents read them. Run it in the test project that references Ogooreck:
 
 ```shell
 dotnet tool install --global dotnet-package-skills --prerelease

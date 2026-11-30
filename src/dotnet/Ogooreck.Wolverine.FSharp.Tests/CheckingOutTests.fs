@@ -1,4 +1,4 @@
-module PlacingAnOrderTests
+module CheckingOutTests
 
 open System
 open System.Net
@@ -10,7 +10,7 @@ open type Ogooreck.API.ApiSpecification
 
 // begin-snippet: FSharpApiTest
 [<Fact>]
-let ``placing an order publishes OrderPlaced`` () =
+let ``checking out confirms the cart and places the order`` () =
     task {
         use shop = new Shop()
         let cartId = Guid.NewGuid()
@@ -18,10 +18,11 @@ let ``placing an order publishes OrderPlaced`` () =
         do!
             shop
                 .Given(addProduct cartId "socks")
-                .When(placeOrder cartId)
+                .When(checkOut cartId)
                 .Then(
-                    [| ExpectResponse(HttpStatusCode.Created)
+                    [| ExpectResponse(HttpStatusCode.Accepted)
                        ExpectPublished(
+                           CartConfirmed(cartId, now),
                            OrderPlaced(
                                cartId,
                                Total = 7.5m,
@@ -43,7 +44,7 @@ let ``an unexpected published message fails with the numbered list`` () =
             Assert.ThrowsAsync<AssertionException>(fun () ->
                 shop
                     .Given(addProduct cartId "socks")
-                    .When(placeOrder cartId)
+                    .When(checkOut cartId)
                     .Then(
                         [| ExpectPublished(OrderPlaced(Guid.NewGuid())) |],
                         TestContext.Current.CancellationToken

@@ -62,7 +62,7 @@ The specification points the sample app at the test broker through the app's own
 
 snippet: KafkaShopApi
 
-Placing an order publishes `OrderPlaced`. The app's shipping consumer reads it and publishes `ShipOrder`. The plugin waits until that consumer has read up to the end of the topic, so the test sees both messages, and the next step sees the order shipped:
+Checking out publishes `CartConfirmed` and `OrderPlaced`. The app's shipping consumer reads `OrderPlaced` and publishes `ShipOrder`. The plugin waits until that consumer has read up to the end of the topic, so the test sees both messages, and the next step sees the order shipped:
 
 snippet: KafkaCatchUp
 

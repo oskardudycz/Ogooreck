@@ -29,7 +29,7 @@ public class ObservableMetricTests
                 .Then([ExpectMetric("carts.open", AnyTags, 7)], TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            "When request POST /carts: ExpectMetric(carts.open, {}, 7): expected an increase of 7 since the baseline, but found 2.",
+            $"Given:{Environment.NewLine}  1. request POST /carts{Environment.NewLine}  2. request POST /carts{Environment.NewLine}  3. request POST /carts{Environment.NewLine}  4. request POST /carts{Environment.NewLine}  5. request POST /carts{Environment.NewLine}When request POST /carts: ExpectMetric(carts.open, {{}}, 7): expected an increase of 7 since the baseline, but found 2.",
             error.Message);
     }
 

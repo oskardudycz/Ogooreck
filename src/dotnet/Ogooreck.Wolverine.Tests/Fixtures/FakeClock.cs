@@ -6,9 +6,9 @@ namespace Ogooreck.Wolverine.Tests.Fixtures;
 
 #region FakeClockPlugin
 
-public sealed class FakeClock: ISpecificationPlugin
+public sealed class FakeClock(DateTimeOffset now): ISpecificationPlugin
 {
-    private readonly FakeTimeProvider time = new();
+    private readonly FakeTimeProvider time = new(now);
 
     public void Advance(TimeSpan by) => time.Advance(by);
 

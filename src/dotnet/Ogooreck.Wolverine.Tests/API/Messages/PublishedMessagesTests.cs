@@ -10,23 +10,25 @@ namespace Ogooreck.Wolverine.Tests.API.Messages;
 
 public class PublishedMessagesTests(AppApi api)
 {
+    private static readonly DateTimeOffset now = ShopApi.Now;
+
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public Task ExpectPublished_PassesWhenTheWhenStepPublishedExactlyThatMessage() =>
+    public Task ExpectPublished_PassesWhenTheWhenStepPublishedExactlyThoseMessages() =>
         api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
-                ExpectResponse(Created),
-                ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
+                ExpectResponse(Accepted),
+                ExpectPublished(new CartConfirmed(cartId, now), new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
             ], TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task PublishObserverRegisteredThroughHost_AddsPublishedMessagesToTheRecorder()
     {
         await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
+            .When(CheckOut(cartId))
+            .Then([ExpectPublished(new CartConfirmed(cartId, now), new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
                 TestContext.Current.CancellationToken);
 
         Assert.Contains(AppApi.EveryPublishedMessage, envelope => envelope.Message is OrderPlaced placed && placed.CartId == cartId);
@@ -36,15 +38,23 @@ public class PublishedMessagesTests(AppApi api)
     public async Task ExpectPublished_FailsListingExpectedAndPublishedMessagesNumbered_WhenAnExtraMessageWasPublished()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
+        #region WolverineFailingExpectPublished
             api.Given(AddProduct(cartId, "socks"))
                 .When(CheckOut(cartId))
-                .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
-                    TestContext.Current.CancellationToken));
+                .Then([
+                    ExpectPublished(
+                        new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
+                ], TestContext.Current.CancellationToken)
+        #endregion
+        );
 
         Assert.StartsWith(
-            $"When request POST /carts/{cartId}/checkout: ExpectPublished(...): expected 1 message, but the When step published 2.",
+            string.Join(Environment.NewLine,
+                "Given:",
+                $"  1. request POST /carts/{cartId}/products",
+                $"When request POST /carts/{cartId}/checkout: ExpectPublished(...): expected 1 message, but the When step published 2."),
             error.Message);
-        Assert.Matches(@"Expected:\s+1\. OrderPlaced \{[^\n]*\}\s+Published by the When step:\s+1\. OrderPlaced \{[^\n]*\}\s+2\. CartClosed \{", error.Message);
+        Assert.Matches(@"Expected:\s+1\. OrderPlaced \{[^\n]*\}\s+Published by the When step:\s+1\. CartConfirmed \{[^\n]*\}\s+2\. OrderPlaced \{", error.Message);
     }
 
     [Fact]
@@ -54,11 +64,11 @@ public class PublishedMessagesTests(AppApi api)
             api.Given(AddProduct(cartId, "socks"))
                 .When(CheckOut(cartId))
                 .Then([
-                    ExpectPublished(new CartClosed(cartId),
-                        new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
+                    ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] },
+                        new CartConfirmed(cartId, now))
                 ], TestContext.Current.CancellationToken));
 
-        Assert.Contains("ExpectPublished(...): message 1: expected CartClosed, but found OrderPlaced.",
+        Assert.Contains("ExpectPublished(...): message 1: expected OrderPlaced, but found CartConfirmed.",
             error.Message);
     }
 
@@ -67,12 +77,12 @@ public class PublishedMessagesTests(AppApi api)
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
-                .When(PlaceOrder(cartId))
+                .When(CheckOut(cartId))
                 .Then([
-                    ExpectPublished(new OrderPlaced(cartId) { Total = 20, Products = ["socks", "shoes"] })
+                    ExpectPublished(new CartConfirmed(cartId, now), new OrderPlaced(cartId) { Total = 20, Products = ["socks", "shoes"] })
                 ], TestContext.Current.CancellationToken));
 
-        Assert.Contains("message 1 (OrderPlaced): $.Total: expected <20>, but found <57.4>.", error.Message);
+        Assert.Contains("message 2 (OrderPlaced): $.Total: expected <20>, but found <57.4>.", error.Message);
     }
 
     [Fact]
@@ -80,20 +90,20 @@ public class PublishedMessagesTests(AppApi api)
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
-                .When(PlaceOrder(cartId))
+                .When(CheckOut(cartId))
                 .Then([
-                    ExpectPublished(new OrderPlaced(cartId) { Total = 57.4m, Products = ["shoes", "socks"] })
+                    ExpectPublished(new CartConfirmed(cartId, now), new OrderPlaced(cartId) { Total = 57.4m, Products = ["shoes", "socks"] })
                 ], TestContext.Current.CancellationToken));
 
-        Assert.Contains("message 1 (OrderPlaced): $.Products[0]: expected <shoes>, but found <socks>.", error.Message);
+        Assert.Contains("message 2 (OrderPlaced): $.Products[0]: expected <shoes>, but found <socks>.", error.Message);
     }
 
     [Fact]
     public async Task ExpectPublished_IgnoresMessagesOfGivenSteps()
     {
         await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
+            .When(CheckOut(cartId))
+            .Then([ExpectPublished(new CartConfirmed(cartId, now), new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
                 TestContext.Current.CancellationToken);
 
         Assert.Contains(AppApi.EveryPublishedMessage, envelope => envelope.Message is ProductAdded added && added.CartId == cartId);
@@ -107,9 +117,9 @@ public class PublishedMessagesTests(AppApi api)
             {
                 var released = await client.PostAsync($"/late-arrivals/{cartId}/release", null, TestContext.Current.CancellationToken);
                 released.EnsureSuccessStatusCode();
-                return await client.PostAsync($"/carts/{cartId}/orders", null, TestContext.Current.CancellationToken);
+                return await client.PostAsync($"/carts/{cartId}/checkout", null, TestContext.Current.CancellationToken);
             }))
-            .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
+            .Then([ExpectPublished(new CartConfirmed(cartId, now), new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
                 TestContext.Current.CancellationToken);
 
         Assert.Contains(AppApi.EveryPublishedMessage, envelope => envelope.Message is LateArrived late && late.CartId == cartId);
@@ -120,7 +130,7 @@ public class PublishedMessagesTests(AppApi api)
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given()
-                .When(PlaceOrder(cartId))
+                .When(CheckOut(cartId))
                 .Then([ExpectPublished(new OrderPlaced(cartId))],
                     TestContext.Current.CancellationToken));
 
@@ -137,9 +147,9 @@ public class PublishedMessagesTests(AppApi api)
             .When(Request(async (client, ctx) =>
             {
                 traceparent = ctx.Traceparent;
-                return await client.PostAsync($"/carts/{cartId}/orders", null, TestContext.Current.CancellationToken);
+                return await client.PostAsync($"/carts/{cartId}/checkout", null, TestContext.Current.CancellationToken);
             }))
-            .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
+            .Then([ExpectPublished(new CartConfirmed(cartId, now), new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
                 TestContext.Current.CancellationToken);
 
         var placed = Assert.Single(AppApi.EveryPublishedMessage, envelope => envelope.Message is OrderPlaced order && order.CartId == cartId);
@@ -149,7 +159,7 @@ public class PublishedMessagesTests(AppApi api)
     [Fact]
     public Task ExpectNothingPublished_PassesWhenTheWhenStepPublishedNothing() =>
         api.Given()
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([ExpectResponse(BadRequest), ExpectNothingPublished()],
                 TestContext.Current.CancellationToken);
 
@@ -158,13 +168,13 @@ public class PublishedMessagesTests(AppApi api)
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
-                .When(PlaceOrder(cartId))
+                .When(CheckOut(cartId))
                 .Then([ExpectNothingPublished()], TestContext.Current.CancellationToken));
 
         Assert.StartsWith(
-            $"When request POST /carts/{cartId}/orders: ExpectNothingPublished(): expected no messages, but the When step published 1.",
+            $"Given:{Environment.NewLine}  1. request POST /carts/{cartId}/products{Environment.NewLine}When request POST /carts/{cartId}/checkout: ExpectNothingPublished(): expected no messages, but the When step published 2.",
             error.Message);
-        Assert.Matches(@"Published by the When step:\s+1\. OrderPlaced \{", error.Message);
+        Assert.Matches(@"Published by the When step:\s+1\. CartConfirmed \{[^\n]*\}\s+2\. OrderPlaced \{", error.Message);
     }
 
     [Fact]

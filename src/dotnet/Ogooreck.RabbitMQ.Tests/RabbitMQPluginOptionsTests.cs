@@ -22,6 +22,7 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
         var plugin = Messaging.RabbitMQ
             .MessageTypes(name => name switch
             {
+                "Ogooreck.Sample.RabbitMQ.Events.CartConfirmed" => typeof(CartConfirmed),
                 "Ogooreck.Sample.RabbitMQ.Events.OrderPlaced" => typeof(OrderPlaced),
                 "Ogooreck.Sample.RabbitMQ.Events.ShipOrder" => typeof(ShipOrder),
                 _ => null
@@ -30,8 +31,8 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
         await using var shop = broker.App.With(spec => spec.Use(plugin));
 
         await shop.Given()
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublishedIn(plugin.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(plugin.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -41,7 +42,7 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
         await using var shop = broker.App.With(spec => spec.Use(plugin));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(PlaceOrder(cartId))
+            shop.Given().When(CheckOut(cartId))
                 .Then([ExpectPublishedIn(plugin.Published, new OrderPlaced(cartId))], ct));
 
         Assert.Contains("its message-type header is missing", error.Message);
@@ -56,8 +57,8 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
         await using var shop = broker.App.With(spec => spec.Use(plugin));
 
         await shop.Given()
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublishedIn(plugin.Published, new OrderPlaced(cartId), new OrderPlaced(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(plugin.Published, new OrderPlaced(cartId), new OrderPlaced(cartId), new OrderPlaced(cartId))], ct);
     }
 
     [Fact]

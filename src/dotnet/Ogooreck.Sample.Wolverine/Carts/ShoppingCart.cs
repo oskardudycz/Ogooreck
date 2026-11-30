@@ -19,7 +19,7 @@ public abstract record ShoppingCart
 
     public record Open(string[] Products): ShoppingCart;
 
-    public record Confirmed: ShoppingCart;
+    public record Confirmed(string[] Products): ShoppingCart;
 
     private ShoppingCart() { }
 
@@ -35,8 +35,8 @@ public abstract record ShoppingCart
             (Open(var products), ProductRemoved(_, var product, _)) =>
                 new Open([.. products.Where(inCart => inCart != product)]),
 
-            (Open, CartConfirmed) =>
-                new Confirmed(),
+            (Open(var products), CartConfirmed) =>
+                new Confirmed(products),
 
             _ => state
         };

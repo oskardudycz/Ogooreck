@@ -12,8 +12,8 @@ public static class ShopRequests
     public static TestStep AddProduct(Guid cartId, string product) =>
         Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products", new { product }, Ct));
 
-    public static TestStep PlaceOrder(Guid cartId) =>
-        Request(client => client.PostAsync($"/carts/{cartId}/orders", null, Ct));
+    public static TestStep CheckOut(Guid cartId) =>
+        Request(client => client.PostAsync($"/carts/{cartId}/checkout", null, Ct));
 
     public static TestStep Echo() => Request(client => client.GetAsync("/echo", Ct));
 }

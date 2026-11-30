@@ -23,6 +23,23 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
             .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], TestContext.Current.CancellationToken);
 
     [Fact]
+    public async Task Failure_StartsWithTheScenario_TheGivenStepsThenTheWhenStep()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(AddProduct(cartId, "socks"), Action(_ => Task.CompletedTask))
+                .When(GetCart(cartId))
+                .Then([ExpectResponse(NotFound)], TestContext.Current.CancellationToken));
+
+        Assert.StartsWith(
+            string.Join(Environment.NewLine,
+                "Given:",
+                $"  1. request POST /carts/{cartId}/products",
+                "  2. action",
+                $"When request GET /carts/{cartId}: status: expected <404 NotFound>, but found <200 OK>"),
+            error.Message);
+    }
+
+    [Fact]
     public async Task CreatedIdFromAnEarlierResponse_IsUsedInTheNextRequestUrl()
     {
         string? location = null;
@@ -95,12 +112,12 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     public async Task CreatedIdOfT_WhenTheIdDoesNotConvert_FailsNamingTheStepTheLocationAndTheType()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+            api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
                 .When(Request((client, ctx) => client.GetAsync($"/orders/{ctx.CreatedId<int>()}", TestContext.Current.CancellationToken)))
                 .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
 
         Assert.Contains(
-            $"When request: the first 201 Created response (response 2: 201 Created from POST /carts/{cartId}/orders) has Location </orders/{cartId}>, whose id can't be read as Int32:",
+            $"When request: the first 201 Created response (response 2: 201 Created from POST /carts/{cartId}/checkout) has Location </orders/{cartId}>, whose id can't be read as Int32:",
             error.Message);
         Assert.NotNull(error.InnerException);
         Assert.Contains(error.InnerException.Message, error.Message);
@@ -229,7 +246,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     {
         var whenRuns = 0;
         var unknownCartId = Guid.NewGuid();
-        TestStep[] rejectedOrder = [Attempt(PlaceOrder(unknownCartId))];
+        TestStep[] rejectedOrder = [Attempt(CheckOut(unknownCartId))];
         var getCart = Request(client =>
         {
             whenRuns++;
@@ -248,7 +265,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     {
         TestStep[] cartWithSocks = [AddProduct(cartId, "socks")];
 
-        return api.Given(cartWithSocks, ConfirmCart(cartId))
+        return api.Given(cartWithSocks, CheckOut(cartId))
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" }, status = "Confirmed" }))], TestContext.Current.CancellationToken);
     }
@@ -258,7 +275,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     {
         TestStep[] cartWithSocks = [AddProduct(cartId, "socks")];
 
-        var confirmedCart = Scenario(cartWithSocks, ConfirmCart(cartId));
+        var confirmedCart = Scenario(cartWithSocks, CheckOut(cartId));
 
         Assert.Equal(2, confirmedCart.Length);
         Assert.Single(cartWithSocks);
@@ -401,7 +418,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
 
         foreach (var api in new[] { spec, subclass })
             await api.Given(AddProduct(cartId, "socks"))
-                .When(PlaceOrder(cartId))
+                .When(CheckOut(cartId))
                 .Then([ExpectResponse(Created, Body(new { placedAt }))], TestContext.Current.CancellationToken);
     }
 

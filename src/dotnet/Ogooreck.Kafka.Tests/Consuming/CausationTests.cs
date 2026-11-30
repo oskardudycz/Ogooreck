@@ -19,7 +19,7 @@ public class CausationTests(KafkaBroker broker)
         var shop = broker.PublishOnly;
 
         await shop.Given()
-            .When(ShipOrder(cartId))
+            .When(CheckOutShippingLater(cartId))
             .Then([
                 ExpectResponse(NoContent, Satisfying(_ =>
                 {

@@ -8,7 +8,8 @@ namespace Ogooreck.RabbitMQ.Tests.Fixtures;
 public static class Messaging
 {
     public static readonly RabbitMQPlugin RabbitMQ = RabbitMQPlugin.Decorating()
-        .MessageTypes(typeof(OrderPlaced), typeof(ShipOrder));
+        .MessageTypes(
+            typeof(CartConfirmed), typeof(OrderPlaced), typeof(ShipOrder));
 }
 
 #endregion

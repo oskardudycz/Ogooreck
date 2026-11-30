@@ -1,9 +1,9 @@
 ---
-name: ogooreck-api-tests
-description: Write and debug Ogooreck API tests for ASP.NET Core apps in .NET, Given/When/Then tests that check the HTTP response, published messages, appended events, causation, traces and metrics. Use when a project references the Ogooreck NuGet packages, when writing or fixing tests that use ApiSpecification, or when such a test fails, hangs or is flaky.
+name: ogooreck-tests
+description: "Write, change and review Ogooreck tests in .NET: Given/When/Then tests of business logic (deciders, handlers, aggregates) and of an ASP.NET Core app's API, published messages, appended events, causation, traces and metrics. Use before adding or editing any test that uses Ogooreck, including renames and scripted bulk edits, before changing app behaviour those tests cover, and when such a test fails, hangs, is slow or is flaky."
 ---
 
-# Ogooreck API tests
+# Ogooreck tests
 
 Ogooreck tests an app as a black box. Given steps are what the outside world did before, one When step is the action under test, and Then expectations check what the app did in response. After each step, Ogooreck waits until the app's consumers and projections have processed what the step caused, then runs the next step.
 
@@ -15,14 +15,7 @@ Ogooreck tests an app as a black box. Given steps are what the outside world did
 
 Usings:
 
-<!-- snippet: ApiUsings -->
-```cs
-using Ogooreck.API;
-using Xunit;
-using static System.Net.HttpStatusCode;
-using static Ogooreck.API.ApiSpecification;
-```
-<!-- endSnippet -->
+snippet: ApiUsings
 
 ## How to write a test
 
@@ -94,7 +87,7 @@ Then lists the expectations of the When step, run in order; the first that fails
 | Spans, metrics | `ExpectTrace(...)`, `ExpectCorrelatedTrace()`, `ExpectMetric(name, tags, increase)` |
 | Business logic result | `Then(events...)`, `Then(state)`, `Then(assertions...)`, `ThenThrows<TException>(...)` |
 
-Telemetry is an output too: when alerts, dashboards or an investigation need a span or an attribute, check it with `ExpectTrace`, so a change that drops it fails a test. For an app in process, `ExpectTrace` and `ExpectMetric` wait until no span of the test's steps is open, then check once; a background worker that records a metric outside a request needs its own catch-up. With several recorders, name one with `ExpectPublishedIn(...)` or `ExpectAppendedIn(...)`. For a read model with no idle signal, wrap the When request in `Eventually(...)`.
+Telemetry is an output too: when alerts, dashboards or an investigation need a span or an attribute, check it with `ExpectTrace`, so a change that drops it fails a test. For an app in process, `ExpectTrace`, `ExpectCorrelatedTrace` and `ExpectMetric` wait until no span of the test's steps is open, then check once; a background worker that records a metric outside a request needs its own catch-up. With several recorders, name one with `ExpectPublishedIn(...)` or `ExpectAppendedIn(...)`. For a read model with no idle signal, wrap the When request in `Eventually(...)`.
 
 - Check only what the When step caused. Ogooreck leaves Given messages and events out of `ExpectPublished` and `ExpectAppended` on purpose, so don't look for Given's messages in Then, or check that they're absent. If the reaction to a message is the behaviour, publish it in When.
 - Check the app's reaction, not your input. After `When(Publish(new OrderPlaced(id)))`, check the `ShipOrder` the app sent, or `ExpectCausation(Published(new OrderPlaced(id), Sent(new ShipOrder(id))))`, never that `OrderPlaced` was published.
@@ -106,7 +99,7 @@ Telemetry is an output too: when alerts, dashboards or an investigation need a s
 
 ### Rules
 
-1. Name the test after the business behavior, as the reader sees it: `PlacingAnOrder_ShipsIt`, `ConfirmingACart_WithAnOutdatedVersion_IsRejected`. Not after Ogooreck or the method it calls.
+1. Name the test after the business behavior, as the reader sees it: `CheckingOut_ShipsTheOrder`, `CheckingOut_WithAnOutdatedVersion_IsRejected`. Not after Ogooreck or the method it calls.
 2. Write each request once, as a step function in one class per module, and reuse it in Given and When.
 3. Give each test new ids (`Guid.NewGuid()`), so tests share one app and one database and run in parallel. Never rely on another test's data.
 4. Pass `TestContext.Current.CancellationToken` (xUnit v3) to `Then` and to each request.
@@ -114,328 +107,67 @@ Telemetry is an output too: when alerts, dashboards or an investigation need a s
 
 ### Requests as steps
 
-<!-- snippet: ApiRequests -->
-```cs
-public static TestStep CreateCart() =>
-    Request(client => client.PostAsync("/carts", null,
-        TestContext.Current.CancellationToken));
-
-public static TestStep AddProduct(Guid cartId, string product) =>
-    Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products",
-        new { product }, TestContext.Current.CancellationToken));
-
-public static TestStep GetCart(Guid cartId) =>
-    Request(client => client.GetAsync($"/carts/{cartId}",
-        TestContext.Current.CancellationToken));
-
-public static TestStep ConfirmCart(Guid cartId, long version) =>
-    Request(client =>
-    {
-        var request = new HttpRequestMessage(HttpMethod.Put,
-            $"/carts/{cartId}/confirmation");
-        request.Headers.IfMatch.Add(
-            EntityTagHeaderValue.Parse(WeakETag(version)));
-        return client.SendAsync(request,
-            TestContext.Current.CancellationToken);
-    });
-
-public static TestStep RemoveProduct(Guid cartId, string product,
-    long version) =>
-    Request(client =>
-    {
-        var request = new HttpRequestMessage(HttpMethod.Delete,
-            $"/carts/{cartId}/products/{product}");
-        request.Headers.IfMatch.Add(
-            EntityTagHeaderValue.Parse(WeakETag(version)));
-        return client.SendAsync(request,
-            TestContext.Current.CancellationToken);
-    });
-
-public static TestStep PlaceOrder(Guid cartId) =>
-    Request(client => client.PostAsync($"/carts/{cartId}/orders", null,
-        TestContext.Current.CancellationToken));
-```
-<!-- endSnippet -->
+snippet: ApiRequests
 
 ### A shared app
 
 A test class takes the specification as a class fixture, and each test uses new ids:
 
-<!-- snippet: WolverineCartsApiTests -->
-```cs
-public class CartsApiTests(ShopApi api): IClassFixture<ShopApi>
-{
-    private readonly Guid cartId = Guid.NewGuid();
-    private readonly CancellationToken ct =
-        TestContext.Current.CancellationToken;
-
-    [Fact]
-    public Task ViewingACart_ShowsItsProducts() =>
-        api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
-            .When(GetCart(cartId))
-            .Then([
-                ExpectResponse(OK,
-                    Body(new { products = new[] { "socks", "shoes" } }))
-            ], ct);
-}
-```
-<!-- endSnippet -->
+snippet: WolverineCartsApiTests
 
 ### Responses
 
-<!-- snippet: ApiGetCart -->
-```cs
-[Fact]
-public Task AddingAProduct_ShowsItInTheCart() =>
-    api.Given(AddProduct(cartId, "socks"))
-        .When(GetCart(cartId))
-        .Then([
-            ExpectResponse(OK,
-                Body(new { products = new[] { "socks" } }),
-                ETag(WeakETag(1)))
-        ], ct);
-```
-<!-- endSnippet -->
+snippet: ApiGetCart
 
-<!-- snippet: ApiPostCreated -->
-```cs
-[Fact]
-public Task PlacingAnOrder_RespondsWithTheOrderAndItsLocation() =>
-    api.Given(AddProduct(cartId, "socks"))
-        .When(PlaceOrder(cartId))
-        .Then([
-            ExpectResponse(Created,
-                Location($"/orders/{cartId}"),
-                Body(new { status = "Placed" }))
-        ], ct);
-```
-<!-- endSnippet -->
+snippet: ApiPostCreated
 
-<!-- snippet: ApiPutWithIfMatch -->
-```cs
-[Fact]
-public Task ConfirmingACart_WithItsVersion_ConfirmsIt() =>
-    api.Given(AddProduct(cartId, "socks"))
-        .When(ConfirmCart(cartId, version: 1))
-        .Then([ExpectResponse(NoContent)], ct);
+snippet: ApiIfMatch
 
-[Fact]
-public Task ConfirmingACart_WithAnOutdatedVersion_IsRejected() =>
-    api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
-        .When(ConfirmCart(cartId, version: 1))
-        .Then([ExpectError(PreconditionFailed)], ct);
-```
-<!-- endSnippet -->
-
-<!-- snippet: ApiDelete -->
-```cs
-[Fact]
-public Task RemovingAProduct_TakesItOutOfTheCart() =>
-    api.Given(
-            AddProduct(cartId, "socks"),
-            AddProduct(cartId, "shoes"),
-            RemoveProduct(cartId, "socks", version: 2))
-        .When(GetCart(cartId))
-        .Then([ExpectResponse(OK, Body(new { products = new[] { "shoes" } }))],
-            ct);
-```
-<!-- endSnippet -->
+snippet: ApiDelete
 
 The table in [Checking the Then](#checking-the-then) lists the checks these samples use.
 
 ### Ids the server generated
 
-<!-- snippet: ApiCreatedId -->
-```cs
-[Fact]
-public Task CreatedCart_CanBeReadByItsId() =>
-    api.Given(CreateCart())
-        .When(Request((client, ctx) =>
-            client.GetAsync($"/carts/{ctx.CreatedId()}", ct)))
-        .Then([ExpectResponse(OK, Body(new { status = "Open" }))], ct);
-```
-<!-- endSnippet -->
+snippet: ApiCreatedId
 
 ### Errors and scenarios
 
-<!-- snippet: ApiErrors -->
-```cs
-[Fact]
-public Task GettingAnUnknownCart_IsNotFound() =>
-    api.Given()
-        .When(GetCart(cartId))
-        .Then([ExpectError(NotFound, new { title = "Cart not found" })], ct);
-```
-<!-- endSnippet -->
+snippet: ApiErrors
 
-<!-- snippet: ApiScenario -->
-```cs
-public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
-{
-    private readonly ApiSpecification<Program> api;
-    private readonly Guid cartId = Guid.NewGuid();
-    private readonly TestStep[] cartWithTwoProducts;
-    private readonly TestStep[] confirmedCart;
-    private readonly CancellationToken ct =
-        TestContext.Current.CancellationToken;
-
-    public CartScenarioTests(ApiSpecification<Program> api)
-    {
-        this.api = api;
-        cartWithTwoProducts =
-        [
-            AddProduct(cartId, "socks"),
-            AddProduct(cartId, "shoes")
-        ];
-        confirmedCart = Scenario(cartWithTwoProducts,
-            ConfirmCart(cartId, version: 2));
-    }
-
-    [Fact]
-    public Task ConfirmingACart_ClosesIt() =>
-        api.Given(cartWithTwoProducts)
-            .When(ConfirmCart(cartId, version: 2))
-            .Then([ExpectResponse(NoContent)], ct);
-
-    [Fact]
-    public Task RemovingAProduct_LeavesTheOtherProduct() =>
-        api.Given(cartWithTwoProducts,
-                RemoveProduct(cartId, "socks", version: 2))
-            .When(GetCart(cartId))
-            .Then([ExpectResponse(OK,
-                Body(new { products = new[] { "shoes" } }))], ct);
-
-    [Fact]
-    public Task PlacingAnOrder_ForAConfirmedCart_IsAConflict() =>
-        api.Given(confirmedCart)
-            .When(PlaceOrder(cartId))
-            .Then([ExpectError(Conflict,
-                new { title = "Cart already closed" })], ct);
-}
-```
-<!-- endSnippet -->
+snippet: ApiScenario
 
 ## Messages, events and catching up
 
 Keep each plugin in one place, and write one specification class that points the app at the test's broker or database, with its own topic, consumer group, queue or schema, and passes the plugin to `Use(...)`:
 
-<!-- snippet: KafkaPlugin -->
-```cs
-public static class Messaging
-{
-    public static readonly KafkaPlugin<string, string> Kafka =
-        KafkaPlugin.Decorating().MessageTypes(typeof(OrderPlaced),
-            typeof(CartClosed), typeof(ShipOrder), typeof(OrderPaid),
-            typeof(StockChecked));
-}
-```
-<!-- endSnippet -->
+snippet: KafkaPlugin
 
-<!-- snippet: KafkaShopApi -->
-```cs
-public class ShopApi(KafkaBroker broker): ApiSpecification<Program>(
-    factory => factory.WithWebHostBuilder(builder => builder
-        .UseSetting("Kafka:BootstrapServers", broker.BootstrapServers)
-        .UseSetting("Kafka:Topic", Topic)
-        .UseSetting("Kafka:ShippingGroupId", "shop-shipping")
-        .UseSetting("Kafka:Consumer:fetch.wait.max.ms", "10")),
-    spec => spec.Use(Messaging.Kafka.PublishingTo(Topic)))
-{
-    public const string Topic = "shop";
-}
-```
-<!-- endSnippet -->
+snippet: KafkaShopApi
 
-<!-- snippet: MartenShopApi -->
-```cs
-public class ShopApi(PostgresDatabase database): ApiSpecification<Program>(
-    factory => factory.WithWebHostBuilder(builder => builder
-        .UseSetting("ConnectionStrings:Marten", database.ConnectionString)
-        .UseSetting("Marten:Schema", $"shop_{Guid.NewGuid():N}")),
-    spec => spec.Use(EventStore.Marten));
-```
-<!-- endSnippet -->
+snippet: MartenShopApi
 
 `ExpectPublished` checks exactly the messages the When step published, in order; `ExpectNothingPublished` checks that it published none. `ExpectAppended` and `ExpectNothingAppended` do the same for events. `ExpectCausation(Published(message, Sent(caused)))` checks which message caused which.
 
 Catch-up waits for the app's consumers after each step, so the When step's messages are all there, and the next step sees what the consumer did:
 
-<!-- snippet: KafkaCatchUp -->
-```cs
-[Fact]
-public Task PlacingAnOrder_ShipsIt() =>
-    shop.Given()
-        .When(PlaceOrderToShip(cartId))
-        .Then([
-            ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId)),
-            ExpectCausation(Published(new OrderPlaced(cartId),
-                Sent(new ShipOrder(cartId))))
-        ], ct);
+snippet: KafkaCatchUp
 
-[Fact]
-public Task AfterPlacingAnOrder_TheCartShowsItShipped() =>
-    shop.Given(PlaceOrderToShip(cartId))
-        .When(GetCart(cartId))
-        .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
-```
-<!-- endSnippet -->
-
-<!-- snippet: MartenProjectionCatchUp -->
-```cs
-[Fact]
-public Task AddingAProduct_ShowsItInTheCartProjection() =>
-    shop.Given(AddProduct(cartId, "socks"))
-        .When(GetCart(cartId))
-        .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))],
-            ct);
-```
-<!-- endSnippet -->
+snippet: MartenProjectionCatchUp
 
 Messages from other systems, and time:
 
 Wolverine configures `Publish(...)` automatically. Kafka and RabbitMQ configure it with `PublishingTo(...)`, using the app's producer or connection and the plugin's header names and JSON options. Marten configures `AppendToStream(streamId, events...)` automatically. Use these steps in Given to establish state, or in When to test their effects. Given messages and events don't count in the When expectations.
 
-<!-- snippet: WolverinePublish -->
-```cs
-[Fact]
-public Task ConfirmedPayment_MarksTheOrderPaid() =>
-    api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
-        .When(Publish(new PaymentConfirmed(cartId)))
-        .Then([ExpectPublished(new OrderPaid(cartId))], ct);
-```
-<!-- endSnippet -->
+snippet: WolverinePublish
 
-<!-- snippet: WolverineAction -->
-```cs
-[Fact]
-public async Task AnAbandonedCart_ExpiresAfterADay()
-{
-    await using var shop = new ShopApi();
-
-    await shop.Given(AddProduct(cartId, "socks"))
-        .When(Action(_ =>
-        {
-            shop.AppClock.Advance(TimeSpan.FromDays(1));
-            return Task.CompletedTask;
-        }))
-        .Then([ExpectPublished(new CartExpired(cartId))], ct);
-}
-```
-<!-- endSnippet -->
+snippet: WolverineAction
 
 To use an app service without writing another plugin, configure `api.With(spec => spec.PublishingWith<TPublisher>(...))` or `AppendingToStreamWith<TAppender>(...)`. The callback gets the service, the whole publish or append request with its trace context, and the cancellation token. Each step owns an async DI scope. The existing plugins still record and catch up; the callback owns native routing, batching and transactions. To publish the app's way in every test and keep the plugin, register the app's `IMessagePublisher` adapter in its services: the plugins use it for `Publish(...)` steps.
 
 Only for an app with no idle signal:
 
-<!-- snippet: WolverineEventually -->
-```cs
-[Fact]
-public Task PlacedOrder_EventuallyShowsAsPlaced() =>
-    api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
-        .When(Eventually(GetOrder(cartId)))
-        .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);
-```
-<!-- endSnippet -->
+snippet: WolverineEventually
 
 What each plugin waits for: Wolverine, its tracked session (run those tests serially; `ExpectDeadLettered(message)` for a dead-lettered message, `ExpectHandlerFailure(message)` for one delivered more than `ConsumerFailsAfter(attempts)` times); Marten, each async projection the daemon runs (`WaitingOnlyFor<TView>()` to pick some; `ExpectProjectionFailure<TView>(event)` and `ExpectProjectionSkipped<TView>(event)` for a projection that failed or an event Marten skipped); Kafka (`Decorating`), every consumer the app gets from DI back in `Consume` at the end offsets (set a low `fetch.wait.max.ms` in the test app; `WaitingOnlyFor(groups...)` to pick some; `ExpectConsumerGroupFailure(group, message)` for a record read more than `ConsumerFailsAfter(attempts)` times); RabbitMQ, a probe per consumed queue and no running or requeued handler (`WaitingOnlyFor(queues...)` to pick some; `ExpectQueueConsumerFailure(queue, message)` for a message delivered more than `ConsumerFailsAfter(attempts)` times, `ExpectQueueConsumerRejected(queue, message)` for one rejected without requeue). `KafkaPlugin.Consuming(...)`, for an app out of process, doesn't wait: `ExpectPublished` passes once the messages arrive, and `ExpectNothingPublished` fails. A consumer the plugin can't wait for needs `CatchUp(ct => ...)`; give it to one test with `api.With(spec => spec.CatchUp(...))`. Write it as an `ICatchUp` (or an `IStepTracker` that wraps the step) to report `NotCaughtUp(consumer, progress)` on its `CatchUpContext`: a step that doesn't catch up within the deadline then fails with "the app didn't catch up within <deadline>" and each consumer's last progress.
 
@@ -445,37 +177,9 @@ Each step sends a new `traceparent`. The app must carry it into every message an
 
 ## Traces and metrics
 
-<!-- snippet: ApiTrace -->
-```cs
-[Fact]
-public Task PlacingAnOrder_PublishesAndHandlesOrderPlaced() =>
-    api.Given(AddProduct(cartId, "socks"))
-        .When(PlaceOrder(cartId))
-        .Then([
-            ExpectTrace(Span("POST /carts/{id}/orders",
-                Span("publish OrderPlaced",
-                    Span("handle OrderPlaced"))))
-        ], ct);
-```
-<!-- endSnippet -->
+snippet: ApiTrace
 
-<!-- snippet: ApiMetric -->
-```cs
-[Fact]
-public Task PlacingAnOrder_CountsAWebOrder() =>
-    api.Given(AddProduct(cartId, "socks"))
-        .When(PlaceOrder(cartId))
-        .Then([
-            ExpectMetric("orders.placed",
-                new Dictionary<string, string>
-                {
-                    ["channel"] = "web",
-                    ["cart.id"] = cartId.ToString()
-                },
-                increase: 1)
-        ], ct);
-```
-<!-- endSnippet -->
+snippet: ApiMetric
 
 Measurements without a trace id (observable instruments, counters outside a request, anything over OTLP) can't be tied to a test: filter by a tag unique to the test, such as `cart.id`, or run those tests serially.
 
@@ -485,7 +189,7 @@ Start from the failure message and the spans, not from the code. If the MCP serv
 
 ### A failing test
 
-1. Read the message. It names the step (`When request POST /carts/{id}/orders`), what was expected, what was found, and the response body or the numbered list of messages.
+1. Read the message. It names the step (`When request POST /carts/{id}/checkout`), what was expected, what was found, and the response body or the numbered list of messages.
 2. `ogooreck_test_spans` shows the test's span tree: Before, Given, When and Then, the catch-ups and expectations, and the app's spans under each request. `ogooreck_scenario_diagram` draws the steps and the messages they caused. `ogooreck_find_spans` searches by name, error or attribute.
 3. A message the app published that `ExpectPublished` doesn't see usually lacks the `traceparent` header.
 

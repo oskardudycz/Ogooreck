@@ -13,9 +13,9 @@ public class SecondClassSharingAppApiTests(AppApi api): IClassFixture<AppApi>
     {
         var cartId = Guid.NewGuid();
 
-        await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
+        await api.Given()
+            .When(AddProduct(cartId, "socks"))
+            .Then([ExpectPublished(new ProductAdded(cartId, "socks", 7.5m, ShopApi.Now))],
                 TestContext.Current.CancellationToken);
 
         Assert.Equal(1, api.ConfigurationRuns);

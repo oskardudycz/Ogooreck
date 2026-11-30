@@ -25,7 +25,7 @@ Current available for testing:
 
 A test describes one behaviour the way you'd tell it to a colleague: given what already happened, when someone does something, then this is what the system did. Ogooreck runs that description against your business logic in memory, or against your real ASP.NET Core app.
 
-- **Tests that read as business scenarios.** A step is a plain `HttpClient` call that you name after what it does, such as `AddProduct` or `PlaceOrder`, write once and reuse in other tests.
+- **Tests that read as business scenarios.** A step is a plain `HttpClient` call that you name after what it does, such as `AddProduct` or `CheckOut`, write once and reuse in other tests.
 - **The whole reaction in one Then.** One test checks the response, the messages the app published, the events it appended, which message caused which, and the spans and metrics it recorded.
 - **Ogooreck knows when your app is done.** After each step, it waits until the app's Wolverine handlers, Marten projections, Kafka consumers or RabbitMQ consumers have processed what the step caused. The next step starts as soon as they finish.
 - **Each test checks only what its own action caused.** Every step carries its own trace context, and Ogooreck uses it to pick out the messages and events of the When step. Tests can share one app, one broker and one database, and run in parallel.
@@ -44,7 +44,7 @@ Add the package to your test project, next to a reference to the project of the 
 dotnet add package Ogooreck
 ```
 
-We'll test a small shop. Customers add products to a cart and place an order. The shop is an ASP.NET Core app that publishes its events with Wolverine.
+We'll test a small shop. Customers add products to a cart and check out. Checking out confirms the cart, and the shop then places the order. The shop is an ASP.NET Core app that publishes its events with Wolverine.
 
 ### Test a business rule
 
@@ -129,18 +129,14 @@ public static TestStep GetCart(Guid cartId) =>
     Request(client => client.GetAsync($"/carts/{cartId}",
         TestContext.Current.CancellationToken));
 
-public static TestStep PlaceOrder(Guid cartId) =>
-    Request(client => client.PostAsync($"/carts/{cartId}/orders", null,
-        TestContext.Current.CancellationToken));
-
 public static TestStep CheckOut(Guid cartId) =>
     Request(client => client.PostAsync($"/carts/{cartId}/checkout", null,
         TestContext.Current.CancellationToken));
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/ShopRequests.cs#L10-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineShopRequests' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/ShopRequests.cs#L10-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineShopRequests' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The specification starts the app in the test process. The shop uses Wolverine, so it adds the Wolverine plugin, which tells Ogooreck what the app publishes and when its handlers are done. The shop's specification also brings a fake clock, for the tests that move time:
+The specification starts the app in the test process. The shop uses Wolverine, so it adds the Wolverine plugin, which tells Ogooreck what the app publishes and when its handlers are done. The shop's specification also brings a fake clock, stopped at `Now`, so the tests know the time the app records and can move it:
 
 <!-- snippet: WolverinePlugin -->
 <a id='snippet-WolverinePlugin'></a>
@@ -159,16 +155,19 @@ public static class Messaging
 ```cs
 public class ShopApi: ApiSpecification<Program>
 {
+    public static readonly DateTimeOffset Now =
+        new(2026, 11, 30, 10, 0, 0, TimeSpan.Zero);
+
     public ShopApi()
         : base(spec => spec
             .Use(Messaging.Wolverine)
             .Use(((ShopApi)spec).AppClock))
     { }
 
-    public FakeClock AppClock { get; } = new();
+    public FakeClock AppClock { get; } = new(Now);
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/ShopApi.cs#L5-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineShopApi' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/ShopApi.cs#L5-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineShopApi' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Here's a test that reads the cart after adding two products:
@@ -195,33 +194,30 @@ public class CartsApiTests(ShopApi api): IClassFixture<ShopApi>
 <sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Carts/CartsApiTests.cs#L10-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineCartsApiTests' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-It has the same Given / When / Then shape as the business rule, with requests as its steps. The cart view isn't ready when `POST /carts/{id}/products` returns: a Wolverine handler builds it from the `ProductAdded` event afterwards. Ogooreck waits for that handler after each Given step, so the `GET` sees both products. Each test uses a new `cartId`, so all tests of the class share one running app.
+It has the same Given / When / Then shape as the business rule, with requests as its steps. Each test uses a new `cartId`, so all tests of the class share one running app.
+
+### Let Ogooreck wait for the app
+
+The cart view isn't ready when `POST /carts/{id}/products` returns: a Wolverine handler builds it from the `ProductAdded` event afterwards. Ogooreck waits for that handler after each step, so the `GET` sees both products. The test has no `Task.Delay`, no polling loop and no retries, and it waits only as long as the handler takes.
+
+The plugins do the same for Marten async projections, Kafka consumers and RabbitMQ consumers, and `CatchUp(...)` adds a consumer of your own. One deadline, 30 seconds by default, bounds every wait. When the app doesn't catch up in time, the step fails and names each consumer that is still behind and how far it got, so a stuck handler shows up as a stuck handler. [Testing messaging and event stores](docs/messaging.md) shows each plugin.
 
 ### Check what the app published
 
-Placing an order publishes `OrderPlaced`. Then checks it next to the response:
+Checking out runs the `ConfirmCart` command through the same decider and answers `202 Accepted`. A Wolverine handler then places the order from the `CartConfirmed` event. Then checks the response and both messages:
 
 <!-- snippet: WolverineExpectPublished -->
 <a id='snippet-WolverineExpectPublished'></a>
 ```cs
 [Fact]
-public Task PlacingAnOrder_PublishesOrderPlaced() =>
-    api.Given(AddProduct(cartId, "socks"))
-        .When(PlaceOrder(cartId))
-        .Then([
-            ExpectResponse(Created),
-            ExpectPublished(
-                new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
-        ], ct);
-
-[Fact]
-public Task CheckingOut_PlacesTheOrderAndClosesTheCart() =>
+public Task CheckingOut_ConfirmsTheCartAndPlacesTheOrder() =>
     api.Given(AddProduct(cartId, "socks"))
         .When(CheckOut(cartId))
         .Then([
+            ExpectResponse(Accepted),
             ExpectPublished(
-                new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] },
-                new CartClosed(cartId))
+                new CartConfirmed(cartId, now),
+                new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
         ], ct);
 
 [Fact]
@@ -230,25 +226,66 @@ public Task ViewingACart_PublishesNothing() =>
         .When(GetCart(cartId))
         .Then([ExpectResponse(OK), ExpectNothingPublished()], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L19-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineExpectPublished' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L18-L37' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineExpectPublished' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`ExpectPublished` lists exactly the messages the When step published, in order, and checking out publishes two. `ExpectNothingPublished` states that viewing a cart publishes nothing. The `ProductAdded` events of the Given steps don't show up here, because Ogooreck ties each message to the step that caused it.
+`ExpectPublished` lists exactly the messages the When step caused, in order. That includes `OrderPlaced`, which the handler published after the response, because Ogooreck waited for it. `ExpectNothingPublished` states that viewing a cart publishes nothing. The `ProductAdded` events of the Given step don't show up, because Ogooreck ties each message to the step that caused it.
 
 ### Read a failure
 
-Say a test of checking out expected only the order. It fails with:
+Say a test of checking out expected only the order:
+
+<!-- snippet: WolverineFailingExpectPublished -->
+<a id='snippet-WolverineFailingExpectPublished'></a>
+```cs
+api.Given(AddProduct(cartId, "socks"))
+    .When(CheckOut(cartId))
+    .Then([
+        ExpectPublished(
+            new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
+    ], TestContext.Current.CancellationToken)
+```
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/API/Messages/PublishedMessagesTests.cs#L41-L48' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineFailingExpectPublished' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+It fails with:
 
 ```text
-When request POST /carts/88451be2-c381-471c-b832-c1464fb9fa6e/checkout: ExpectPublished(...): expected 1 message, but the When step published 2.
+Given:
+  1. request POST /carts/ab4d5373-9c13-4672-a127-0ab402de1578/products
+When request POST /carts/ab4d5373-9c13-4672-a127-0ab402de1578/checkout: ExpectPublished(...): expected 1 message, but the When step published 2.
 Expected:
-  1. OrderPlaced {"cartId":"88451be2-c381-471c-b832-c1464fb9fa6e","total":7.5,"products":["socks"]}
+  1. OrderPlaced {"cartId":"ab4d5373-9c13-4672-a127-0ab402de1578","total":7.5,"products":["socks"]}
 Published by the When step:
-  1. OrderPlaced {"cartId":"88451be2-c381-471c-b832-c1464fb9fa6e","total":7.5,"products":["socks"]}
-  2. CartClosed {"cartId":"88451be2-c381-471c-b832-c1464fb9fa6e"}
+  1. CartConfirmed {"cartId":"ab4d5373-9c13-4672-a127-0ab402de1578","confirmedAt":"2026-11-30T10:00:00+00:00"}
+  2. OrderPlaced {"cartId":"ab4d5373-9c13-4672-a127-0ab402de1578","total":7.5,"products":["socks"]}
 ```
 
-The message names the step and the expectation, and lists both sides. You see that the app also closed the cart, and decide whether that's a bug or a behaviour the test should include.
+The message starts with the scenario, the Given steps and then the When step, names the expectation, and lists both sides. You see that checking out also confirmed the cart, and decide whether the app or the test is wrong.
+
+### See each test as a trace
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` when you run the tests, and Ogooreck sends their spans there, with no code and no extra package:
+
+```shell
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 dotnet test
+```
+
+Each test becomes one trace in the Aspire dashboard, Jaeger or any OpenTelemetry backend. Under the test's name come the app start, each step with the app's own spans under it, such as the request, the handlers and the published messages, the time the step waited for the app to catch up, and each expectation. A slow test shows where its time went, and a failing one shows what the app did before the check failed.
+
+The app's spans and metrics can be checked too: `ExpectTrace` and `ExpectMetric` test what your dashboards and alerts rely on. [Testing telemetry](docs/telemetry.md) shows both.
+
+### Let coding agents run and debug the tests
+
+Ogooreck has an MCP server for coding agents such as Claude Code, Codex and OpenCode. Install it, then register `ogooreck-mcp` with your agent:
+
+```shell
+dotnet tool install --global Ogooreck.Mcp
+```
+
+The agent runs the tests with `ogooreck_test_run` and gets each failed test with its message, the file and line of its When step, and the spans of its run. Other tools show a test's span tree, what ran at the same time as a failing step, the slowest steps, and where the time of a slow run went. For a flaky test, the agent repeats the run until the failure shows up. For a hanging test, it stops the run and names the test and the spans that never ended. The agent reads what happened instead of guessing from the code.
+
+The Ogooreck package also ships an agent skill that teaches agents to write Ogooreck tests the way this README does. [Ogooreck for coding agents](docs/coding-agents.md) shows the setup for each agent.
 
 ## Where to go next
 

@@ -12,11 +12,11 @@ Your dashboards, alerts and whoever investigates a problem in production rely on
 <a id='snippet-ApiTrace'></a>
 ```cs
 [Fact]
-public Task PlacingAnOrder_PublishesAndHandlesOrderPlaced() =>
+public Task CheckingOut_PublishesAndHandlesOrderPlaced() =>
     api.Given(AddProduct(cartId, "socks"))
-        .When(PlaceOrder(cartId))
+        .When(CheckOut(cartId))
         .Then([
-            ExpectTrace(Span("POST /carts/{id}/orders",
+            ExpectTrace(Span("POST /carts/{id}/checkout",
                 Span("publish OrderPlaced",
                     Span("handle OrderPlaced"))))
         ], ct);
@@ -30,9 +30,9 @@ public Task PlacingAnOrder_PublishesAndHandlesOrderPlaced() =>
 <a id='snippet-ApiMetric'></a>
 ```cs
 [Fact]
-public Task PlacingAnOrder_CountsAWebOrder() =>
+public Task CheckingOut_CountsAWebOrder() =>
     api.Given(AddProduct(cartId, "socks"))
-        .When(PlaceOrder(cartId))
+        .When(CheckOut(cartId))
         .Then([
             ExpectMetric("orders.placed",
                 new Dictionary<string, string>
@@ -79,15 +79,15 @@ The tests look the same as for an app in process:
 <a id='snippet-AspireTest'></a>
 ```cs
 [Fact]
-public async Task PlacingAnOrder_ExportsTheRequestSpanOverOtlp()
+public async Task CheckingOut_ExportsTheRequestSpanOverOtlp()
 {
     var cartId = Guid.NewGuid();
 
     await api.Given(AddProduct(cartId, "socks"))
-        .When(PlaceOrder(cartId))
+        .When(CheckOut(cartId))
         .Then([
             ExpectResponse(Created),
-            ExpectTrace(Span("POST /carts/{id}/orders", Cart(cartId)))
+            ExpectTrace(Span("POST /carts/{id}/checkout", Cart(cartId)))
         ], Ct);
 }
 ```

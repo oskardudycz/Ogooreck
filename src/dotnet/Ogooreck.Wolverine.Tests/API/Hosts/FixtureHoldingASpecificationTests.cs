@@ -1,4 +1,5 @@
 using Ogooreck.Sample.Wolverine.Events;
+using Ogooreck.Wolverine.Tests.Fixtures;
 using Xunit;
 using static Ogooreck.API.ApiSpecification;
 using static Ogooreck.Wolverine.Tests.Fixtures.ShopRequests;
@@ -12,9 +13,9 @@ public class FixtureHoldingASpecificationTests(ShopFixture shop): IClassFixture<
     {
         var cartId = Guid.NewGuid();
 
-        return shop.Spec.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
+        return shop.Spec.Given()
+            .When(AddProduct(cartId, "socks"))
+            .Then([ExpectPublished(new ProductAdded(cartId, "socks", 7.5m, ShopApi.Now))],
                 TestContext.Current.CancellationToken);
     }
 }

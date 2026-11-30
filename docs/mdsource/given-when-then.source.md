@@ -22,8 +22,8 @@ The facts and the results depend on what you test:
 Dan North's [Introducing BDD](https://dannorth.net/blog/introducing-bdd/) and [What's in a Story?](https://dannorth.net/blog/whats-in-a-story/) give the practices that keep a test about behaviour:
 
 - **Start from the next most important behaviour the system doesn't have.** Write it as a sentence, then the test, then the code. One sentence is also how much one test should cover.
-- **Name the test after the behaviour, in the words of the business**, such as `PlacingAnOrder_ShipsIt` or `ConfirmingACart_WithAnOutdatedVersion_IsRejected`. The code, the domain experts and the tests then use the same words.
-- **Group the scenarios of one activity in one class**, and let their names say what differs between them: `PlacingAnOrder_ShipsIt` and `PlacingAnOrder_ForAnEmptyCart_IsRejected` differ by the state and the outcome. A class with more than five or six scenarios usually splits along business lines.
+- **Name the test after the behaviour, in the words of the business**, such as `CheckingOut_ShipsTheOrder` or `CheckingOut_WithAnOutdatedVersion_IsRejected`. The code, the domain experts and the tests then use the same words.
+- **Group the scenarios of one activity in one class**, and let their names say what differs between them: `CheckingOut_ShipsTheOrder` and `CheckingOut_AnEmptyCart_IsRejected` differ by the state and the outcome. A class with more than five or six scenarios usually splits along business lines.
 - **Give all the context the behaviour needs, and only that.** Each Given step should matter to the outcome, so a reader can tell why the result is what it is.
 - **Let the When step be the feature.** The scenarios of one feature share their When, and differ in their Givens and Thens. When a scenario seems to need two actions, the first one is part of the state, so it goes to Given.
 - **Check every outcome that matters**, including the ones that say nothing happened, such as "nothing was shipped".
@@ -47,7 +47,7 @@ A test is as believable as its setup, so set up the state the way it comes about
 - **Messages**, with `Publish(...)`, when the state comes from another module or system that the app listens to.
 - **Actions**, with `Action(...)`, for what's outside the app, such as the time.
 
-An empty `Given()` describes the initial state: the first product in a new cart, or reading a cart that doesn't exist. Most behaviour happens in a state, such as confirming a cart with products, so most tests start from Given steps that build it.
+An empty `Given()` describes the initial state: the first product in a new cart, or reading a cart that doesn't exist. Most behaviour happens in a state, such as checking out a cart with products, so most tests start from Given steps that build it.
 
 ## Deterministic test data
 

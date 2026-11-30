@@ -274,8 +274,8 @@ public class SharedAppTests
         var variant = app.With(spec => spec.Deadline(TimeSpan.FromSeconds(5)));
 
         await variant.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectResponse(Created), ExpectTrace(Span("POST /carts/{id}/orders", Span("publish OrderPlaced")))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectResponse(Created), ExpectTrace(Span("POST /carts/{id}/checkout", Span("publish OrderPlaced")))], ct);
     }
 
     [Fact]

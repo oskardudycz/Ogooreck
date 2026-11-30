@@ -8,15 +8,15 @@ public static class Configuration
 {
     public static IEndpointRouteBuilder MapOrders(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/carts/{cartId:guid}/orders", async (Guid cartId, IDocumentSession session) =>
+        app.MapPost("/carts/{cartId:guid}/checkout", async (Guid cartId, IDocumentSession session) =>
         {
             session.SetHeader("traceparent", CurrentTraceparent());
-            session.Events.Append(cartId, new OrderPlaced(cartId));
+            session.Events.Append(cartId, new CartConfirmed(cartId), new OrderPlaced(cartId));
             await session.SaveChangesAsync();
             return Results.NoContent();
         });
 
-        app.MapPost("/carts/{cartId:guid}/shipment", async (Guid cartId, IDocumentStore store) =>
+        app.MapPost("/carts/{cartId:guid}/checkout-and-ship", async (Guid cartId, IDocumentStore store) =>
         {
             var traceparent = CurrentTraceparent();
             var correlationId = Guid.NewGuid().ToString();
@@ -24,7 +24,7 @@ public static class Configuration
             await using var placing = store.LightweightSession();
             placing.SetHeader("traceparent", traceparent);
             placing.CorrelationId = correlationId;
-            var placed = placing.Events.Append(cartId, new OrderPlaced(cartId)).Events[0];
+            var placed = placing.Events.Append(cartId, new CartConfirmed(cartId), new OrderPlaced(cartId)).Events[1];
             await placing.SaveChangesAsync();
 
             await using var shipping = store.LightweightSession();

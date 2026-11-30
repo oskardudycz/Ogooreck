@@ -21,7 +21,7 @@ public sealed class KafkaBroker: IAsyncLifetime
 
     public KafkaBroker() =>
         Consuming = KafkaPlugin.Consuming(() => Task.FromResult(BootstrapServers), [KafkaOptions.DefaultTopic])
-            .MessageTypes(typeof(OrderPlaced), typeof(CartClosed), typeof(ShipOrder), typeof(OrderPaid),
+            .MessageTypes(typeof(OrderPlaced), typeof(CartConfirmed), typeof(ShipOrder), typeof(OrderPaid),
                 typeof(StockChecked));
 
     public KafkaConsumingPlugin Consuming { get; }

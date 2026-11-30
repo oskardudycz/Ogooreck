@@ -13,7 +13,7 @@ public class AppJsonOptionsTests(ApiSpecification<Program> api): IClassFixture<A
     {
         var cartId = Guid.NewGuid();
 
-        await api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+        await api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(GetOrder(cartId))
             .Then([ExpectResponse(OK,
                 Body(new { status = OrderStatus.Placed }),
