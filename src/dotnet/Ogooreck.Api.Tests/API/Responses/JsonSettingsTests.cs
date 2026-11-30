@@ -103,26 +103,35 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
     }
 
     [Fact]
-    public async Task Json_WithSnakeCase_MatchesASnakeCaseResponse_AndWithoutItFails()
+    public async Task Json_WithSnakeCase_MatchesASnakeCaseResponse()
     {
         var cartId = Guid.NewGuid();
-        var placedOrder = new[]
-        {
-            Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products", new { product = "socks" }, TestContext.Current.CancellationToken)),
-            Request(client => client.PostAsync($"/carts/{cartId}/orders", null, TestContext.Current.CancellationToken))
-        };
-        var getExport = Request(client => client.GetAsync($"/orders/{cartId}/export", TestContext.Current.CancellationToken));
-
         await using var snakeCase = api.With(setup => setup.Json(new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }));
-        await snakeCase.Given(placedOrder).When(getExport)
-            .Then([ExpectResponse(OK, Body(new { OrderStatus = "Placed" }))], TestContext.Current.CancellationToken);
 
-        var webDefaults = api;
+        await snakeCase.Given(CheckedOutCart(cartId)).When(GetOrderExport(cartId))
+            .Then([ExpectResponse(OK, Body(new { OrderStatus = "Placed" }))], TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Json_WithWebDefaults_FailsOnASnakeCaseResponse()
+    {
+        var cartId = Guid.NewGuid();
+
         var error = await Assert.ThrowsAsync<Ogooreck.Assertions.AssertionException>(() =>
-            webDefaults.Given(placedOrder).When(getExport)
+            api.Given(CheckedOutCart(cartId)).When(GetOrderExport(cartId))
                 .Then([ExpectResponse(OK, Body(new { OrderStatus = "Placed" }))], TestContext.Current.CancellationToken));
+
         Assert.Contains("differs from the expected {\"orderStatus\":\"Placed\"} at: $[orderStatus]: expected <Placed>, but found <no such field>", error.Message);
     }
+
+    private static TestStep[] CheckedOutCart(Guid cartId) =>
+    [
+        Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products", new { product = "socks" }, TestContext.Current.CancellationToken)),
+        Request(client => client.PostAsync($"/carts/{cartId}/checkout", null, TestContext.Current.CancellationToken))
+    ];
+
+    private static TestStep GetOrderExport(Guid cartId) =>
+        Request(client => client.GetAsync($"/orders/{cartId}/export", TestContext.Current.CancellationToken));
 
     private static WebApplicationFactory<Program> Factory(WebApplicationFactory<Program> factory, bool mvc,
         string httpPrefix = "http", string? outputPrefix = null) =>

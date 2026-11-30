@@ -57,7 +57,7 @@ await RunTargetsAndExitAsync(targets);
 
 static async Task TestSkill()
 {
-    const string skill = "ogooreck-api-tests";
+    const string skill = "ogooreck-tests";
     var package = Directory.GetFiles("artifacts", "Ogooreck.*.nupkg")
         .Single(file => Regex.IsMatch(Path.GetFileName(file), @"^Ogooreck\.\d"));
     var version = Path.GetFileNameWithoutExtension(package)["Ogooreck.".Length..];

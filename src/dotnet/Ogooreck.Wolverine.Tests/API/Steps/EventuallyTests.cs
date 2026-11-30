@@ -18,7 +18,7 @@ public class EventuallyTests(AppApi api)
     private readonly Guid orderId = Guid.NewGuid();
     private readonly List<string> traceparents = [];
 
-    private TestStep[] PlacedOrder => [AddProduct(orderId, "socks"), PlaceOrder(orderId)];
+    private TestStep[] PlacedOrder => [AddProduct(orderId, "socks"), CheckOut(orderId)];
 
     [Fact]
     public async Task Eventually_ResendsUntilTheReadModelShowsPlaced()

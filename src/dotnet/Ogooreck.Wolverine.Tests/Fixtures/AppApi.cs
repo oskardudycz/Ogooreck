@@ -23,7 +23,7 @@ public class AppApi: ApiSpecification<Program>
 
     public int ConfigurationRuns { get; private set; }
 
-    public FakeClock AppClock { get; } = new();
+    public FakeClock AppClock { get; } = new(ShopApi.Now);
 
     public IServiceProvider Services => app.Services;
 

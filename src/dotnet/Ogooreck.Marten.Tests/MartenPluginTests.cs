@@ -18,8 +18,8 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     public async Task ExpectAppended_PassesWhenTheWhenStepAppendedTheEvent()
     {
         await shop.Given()
-            .When(PlaceOrder(cartId))
-            .Then([ExpectAppended(new OrderPlaced(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectAppended(new CartConfirmed(cartId), new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
@@ -35,29 +35,29 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             shop.Given()
-                .When(ShipOrder(cartId))
+                .When(CheckOutAndShip(cartId))
                 .Then([ExpectAppended(new OrderPlaced(cartId))], ct));
 
-        Assert.Contains("ExpectAppended(...): expected 1 event, but the When step appended 2.", error.Message);
-        Assert.Matches(@"Expected:\s+1\. OrderPlaced \{[^\n]*\}\s+Appended by the When step:\s+1\. OrderPlaced \{[^\n]*\}\s+2\. OrderShipped \{", error.Message);
+        Assert.Contains("ExpectAppended(...): expected 1 event, but the When step appended 3.", error.Message);
+        Assert.Matches(@"Expected:\s+1\. OrderPlaced \{[^\n]*\}\s+Appended by the When step:\s+1\. CartConfirmed \{[^\n]*\}\s+2\. OrderPlaced \{[^\n]*\}\s+3\. OrderShipped \{", error.Message);
     }
 
     [Fact]
     public async Task ExpectNothingAppended_WhenAnEventWasAppended_FailsListingIt()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(PlaceOrder(cartId)).Then([ExpectNothingAppended()], ct));
+            shop.Given().When(CheckOut(cartId)).Then([ExpectNothingAppended()], ct));
 
-        Assert.Contains("expected no events, but the When step appended 1.", error.Message);
-        Assert.Matches(@"Appended by the When step:\s+1\. OrderPlaced \{", error.Message);
+        Assert.Contains("expected no events, but the When step appended 2.", error.Message);
+        Assert.Matches(@"Appended by the When step:\s+1\. CartConfirmed \{[^\n]*\}\s+2\. OrderPlaced \{", error.Message);
     }
 
     [Fact]
     public async Task ExpectAppended_IgnoresEventsAppendedByAGivenStep()
     {
         await shop.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectAppended(new OrderPlaced(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectAppended(new CartConfirmed(cartId), new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
@@ -68,9 +68,9 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
             {
                 var imported = await client.PostAsJsonAsync($"/carts/{cartId}/imports", new { product = "socks" }, ct);
                 imported.EnsureSuccessStatusCode();
-                return await client.PostAsync($"/carts/{cartId}/orders", null, ct);
+                return await client.PostAsync($"/carts/{cartId}/checkout", null, ct);
             }))
-            .Then([ExpectAppended(new OrderPlaced(cartId))], ct);
+            .Then([ExpectAppended(new CartConfirmed(cartId), new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     public async Task ExpectCausation_WithAnAppendedNodeOnAMartenRecorder_Passes()
     {
         await shop.Given()
-            .When(ShipOrder(cartId))
+            .When(CheckOutAndShip(cartId))
             .Then([
                 ExpectCausation(Appended(new OrderPlaced(cartId),
                     Appended(new OrderShipped(cartId))))

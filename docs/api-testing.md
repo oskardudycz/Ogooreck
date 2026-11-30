@@ -56,11 +56,15 @@ public static TestStep GetCart(Guid cartId) =>
     Request(client => client.GetAsync($"/carts/{cartId}",
         TestContext.Current.CancellationToken));
 
-public static TestStep ConfirmCart(Guid cartId, long version) =>
+public static TestStep CheckOut(Guid cartId) =>
+    Request(client => client.PostAsync($"/carts/{cartId}/checkout", null,
+        TestContext.Current.CancellationToken));
+
+public static TestStep CheckOut(Guid cartId, long version) =>
     Request(client =>
     {
-        var request = new HttpRequestMessage(HttpMethod.Put,
-            $"/carts/{cartId}/confirmation");
+        var request = new HttpRequestMessage(HttpMethod.Post,
+            $"/carts/{cartId}/checkout");
         request.Headers.IfMatch.Add(
             EntityTagHeaderValue.Parse(WeakETag(version)));
         return client.SendAsync(request,
@@ -78,19 +82,15 @@ public static TestStep RemoveProduct(Guid cartId, string product,
         return client.SendAsync(request,
             TestContext.Current.CancellationToken);
     });
-
-public static TestStep PlaceOrder(Guid cartId) =>
-    Request(client => client.PostAsync($"/carts/{cartId}/orders", null,
-        TestContext.Current.CancellationToken));
 ```
 <sup><a href='/src/dotnet/Ogooreck.Api.Tests/Fixtures/ShopRequests.cs#L11-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRequests' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A request that needs headers, such as `If-Match` for an optimistic concurrency check, builds an `HttpRequestMessage`, as `ConfirmCart` and `RemoveProduct` do.
+A request that needs headers, such as `If-Match` for an optimistic concurrency check, builds an `HttpRequestMessage`, as `CheckOut` and `RemoveProduct` do.
 
 ## Name the state with scenarios
 
-Most behaviour happens in a state: confirming a cart that has products, or ordering from a confirmed cart. Group the Given steps that build a state into an array named after it, and reuse it across tests:
+Most behaviour happens in a state: checking out a cart that has products, or a cart that is already checked out. Group the Given steps that build a state into an array named after it, and reuse it across tests:
 
 <!-- snippet: ApiScenario -->
 <a id='snippet-ApiScenario'></a>
@@ -100,7 +100,7 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
     private readonly ApiSpecification<Program> api;
     private readonly Guid cartId = Guid.NewGuid();
     private readonly TestStep[] cartWithTwoProducts;
-    private readonly TestStep[] confirmedCart;
+    private readonly TestStep[] checkedOutCart;
     private readonly CancellationToken ct =
         TestContext.Current.CancellationToken;
 
@@ -112,15 +112,15 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
             AddProduct(cartId, "socks"),
             AddProduct(cartId, "shoes")
         ];
-        confirmedCart = Scenario(cartWithTwoProducts,
-            ConfirmCart(cartId, version: 2));
+        checkedOutCart = Scenario(cartWithTwoProducts,
+            CheckOut(cartId, version: 2));
     }
 
     [Fact]
-    public Task ConfirmingACart_ClosesIt() =>
+    public Task CheckingOut_PlacesTheOrder() =>
         api.Given(cartWithTwoProducts)
-            .When(ConfirmCart(cartId, version: 2))
-            .Then([ExpectResponse(NoContent)], ct);
+            .When(CheckOut(cartId, version: 2))
+            .Then([ExpectResponse(Created)], ct);
 
     [Fact]
     public Task RemovingAProduct_LeavesTheOtherProduct() =>
@@ -131,9 +131,9 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
                 Body(new { products = new[] { "shoes" } }))], ct);
 
     [Fact]
-    public Task PlacingAnOrder_ForAConfirmedCart_IsAConflict() =>
-        api.Given(confirmedCart)
-            .When(PlaceOrder(cartId))
+    public Task CheckingOut_ACheckedOutCart_IsAConflict() =>
+        api.Given(checkedOutCart)
+            .When(CheckOut(cartId))
             .Then([ExpectError(Conflict,
                 new { title = "Cart already closed" })], ct);
 }
@@ -167,9 +167,9 @@ public Task AddingAProduct_ShowsItInTheCart() =>
 <a id='snippet-ApiPostCreated'></a>
 ```cs
 [Fact]
-public Task PlacingAnOrder_RespondsWithTheOrderAndItsLocation() =>
+public Task CheckingOut_RespondsWithTheOrderAndItsLocation() =>
     api.Given(AddProduct(cartId, "socks"))
-        .When(PlaceOrder(cartId))
+        .When(CheckOut(cartId))
         .Then([
             ExpectResponse(Created,
                 Location($"/orders/{cartId}"),
@@ -181,22 +181,22 @@ public Task PlacingAnOrder_RespondsWithTheOrderAndItsLocation() =>
 
 A request with a stale `If-Match` version gets a different answer than one with the current version:
 
-<!-- snippet: ApiPutWithIfMatch -->
-<a id='snippet-ApiPutWithIfMatch'></a>
+<!-- snippet: ApiIfMatch -->
+<a id='snippet-ApiIfMatch'></a>
 ```cs
 [Fact]
-public Task ConfirmingACart_WithItsVersion_ConfirmsIt() =>
+public Task CheckingOut_WithTheCartsVersion_PlacesTheOrder() =>
     api.Given(AddProduct(cartId, "socks"))
-        .When(ConfirmCart(cartId, version: 1))
-        .Then([ExpectResponse(NoContent)], ct);
+        .When(CheckOut(cartId, version: 1))
+        .Then([ExpectResponse(Created)], ct);
 
 [Fact]
-public Task ConfirmingACart_WithAnOutdatedVersion_IsRejected() =>
+public Task CheckingOut_WithAnOutdatedVersion_IsRejected() =>
     api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
-        .When(ConfirmCart(cartId, version: 1))
+        .When(CheckOut(cartId, version: 1))
         .Then([ExpectError(PreconditionFailed)], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L42-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiPutWithIfMatch' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L42-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiIfMatch' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Ogooreck doesn't follow redirects and keeps no cookies, so the test sees what the app answered:
@@ -212,7 +212,7 @@ public Task CartSummary_RedirectsToTheCart() =>
 
 [Fact]
 public Task OrderPage_ShowsThatTheOrderWasPlaced() =>
-    api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+    api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
         .When(GetOrderPage(cartId))
         .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
 ```
@@ -277,12 +277,14 @@ public Task AppendedProducts_AppearInTheCartProjection() =>
         ], ct);
 
 [Fact]
-public Task PlacingAnOrder_AfterAppendingProducts_AppendsOnlyTheOrder() =>
+public Task CheckingOut_AfterAppendingProducts_AppendsOnlyItsOwnEvents() =>
     shop.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
-        .When(PlaceOrder(cartId))
-        .Then([ExpectAppended(new OrderPlaced(cartId))], ct);
+        .When(CheckOut(cartId))
+        .Then([
+            ExpectAppended(new CartConfirmed(cartId), new OrderPlaced(cartId))
+        ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Appending/EventSetupTests.cs#L42-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenAppendSetup' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Appending/EventSetupTests.cs#L42-L63' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenAppendSetup' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 With Wolverine, publish the events as another module would; the handlers finish before the next step:
@@ -301,7 +303,7 @@ public Task PublishedProducts_AppearInTheCartView() =>
                 Body(new { products = new[] { "socks", "shoes" } }))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L49-L62' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePublishSetup' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L39-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePublishSetup' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Action(...)` runs any code between steps, such as moving a fake clock:
@@ -323,7 +325,7 @@ public async Task AnAbandonedCart_ExpiresAfterADay()
         .Then([ExpectPublished(new CartExpired(cartId))], ct);
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L80-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineAction' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L70-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineAction' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 [Choosing the Given](given-when-then.md#choosing-the-given) explains when to use which.
@@ -338,7 +340,7 @@ From F#, open `Ogooreck.API.ApiSpecification` as a type:
 <a id='snippet-FSharpApiTest'></a>
 ```fs
 [<Fact>]
-let ``placing an order publishes OrderPlaced`` () =
+let ``checking out confirms the cart and places the order`` () =
     task {
         use shop = new Shop()
         let cartId = Guid.NewGuid()
@@ -346,10 +348,11 @@ let ``placing an order publishes OrderPlaced`` () =
         do!
             shop
                 .Given(addProduct cartId "socks")
-                .When(placeOrder cartId)
+                .When(checkOut cartId)
                 .Then(
-                    [| ExpectResponse(HttpStatusCode.Created)
+                    [| ExpectResponse(HttpStatusCode.Accepted)
                        ExpectPublished(
+                           CartConfirmed(cartId, now),
                            OrderPlaced(
                                cartId,
                                Total = 7.5m,
@@ -360,5 +363,5 @@ let ``placing an order publishes OrderPlaced`` () =
                 )
     }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.FSharp.Tests/PlacingAnOrderTests.fs#L11-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-FSharpApiTest' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.FSharp.Tests/CheckingOutTests.fs#L11-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-FSharpApiTest' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

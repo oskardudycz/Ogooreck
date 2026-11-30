@@ -19,7 +19,7 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     [Fact]
     public Task ExpectMetric_CountsAnOrderOfTheWhenStep() =>
         api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([ExpectResponse(Created), ExpectMetric("orders.placed", Web, 1)], TestContext.Current.CancellationToken);
 
     [Fact]
@@ -27,10 +27,10 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     {
         var otherCartId = Guid.NewGuid();
         using var bothPlaced = new CountdownEvent(2);
-        TestStep PlaceOrderAlongsideTheOtherTest(Guid id) =>
+        TestStep CheckOutAlongsideTheOtherTest(Guid id) =>
             Request(async client =>
             {
-                var response = await client.PostAsync($"/carts/{id}/orders", null, TestContext.Current.CancellationToken);
+                var response = await client.PostAsync($"/carts/{id}/checkout", null, TestContext.Current.CancellationToken);
                 bothPlaced.Signal();
                 bothPlaced.Wait(TestContext.Current.CancellationToken);
                 return response;
@@ -38,10 +38,10 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
 
         await Task.WhenAll(
             Task.Run(() => api.Given(AddProduct(cartId, "socks"))
-                .When(PlaceOrderAlongsideTheOtherTest(cartId))
+                .When(CheckOutAlongsideTheOtherTest(cartId))
                 .Then([ExpectMetric("orders.placed", Web, 1)], TestContext.Current.CancellationToken), TestContext.Current.CancellationToken),
             Task.Run(() => api.Given(AddProduct(otherCartId, "socks"))
-                .When(PlaceOrderAlongsideTheOtherTest(otherCartId))
+                .When(CheckOutAlongsideTheOtherTest(otherCartId))
                 .Then([ExpectMetric("orders.placed", Web, 1)], TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
     }
 
@@ -51,11 +51,11 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
         var otherCartId = Guid.NewGuid();
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), AddProduct(otherCartId, "socks"))
-                .When(PlaceOrders(cartId, otherCartId))
+                .When(CheckOutBoth(cartId, otherCartId))
                 .Then([ExpectMetric("orders.placed", Web, 1)], TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            $"When request POST /carts/{otherCartId}/orders: ExpectMetric(orders.placed, {{channel=web}}, 1): expected an increase of 1 since the baseline, but found 2.",
+            $"Given:{Environment.NewLine}  1. request POST /carts/{cartId}/products{Environment.NewLine}  2. request POST /carts/{otherCartId}/products{Environment.NewLine}When request POST /carts/{otherCartId}/checkout: ExpectMetric(orders.placed, {{channel=web}}, 1): expected an increase of 1 since the baseline, but found 2.",
             error.Message);
     }
 
@@ -64,7 +64,7 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     {
         var otherCartId = Guid.NewGuid();
         return api.Given(AddProduct(cartId, "socks"), AddProduct(otherCartId, "socks"))
-            .When(PlaceOrders(cartId, otherCartId))
+            .When(CheckOutBoth(cartId, otherCartId))
             .Then([
                 ExpectMetric("orders.placed", Web, 2),
                 ExpectMetric("orders.placed", new Dictionary<string, string> { ["channel"] = "web", ["cart.id"] = cartId.ToString() }, 1)
@@ -74,22 +74,22 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     [Fact]
     public Task ExpectMetric_CountsAMissingBaselineAsZero() =>
         api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([ExpectMetric("orders.placed", new Dictionary<string, string> { ["cart.id"] = cartId.ToString() }, 1)],
                 TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task ExpectMetric_CountsHistogramMeasurements_NotTheirSum()
     {
-        var route = new Dictionary<string, string> { ["http.route"] = "/carts/{id}/orders" };
+        var route = new Dictionary<string, string> { ["http.route"] = "/carts/{id}/checkout" };
         await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([ExpectMetric("http.server.request.duration", route, 1)], TestContext.Current.CancellationToken);
 
         var otherCartId = Guid.NewGuid();
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(otherCartId, "socks"))
-                .When(PlaceOrder(otherCartId))
+                .When(CheckOut(otherCartId))
                 .Then([ExpectMetric("http.server.request.duration", route, 0.034)], TestContext.Current.CancellationToken));
 
         Assert.Contains("expected an increase of 0.034 since the baseline, but found 1.", error.Message);
@@ -137,12 +137,12 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
-                .When(PlaceOrder(cartId))
+                .When(CheckOut(cartId))
                 .Then([ExpectMetric("orders.placed", new Dictionary<string, string> { ["channel"] = "phone" }, 1)],
                     TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            $"When request POST /carts/{cartId}/orders: ExpectMetric(orders.placed, {{channel=phone}}, 1): expected an increase of 1 since the baseline, but found 0.",
+            $"Given:{Environment.NewLine}  1. request POST /carts/{cartId}/products{Environment.NewLine}When request POST /carts/{cartId}/checkout: ExpectMetric(orders.placed, {{channel=phone}}, 1): expected an increase of 1 since the baseline, but found 0.",
             error.Message);
     }
 
@@ -174,11 +174,11 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
             registration.CatchUp(ct => registration.AppServices.GetRequiredService<CartExpiries>().AllHandled(ct));
     }
 
-    private static TestStep PlaceOrders(Guid first, Guid second) =>
+    private static TestStep CheckOutBoth(Guid first, Guid second) =>
         Request(async client =>
         {
-            await client.PostAsync($"/carts/{first}/orders", null, TestContext.Current.CancellationToken);
-            return await client.PostAsync($"/carts/{second}/orders", null, TestContext.Current.CancellationToken);
+            await client.PostAsync($"/carts/{first}/checkout", null, TestContext.Current.CancellationToken);
+            return await client.PostAsync($"/carts/{second}/checkout", null, TestContext.Current.CancellationToken);
         });
 
     private sealed class CancellingAtTheFirstCheck(CancellationTokenSource cancellation): ITelemetrySource

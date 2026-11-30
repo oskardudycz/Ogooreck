@@ -244,8 +244,8 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
 
             Assert.Equal(0, run.ExitCode);
             var steps = Structured<SlowSteps>(await server.Call("ogooreck_slowest_steps", new() { ["top"] = 50 }));
-            Assert.Contains(steps.Steps, step => step.Test == "PlacingAnOrderTests.placing an order publishes OrderPlaced" &&
-                                                 step.Location.StartsWith("src/dotnet/Ogooreck.Wolverine.FSharp.Tests/PlacingAnOrderTests.fs:"));
+            Assert.Contains(steps.Steps, step => step.Test == "CheckingOutTests.checking out confirms the cart and places the order" &&
+                                                 step.Location.StartsWith("src/dotnet/Ogooreck.Wolverine.FSharp.Tests/CheckingOutTests.fs:"));
         }
         finally
         {

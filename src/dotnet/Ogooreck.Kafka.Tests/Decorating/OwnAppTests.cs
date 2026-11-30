@@ -24,8 +24,8 @@ public class OwnAppTests(KafkaBroker broker)
     public async Task Decorating_RecordsTheProducedMessage()
     {
         await broker.PublishOnly.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
@@ -35,8 +35,8 @@ public class OwnAppTests(KafkaBroker broker)
             new WithoutServicePlugin<IConsumer<string, string>>(), Messaging.Kafka);
 
         await shop.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class OwnAppTests(KafkaBroker broker)
         await using var shop = new KafkaApi(broker, app, Messaging.Kafka);
 
         await shop.Given()
-            .When(PlaceOrderToShip(cartId))
+            .When(CheckOut(cartId))
             .Then([ExpectResponse(InternalServerError), ExpectNothingPublishedIn(Messaging.Kafka.Published)], ct);
     }
 
@@ -137,9 +137,18 @@ public class OwnAppTests(KafkaBroker broker)
         await using var shop = new KafkaApi(broker, app, Messaging.Kafka);
 
         await shop.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
-        await shop.Given()
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task FirstStepWaitsForTheConsumerAssignment_SoTheNextStepSeesTheOrderShipped()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        await broker.ProduceOlderOrders(app.Topic);
+        await using var shop = new KafkaApi(broker, app, Messaging.Kafka);
+
+        await shop.Given(CheckOut(cartId))
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
     }
@@ -166,8 +175,8 @@ public class OwnAppTests(KafkaBroker broker)
         await using var shop = new KafkaApi(broker, app, Messaging.Kafka);
 
         await shop.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -207,8 +216,8 @@ public class OwnAppTests(KafkaBroker broker)
                 })));
 
         await shop.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new OrderPlaced(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId))], ct);
 
         Assert.NotEmpty(waits);
         Assert.All(waits.Chunk(2), round => Assert.Equal(["first", "second"], round));

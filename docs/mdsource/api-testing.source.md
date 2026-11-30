@@ -24,11 +24,11 @@ A step is a function of `HttpClient`. Write the requests of a module once, named
 
 snippet: ApiRequests
 
-A request that needs headers, such as `If-Match` for an optimistic concurrency check, builds an `HttpRequestMessage`, as `ConfirmCart` and `RemoveProduct` do.
+A request that needs headers, such as `If-Match` for an optimistic concurrency check, builds an `HttpRequestMessage`, as `CheckOut` and `RemoveProduct` do.
 
 ## Name the state with scenarios
 
-Most behaviour happens in a state: confirming a cart that has products, or ordering from a confirmed cart. Group the Given steps that build a state into an array named after it, and reuse it across tests:
+Most behaviour happens in a state: checking out a cart that has products, or a cart that is already checked out. Group the Given steps that build a state into an array named after it, and reuse it across tests:
 
 snippet: ApiScenario
 
@@ -44,7 +44,7 @@ snippet: ApiPostCreated
 
 A request with a stale `If-Match` version gets a different answer than one with the current version:
 
-snippet: ApiPutWithIfMatch
+snippet: ApiIfMatch
 
 Ogooreck doesn't follow redirects and keeps no cookies, so the test sees what the app answered:
 

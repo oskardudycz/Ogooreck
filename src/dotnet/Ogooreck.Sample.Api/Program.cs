@@ -127,17 +127,6 @@ app.MapPost("/carts/{id}/products", (string id, AddProductRequest request) =>
     return Results.Ok(updated);
 });
 
-app.MapPut("/carts/{id}/confirmation", (string id, HttpRequest request) =>
-{
-    if (!carts.TryGetValue(id, out var cart))
-        return Results.NotFound(cartNotFound);
-    if (!MatchesVersion(request, cart))
-        return Results.StatusCode(StatusCodes.Status412PreconditionFailed);
-
-    carts[id] = cart with { Status = CartStatus.Confirmed, Version = cart.Version + 1 };
-    return Results.NoContent();
-});
-
 app.MapDelete("/carts/{id}/products/{product}", (string id, string product, HttpRequest request) =>
 {
     if (!carts.TryGetValue(id, out var cart))
@@ -161,14 +150,19 @@ app.MapGet("/carts/{id}", (string id, HttpResponse response) =>
 
 app.MapGet("/carts/{id}/summary", (string id) => Results.Redirect($"/carts/{id}"));
 
-app.MapPost("/carts/{id}/orders", (string id, TimeProvider time, HttpRequest request) =>
+app.MapPost("/carts/{id}/checkout", (string id, TimeProvider time, HttpRequest request) =>
 {
     if (!carts.TryGetValue(id, out var cart))
         return Results.NotFound(cartNotFound);
+    if (!MatchesVersion(request, cart))
+        return Results.StatusCode(StatusCodes.Status412PreconditionFailed);
     if (cart.Status != CartStatus.Open)
         return Results.Problem(title: "Cart already closed", statusCode: StatusCodes.Status409Conflict);
+    if (cart.Products.Length == 0)
+        return Results.Problem(title: "Cart is empty", statusCode: StatusCodes.Status400BadRequest);
 
-    var order = PlaceOrder(id, time)!;
+    carts[id] = cart with { Status = CartStatus.Confirmed, Version = cart.Version + 1 };
+    var order = PlaceOrder(cart, time);
 
     var correlationId = request.Headers["X-Correlation-Id"].FirstOrDefault() ?? Guid.NewGuid().ToString();
     Activity.Current?
@@ -189,12 +183,12 @@ app.MapPost("/carts/{id}/expiry", (string id, Channel<string> expiries, CartExpi
     return Results.Accepted();
 });
 
-app.MapPost("/carts/{id}/checkout", (string id, TimeProvider time, HttpResponse response) =>
+app.MapGet("/carts/{id}/order", (string id, HttpResponse response) =>
 {
-    if (PlaceOrder(id, time) is not { } order)
-        return Results.NotFound(cartNotFound);
+    if (!orders.ContainsKey(id))
+        return Results.NotFound();
 
-    response.Headers.Location = $"/orders/{order.Id};jsessionid=1?x=1";
+    response.Headers.Location = $"/orders/{id};jsessionid=1?x=1";
     return Results.StatusCode(StatusCodes.Status303SeeOther);
 });
 
@@ -239,14 +233,11 @@ static string ETagOf(Cart cart) => $"W/\"{cart.Version}\"";
 static bool MatchesVersion(HttpRequest request, Cart cart) =>
     request.Headers.IfMatch.Count == 0 || request.Headers.IfMatch.Contains(ETagOf(cart));
 
-Order? PlaceOrder(string cartId, TimeProvider time)
+Order PlaceOrder(Cart cart, TimeProvider time)
 {
-    if (!carts.TryGetValue(cartId, out var cart))
-        return null;
-
-    var order = new Order(cartId, OrderStatus.Placed, cart.Products.Sum(product => prices.GetValueOrDefault(product)), time.GetUtcNow(),
+    var order = new Order(cart.Id, OrderStatus.Placed, cart.Products.Sum(product => prices.GetValueOrDefault(product)), time.GetUtcNow(),
         new OrderCart(cart.Products.Select(product => new OrderLine(product)).ToArray()));
-    orders[cartId] = order;
+    orders[cart.Id] = order;
     return order;
 }
 

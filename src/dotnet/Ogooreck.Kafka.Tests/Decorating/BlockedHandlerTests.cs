@@ -28,13 +28,13 @@ public class BlockedHandlerTests(KafkaBroker broker)
             shop.Given()
                 .When(Request(async client =>
                 {
-                    var response = await client.PostAsync($"/carts/{cartId}/placed-orders", null, ct);
+                    var response = await client.PostAsync($"/carts/{cartId}/checkout", null, ct);
                     await faults.HandlerBlocked.WaitAsync(ct);
                     return response;
                 }))
                 .Then([ExpectPublished(new OrderPlaced(cartId))], ct));
 
         Assert.Contains($"topics [{app.Topic}]", error.Message);
-        Assert.Matches(@"partition \d+ position \w+, end offset 1", error.Message);
+        Assert.Matches(@"partition \d+ position \w+, end offset 2", error.Message);
     }
 }

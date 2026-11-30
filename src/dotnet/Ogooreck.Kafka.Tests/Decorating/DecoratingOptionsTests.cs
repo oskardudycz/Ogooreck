@@ -25,14 +25,14 @@ public class DecoratingOptionsTests(KafkaBroker broker)
     public async Task Decorating_ReadsWithTheOptionsOfThePlugin()
     {
         var kafka = Messaging.Kafka
-            .MessageTypes(name => name == typeof(OrderPlaced).FullName ? typeof(OrderPlaced) : null)
+            .MessageTypes(name => new[] { typeof(CartConfirmed), typeof(OrderPlaced) }.FirstOrDefault(type => type.FullName == name))
             .Headers(new MessageHeaders())
             .Json(JsonSerializerOptions.Web);
         await using var shop = broker.PublishOnly.With(spec => spec.Use(kafka));
 
         await shop.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublishedIn(kafka.Published, new OrderPlaced(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
@@ -44,8 +44,8 @@ public class DecoratingOptionsTests(KafkaBroker broker)
         await using var shop = broker.PublishOnly.With(spec => spec.Use(kafka));
 
         await shop.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublishedIn(kafka.Published, new OrderPlaced(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(kafka.Published, new OrderPlaced(cartId), new OrderPlaced(cartId))], ct);
     }
 
     [Fact]

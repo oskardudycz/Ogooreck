@@ -19,15 +19,15 @@ public class AspireApiTests(AspireApi api)
     #region AspireTest
 
     [Fact]
-    public async Task PlacingAnOrder_ExportsTheRequestSpanOverOtlp()
+    public async Task CheckingOut_ExportsTheRequestSpanOverOtlp()
     {
         var cartId = Guid.NewGuid();
 
         await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
                 ExpectResponse(Created),
-                ExpectTrace(Span("POST /carts/{id}/orders", Cart(cartId)))
+                ExpectTrace(Span("POST /carts/{id}/checkout", Cart(cartId)))
             ], Ct);
     }
 
@@ -43,9 +43,9 @@ public class AspireApiTests(AspireApi api)
         try
         {
             await api.Given(AddProduct(cartId, "socks"))
-                .When(PlaceOrder(cartId))
+                .When(CheckOut(cartId))
                 .Then([
-                    ExpectTrace(Span("POST /carts/{id}/orders",
+                    ExpectTrace(Span("POST /carts/{id}/checkout",
                         new Dictionary<string, string>
                         {
                             ["cart.id"] = cartId.ToString(), ["cart.closed"] = "true", ["cart.total"] = "7.5"
@@ -59,12 +59,12 @@ public class AspireApiTests(AspireApi api)
     }
 
     [Fact]
-    public async Task PlacingAnOrder_ExportsTheCumulativeCounterOverOtlp()
+    public async Task CheckingOut_ExportsTheCumulativeCounterOverOtlp()
     {
         var cartId = Guid.NewGuid();
 
         await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([ExpectMetric("orders.placed", Cart(cartId), 1)], Ct);
     }
 
@@ -74,7 +74,7 @@ public class AspireApiTests(AspireApi api)
         var cartId = Guid.NewGuid();
 
         await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
                 ExpectResponse(Created),
                 ExpectPublished(new OrderPlaced(cartId, 7.5))
@@ -88,7 +88,7 @@ public class AspireApiTests(AspireApi api)
         var kafka = AspireApi.App.Kafka;
 
         await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
                 ExpectCausation(PublishedIn(kafka.Published, new OrderPlaced(cartId, 7.5),
                     SentIn(kafka.Published, new ShipOrder(cartId))))

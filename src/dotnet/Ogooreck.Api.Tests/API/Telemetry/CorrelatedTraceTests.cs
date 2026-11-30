@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Ogooreck.Api.Tests.API.Messages.Fixtures;
 using Ogooreck.API;
 using Ogooreck.Assertions;
@@ -15,9 +16,9 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
     [Fact]
     public Task ExpectCorrelatedTrace_PassesWhenAllSpansShareTheCorrelationId() =>
         api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId, "c1"))
+            .When(CheckOut(cartId, "c1"))
             .Then([
-                ExpectTrace(Span("POST /carts/{id}/orders", Span("publish OrderPlaced", Span("handle OrderPlaced")))),
+                ExpectTrace(Span("POST /carts/{id}/checkout", Span("publish OrderPlaced", Span("handle OrderPlaced")))),
                 ExpectCorrelatedTrace()
             ], TestContext.Current.CancellationToken);
 
@@ -62,7 +63,7 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
                 .Then([ExpectCorrelatedTrace()], TestContext.Current.CancellationToken));
 
         Assert.StartsWith(
-            $"When request GET /carts/{cartId}: ExpectCorrelatedTrace(): No span carries the attribute messaging.message.correlation_id.{Environment.NewLine}Finished spans of the test:{Environment.NewLine}  POST /carts/{{id}}/products (trace ",
+            $"Given:{Environment.NewLine}  1. request POST /carts/{cartId}/products{Environment.NewLine}When request GET /carts/{cartId}: ExpectCorrelatedTrace(): No span carries the attribute messaging.message.correlation_id.{Environment.NewLine}Finished spans of the test:{Environment.NewLine}  POST /carts/{{id}}/products (trace ",
             error.Message);
     }
 
@@ -75,7 +76,7 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
                 .Then([ExpectCorrelatedTrace()], TestContext.Current.CancellationToken));
 
         Assert.StartsWith(
-            "When action: ExpectCorrelatedTrace(): Span 'handle OrderPlaced' was caused by message m1, but is not below 'publish OrderPlaced' that handled it.",
+            $"Given:{Environment.NewLine}  1. action{Environment.NewLine}When action: ExpectCorrelatedTrace(): Span 'handle OrderPlaced' was caused by message m1, but is not below 'publish OrderPlaced' that handled it.",
             error.Message);
     }
 
@@ -120,5 +121,28 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
             .Then([ExpectCorrelatedTrace()], TestContext.Current.CancellationToken);
 
         Assert.Equal(2, catchUps);
+    }
+
+    [Fact]
+    public async Task ExpectCorrelatedTrace_WithASpanOfTheStepThatNeverEnds_FailsAtTheDeadlineNamingIt()
+    {
+        var clock = new FakeTimeProvider();
+        using var work = new ActivityHolder();
+        await using var spec = api.With(setup => setup.Clock(clock).Deadline(TimeSpan.FromSeconds(2)).CatchUp(_ =>
+        {
+            clock.Advance(TimeSpan.FromSeconds(2));
+            return Task.CompletedTask;
+        }));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            spec.Given()
+                .When(Action(context =>
+                {
+                    work.Add(StartOpen("never ending", context.Traceparent));
+                    return Task.CompletedTask;
+                }))
+                .Then([ExpectCorrelatedTrace()], TestContext.Current.CancellationToken));
+
+        Assert.Equal("When action: the app didn't catch up within 00:00:02. spans of the When action: 1 open: never ending.", error.Message);
     }
 }

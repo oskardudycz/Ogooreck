@@ -10,6 +10,8 @@ public static class TestSpans
 
     private static readonly ActivitySource Handlers = new("Ogooreck.Api.Tests");
 
+    private static readonly ActivitySource Work = new("Ogooreck.Api.Tests.Work");
+
     public static Task Emit(params (string Name, (string Key, string Value)[] Attributes)[] spans)
     {
         foreach (var (name, attributes) in spans)
@@ -27,5 +29,26 @@ public static class TestSpans
         using var span = Handlers.StartActivity(name, ActivityKind.Consumer, ActivityContext.Parse(traceparent, null));
         foreach (var (key, value) in attributes)
             span?.SetTag(key, value);
+    }
+
+    public static Activity StartOpen(string name, string traceparent)
+    {
+        var previous = Activity.Current;
+        var activity = Work.StartActivity(name, ActivityKind.Internal, traceparent)!;
+        Activity.Current = previous;
+        return activity;
+    }
+
+    public sealed class ActivityHolder: IDisposable
+    {
+        private readonly List<Activity> activities = [];
+
+        public void Add(Activity activity) => activities.Add(activity);
+
+        public void Dispose()
+        {
+            foreach (var activity in activities)
+                activity.Stop();
+        }
     }
 }

@@ -33,16 +33,19 @@ The specification uses it, with a [fake clock plugin](#write-a-plugin) for the t
 ```cs
 public class ShopApi: ApiSpecification<Program>
 {
+    public static readonly DateTimeOffset Now =
+        new(2026, 11, 30, 10, 0, 0, TimeSpan.Zero);
+
     public ShopApi()
         : base(spec => spec
             .Use(Messaging.Wolverine)
             .Use(((ShopApi)spec).AppClock))
     { }
 
-    public FakeClock AppClock { get; } = new();
+    public FakeClock AppClock { get; } = new(Now);
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/ShopApi.cs#L5-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineShopApi' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/ShopApi.cs#L5-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineShopApi' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A message from another system is a step too. Here the payment provider confirms a payment, and the test checks the app's reaction:
@@ -52,11 +55,11 @@ A message from another system is a step too. Here the payment provider confirms 
 ```cs
 [Fact]
 public Task ConfirmedPayment_MarksTheOrderPaid() =>
-    api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+    api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
         .When(Publish(new PaymentConfirmed(cartId)))
         .Then([ExpectPublished(new OrderPaid(cartId))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L70-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePublish' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L60-L68' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePublish' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 After each step, the plugin waits until Wolverine has handled, dead-lettered or forwarded every message the step caused. The [getting started](../README.md#getting-started) shows more Wolverine tests.
@@ -98,21 +101,23 @@ public class ShopApi(PostgresDatabase database): ApiSpecification<Program>(
 <a id='snippet-MartenExpectAppended'></a>
 ```cs
 [Fact]
-public Task PlacingAnOrder_AppendsOrderPlaced() =>
+public Task CheckingOut_ConfirmsTheCartAndPlacesTheOrder() =>
     shop.Given(AddProduct(cartId, "socks"))
-        .When(PlaceOrder(cartId))
-        .Then([ExpectAppended(new OrderPlaced(cartId))], ct);
+        .When(CheckOut(cartId))
+        .Then([
+            ExpectAppended(new CartConfirmed(cartId), new OrderPlaced(cartId))
+        ], ct);
 
 [Fact]
-public Task ShippingAnOrder_AppendsOrderShipped_CausedByOrderPlaced() =>
+public Task CheckingOutAndShipping_AppendsOrderShipped_CausedByOrderPlaced() =>
     shop.Given()
-        .When(ShipOrder(cartId))
+        .When(CheckOutAndShip(cartId))
         .Then([
             ExpectCausation(Appended(new OrderPlaced(cartId),
                 Appended(new OrderShipped(cartId))))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Orders/OrdersApiTests.cs#L15-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenExpectAppended' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Orders/OrdersApiTests.cs#L15-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenExpectAppended' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 After each step, the plugin waits until the async projections have processed the events the step appended, so a read right after a write sees it:
@@ -127,7 +132,7 @@ public Task AddingAProduct_ShowsItInTheCartProjection() =>
         .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))],
             ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Orders/OrdersApiTests.cs#L34-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenProjectionCatchUp' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Orders/OrdersApiTests.cs#L36-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenProjectionCatchUp' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `AppendToStream(streamId, events...)` appends events directly, as a Given step or as the When step; the [API page](api-testing.md#set-up-the-state-with-events-messages-and-time) shows it. It supports Guid and string stream ids, as the app's Marten configuration sets them.
@@ -147,7 +152,7 @@ public static class Messaging
 {
     public static readonly KafkaPlugin<string, string> Kafka =
         KafkaPlugin.Decorating().MessageTypes(typeof(OrderPlaced),
-            typeof(CartClosed), typeof(ShipOrder), typeof(OrderPaid),
+            typeof(CartConfirmed), typeof(ShipOrder), typeof(OrderPaid),
             typeof(StockChecked));
 }
 ```
@@ -173,28 +178,29 @@ public class ShopApi(KafkaBroker broker): ApiSpecification<Program>(
 <sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Fixtures/ShopApi.cs#L6-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaShopApi' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Placing an order publishes `OrderPlaced`. The app's shipping consumer reads it and publishes `ShipOrder`. The plugin waits until that consumer has read up to the end of the topic, so the test sees both messages, and the next step sees the order shipped:
+Checking out publishes `CartConfirmed` and `OrderPlaced`. The app's shipping consumer reads `OrderPlaced` and publishes `ShipOrder`. The plugin waits until that consumer has read up to the end of the topic, so the test sees both messages, and the next step sees the order shipped:
 
 <!-- snippet: KafkaCatchUp -->
 <a id='snippet-KafkaCatchUp'></a>
 ```cs
 [Fact]
-public Task PlacingAnOrder_ShipsIt() =>
+public Task CheckingOut_ShipsTheOrder() =>
     shop.Given()
-        .When(PlaceOrderToShip(cartId))
+        .When(CheckOut(cartId))
         .Then([
-            ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId)),
+            ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId),
+                new ShipOrder(cartId)),
             ExpectCausation(Published(new OrderPlaced(cartId),
                 Sent(new ShipOrder(cartId))))
         ], ct);
 
 [Fact]
-public Task AfterPlacingAnOrder_TheCartShowsItShipped() =>
-    shop.Given(PlaceOrderToShip(cartId))
+public Task AfterCheckingOut_TheCartShowsItShipped() =>
+    shop.Given(CheckOut(cartId))
         .When(GetCart(cartId))
         .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Shipping/ShippingApiTests.cs#L15-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaCatchUp' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Shipping/ShippingApiTests.cs#L15-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaCatchUp' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `PublishingTo(topic)` in the specification lets a step publish a message as another system would. In Given it builds the state that the next request reads; in When the test checks how the app reacts:
@@ -219,7 +225,7 @@ public Task PublishingAnOrder_ProducesTheShippingCommand() =>
                 Sent(new ShipOrder(cartId))))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Shipping/ShippingApiTests.cs#L35-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaPublishSetup' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Shipping/ShippingApiTests.cs#L36-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaPublishSetup' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Publish(...)` produces through the app's own producer, as JSON, with the step's trace context and the [recommended headers](#message-headers). Use `PublishingTo(topic, key)` when your app needs a Kafka key. The topic must exist: Ogooreck creates no topics.
@@ -238,10 +244,11 @@ dotnet add package Ogooreck.RabbitMQ
 public static class Messaging
 {
     public static readonly RabbitMQPlugin RabbitMQ = RabbitMQPlugin.Decorating()
-        .MessageTypes(typeof(OrderPlaced), typeof(ShipOrder));
+        .MessageTypes(
+            typeof(CartConfirmed), typeof(OrderPlaced), typeof(ShipOrder));
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Fixtures/Messaging.cs#L6-L14' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQPlugin' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Fixtures/Messaging.cs#L6-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQPlugin' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: RabbitMQShopApi -->
@@ -263,22 +270,23 @@ After each step, the plugin sends a probe through each queue the app consumes, a
 <a id='snippet-RabbitMQCatchUp'></a>
 ```cs
 [Fact]
-public Task PlacingAnOrder_ShipsIt() =>
+public Task CheckingOut_ShipsTheOrder() =>
     shop.Given()
-        .When(PlaceOrder(cartId))
+        .When(CheckOut(cartId))
         .Then([
-            ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId)),
+            ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId),
+                new ShipOrder(cartId)),
             ExpectCausation(Published(new OrderPlaced(cartId),
                 Sent(new ShipOrder(cartId))))
         ], ct);
 
 [Fact]
-public Task AfterPlacingAnOrder_TheOrderIsShipped() =>
-    shop.Given(PlaceOrder(cartId))
+public Task AfterCheckingOut_TheOrderIsShipped() =>
+    shop.Given(CheckOut(cartId))
         .When(GetOrder(cartId))
         .Then([ExpectResponse(OK, Body(new { status = "Shipped" }))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Shipping/ShippingApiTests.cs#L15-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQCatchUp' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Shipping/ShippingApiTests.cs#L15-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQCatchUp' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `PublishingTo(exchange)` lets a step publish to that exchange, with publisher confirms. The routing key is the message type's name unless you pass one:
@@ -303,7 +311,7 @@ public Task PublishingAnOrder_ProducesTheShippingCommand() =>
                 Sent(new ShipOrder(cartId))))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Shipping/ShippingApiTests.cs#L35-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQPublishSetup' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Shipping/ShippingApiTests.cs#L36-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQPublishSetup' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The exchange, the queues and their bindings must exist: Ogooreck creates none.
@@ -371,9 +379,9 @@ A plugin implements `ISpecificationPlugin`. Its `Register` method can add servic
 <!-- snippet: FakeClockPlugin -->
 <a id='snippet-FakeClockPlugin'></a>
 ```cs
-public sealed class FakeClock: ISpecificationPlugin
+public sealed class FakeClock(DateTimeOffset now): ISpecificationPlugin
 {
-    private readonly FakeTimeProvider time = new();
+    private readonly FakeTimeProvider time = new(now);
 
     public void Advance(TimeSpan by) => time.Advance(by);
 
@@ -406,9 +414,9 @@ Some apps give no way to know they're done, such as a read model that a schedule
 ```cs
 [Fact]
 public Task PlacedOrder_EventuallyShowsAsPlaced() =>
-    api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+    api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
         .When(Eventually(GetOrder(cartId)))
         .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L98-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineEventually' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L88-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineEventually' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

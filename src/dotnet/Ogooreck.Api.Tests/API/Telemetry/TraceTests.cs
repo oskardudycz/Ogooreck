@@ -6,6 +6,7 @@ using Ogooreck.API;
 using Ogooreck.Assertions;
 using Xunit;
 using static System.Net.HttpStatusCode;
+using static Ogooreck.Api.Tests.API.Telemetry.TestSpans;
 using static Ogooreck.Api.Tests.Fixtures.ShopRequests;
 using static Ogooreck.API.ApiSpecification;
 
@@ -13,15 +14,15 @@ namespace Ogooreck.Api.Tests.API.Telemetry;
 
 public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecification<Program>>
 {
-    private const string PlaceOrderSpan = "POST /carts/{id}/orders";
+    private const string CheckOutSpan = "POST /carts/{id}/checkout";
 
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
     public Task ExpectTrace_MatchesTheSpanTreeOfTheWhenRequest() =>
         api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectResponse(Created), ExpectTrace(Span(PlaceOrderSpan, Span("publish OrderPlaced")))],
+            .When(CheckOut(cartId))
+            .Then([ExpectResponse(Created), ExpectTrace(Span(CheckOutSpan, Span("publish OrderPlaced")))],
                 TestContext.Current.CancellationToken);
 
     [Fact]
@@ -29,16 +30,16 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
-                .When(PlaceOrder(cartId))
-                .Then([ExpectTrace(Span(PlaceOrderSpan, Span("publish OrderCancelled")))],
+                .When(CheckOut(cartId))
+                .Then([ExpectTrace(Span(CheckOutSpan, Span("publish OrderCancelled")))],
                     TestContext.Current.CancellationToken));
 
         Assert.StartsWith(
-            $"When request POST /carts/{cartId}/orders: ExpectTrace(Span({PlaceOrderSpan}, Span(publish OrderCancelled))): No span 'publish OrderCancelled' below '{PlaceOrderSpan}'.",
+            $"Given:{Environment.NewLine}  1. request POST /carts/{cartId}/products{Environment.NewLine}When request POST /carts/{cartId}/checkout: ExpectTrace(Span({CheckOutSpan}, Span(publish OrderCancelled))): No span 'publish OrderCancelled' below '{CheckOutSpan}'.",
             error.Message);
         Assert.Contains("Finished spans of the test:", error.Message);
         Assert.Contains($"  POST /carts/{{id}}/products (trace ", error.Message);
-        Assert.Contains($"  {PlaceOrderSpan} (trace ", error.Message);
+        Assert.Contains($"  {CheckOutSpan} (trace ", error.Message);
         Assert.Contains("  publish OrderPlaced (trace ", error.Message);
     }
 
@@ -46,20 +47,20 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     public async Task ExpectTrace_MatchesSpanAttributes()
     {
         await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectTrace(Span(PlaceOrderSpan, new Dictionary<string, string> { ["cart.id"] = cartId.ToString() }))],
+            .When(CheckOut(cartId))
+            .Then([ExpectTrace(Span(CheckOutSpan, new Dictionary<string, string> { ["cart.id"] = cartId.ToString() }))],
                 TestContext.Current.CancellationToken);
 
         var secondCartId = Guid.NewGuid();
         var otherCartId = Guid.NewGuid();
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(secondCartId, "socks"))
-                .When(PlaceOrder(secondCartId))
-                .Then([ExpectTrace(Span(PlaceOrderSpan, new Dictionary<string, string> { ["cart.id"] = otherCartId.ToString() }))],
+                .When(CheckOut(secondCartId))
+                .Then([ExpectTrace(Span(CheckOutSpan, new Dictionary<string, string> { ["cart.id"] = otherCartId.ToString() }))],
                     TestContext.Current.CancellationToken));
 
         Assert.Contains(
-            $"No span '{PlaceOrderSpan}' with attributes {{cart.id={otherCartId}}}, the spans of that name have [{{cart.closed=true, cart.id={secondCartId}, cart.total=7.5,",
+            $"No span '{CheckOutSpan}' with attributes {{cart.id={otherCartId}}}, the spans of that name have [{{cart.closed=true, cart.id={secondCartId}, cart.total=7.5,",
             error.Message);
     }
 
@@ -68,19 +69,19 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     {
         var spec = api;
         var otherCartId = Guid.NewGuid();
-        var expected = ExpectTrace(Span(PlaceOrderSpan, Span("publish OrderPlaced")));
+        var expected = ExpectTrace(Span(CheckOutSpan, Span("publish OrderPlaced")));
 
         var otherTest = spec.Given(AddProduct(otherCartId, "socks"))
-            .When(PlaceOrder(otherCartId))
+            .When(CheckOut(otherCartId))
             .Then([ExpectResponse(Created), expected], TestContext.Current.CancellationToken);
-        var thisTest = spec.Given(AddProduct(cartId, "socks"), ConfirmCart(cartId))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectError(Conflict), expected], TestContext.Current.CancellationToken);
+        var thisTest = spec.Given()
+            .When(CheckOut(cartId))
+            .Then([ExpectError(NotFound), expected], TestContext.Current.CancellationToken);
 
         await otherTest;
         var error = await Assert.ThrowsAsync<AssertionException>(() => thisTest);
-        Assert.Contains($"When request POST /carts/{cartId}/orders: ExpectTrace(", error.Message);
-        Assert.Contains($"No span 'publish OrderPlaced' below '{PlaceOrderSpan}'", error.Message);
+        Assert.Contains($"When request POST /carts/{cartId}/checkout: ExpectTrace(", error.Message);
+        Assert.Contains($"No span 'publish OrderPlaced' below '{CheckOutSpan}'", error.Message);
     }
 
     [Fact]
@@ -94,10 +95,10 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
         }));
 
         await spec.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
                 ExpectResponse(Created),
-                ExpectTrace(Span(PlaceOrderSpan, Span("publish OrderPlaced", Span("handle OrderPlaced"))))
+                ExpectTrace(Span(CheckOutSpan, Span("publish OrderPlaced", Span("handle OrderPlaced"))))
             ], TestContext.Current.CancellationToken);
     }
 
@@ -110,8 +111,8 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
         {
             var spec = api;
             await spec.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
-                .When(PlaceOrder(cartId))
-                .Then([ExpectTrace(Span(PlaceOrderSpan,
+                .When(CheckOut(cartId))
+                .Then([ExpectTrace(Span(CheckOutSpan,
                         new Dictionary<string, string> { ["cart.closed"] = "true", ["cart.total"] = "57.4" }))],
                     TestContext.Current.CancellationToken);
         }
@@ -126,32 +127,32 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     public async Task ExpectTrace_MatchesSiblingsAndSpansFurtherBelow()
     {
         await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectTrace(Span(PlaceOrderSpan, Span("publish OrderPlaced"), Span("handle OrderPlaced")))],
+            .When(CheckOut(cartId))
+            .Then([ExpectTrace(Span(CheckOutSpan, Span("publish OrderPlaced"), Span("handle OrderPlaced")))],
                 TestContext.Current.CancellationToken);
     }
 
     [Theory]
     [InlineData("missing", "No span 'missing'")]
-    [InlineData("wrongAttributes", "No span 'POST /carts/{id}/orders' with attributes {cart.id=other}, the spans of that name have [{cart.closed=true,")]
-    [InlineData("childNotBelow", "No span 'POST /carts/{id}/orders' below 'publish OrderPlaced'")]
-    [InlineData("childWithWrongAttributes", "No span 'publish OrderPlaced' with attributes {messaging.message.id=other} below 'POST /carts/{id}/orders', the spans of that name have [{messaging.message.correlation_id=")]
-    [InlineData("mismatchDeeperDown", "No span 'POST /carts/{id}/orders' below 'publish OrderPlaced'")]
+    [InlineData("wrongAttributes", "No span 'POST /carts/{id}/checkout' with attributes {cart.id=other}, the spans of that name have [{cart.closed=true,")]
+    [InlineData("childNotBelow", "No span 'POST /carts/{id}/checkout' below 'publish OrderPlaced'")]
+    [InlineData("childWithWrongAttributes", "No span 'publish OrderPlaced' with attributes {messaging.message.id=other} below 'POST /carts/{id}/checkout', the spans of that name have [{messaging.message.correlation_id=")]
+    [InlineData("mismatchDeeperDown", "No span 'POST /carts/{id}/checkout' below 'publish OrderPlaced'")]
     public async Task ExpectTrace_FailsWithTheFirstRuleTheTreeBreaks(string tree, string mismatch)
     {
         var expected = tree switch
         {
             "missing" => Span("missing"),
-            "wrongAttributes" => Span(PlaceOrderSpan, new Dictionary<string, string> { ["cart.id"] = "other" }),
-            "childNotBelow" => Span("publish OrderPlaced", Span(PlaceOrderSpan)),
-            "childWithWrongAttributes" => Span(PlaceOrderSpan,
+            "wrongAttributes" => Span(CheckOutSpan, new Dictionary<string, string> { ["cart.id"] = "other" }),
+            "childNotBelow" => Span("publish OrderPlaced", Span(CheckOutSpan)),
+            "childWithWrongAttributes" => Span(CheckOutSpan,
                 Span("publish OrderPlaced", new Dictionary<string, string> { ["messaging.message.id"] = "other" })),
-            _ => Span(PlaceOrderSpan, Span("publish OrderPlaced", Span(PlaceOrderSpan)))
+            _ => Span(CheckOutSpan, Span("publish OrderPlaced", Span(CheckOutSpan)))
         };
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
-                .When(PlaceOrder(cartId))
+                .When(CheckOut(cartId))
                 .Then([ExpectTrace(expected)], TestContext.Current.CancellationToken));
 
         Assert.Contains($"ExpectTrace({expected}): {mismatch}", error.Message);
@@ -191,9 +192,9 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     [Fact]
     public async Task SpansOfGivenSteps_CountForExpectTrace()
     {
-        await api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+        await api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(GetCart(cartId))
-            .Then([ExpectTrace(Span(PlaceOrderSpan, Span("publish OrderPlaced")))], TestContext.Current.CancellationToken);
+            .Then([ExpectTrace(Span(CheckOutSpan, Span("publish OrderPlaced")))], TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -296,29 +297,6 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
                 return Task.CompletedTask;
             }))
             .Then([], TestContext.Current.CancellationToken);
-    }
-
-    private static readonly ActivitySource Work = new("Ogooreck.Api.Tests.Work");
-
-    private static Activity StartOpen(string name, string traceparent)
-    {
-        var previous = Activity.Current;
-        var activity = Work.StartActivity(name, ActivityKind.Internal, traceparent)!;
-        Activity.Current = previous;
-        return activity;
-    }
-
-    private sealed class ActivityHolder: IDisposable
-    {
-        private readonly List<Activity> activities = [];
-
-        public void Add(Activity activity) => activities.Add(activity);
-
-        public void Dispose()
-        {
-            foreach (var activity in activities)
-                activity.Stop();
-        }
     }
 
     private sealed class OwnSource: ITelemetrySource

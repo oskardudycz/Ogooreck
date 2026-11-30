@@ -53,7 +53,7 @@ app.MapPost("/carts/{id}/products", (Guid id, ProductRequest request) =>
     return Results.Ok();
 });
 
-app.MapPost("/carts/{id}/orders", async (Guid id, IServiceProvider services) =>
+app.MapPost("/carts/{id}/checkout", async (Guid id, IServiceProvider services) =>
 {
     var products = carts.GetValueOrDefault(id) ?? [];
     var total = products.Sum(product => prices.GetValueOrDefault(product));
@@ -75,7 +75,7 @@ app.MapPost("/carts/{id}/orders", async (Guid id, IServiceProvider services) =>
             Guid.NewGuid().ToString(), placedId, placedId, activity));
     }
 
-    return Results.Created($"/carts/{id}/orders", new { cartId = id, total });
+    return Results.Created($"/orders/{id}", new { cartId = id, total });
 });
 
 app.Run();

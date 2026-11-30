@@ -77,10 +77,10 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
         await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(PlaceOrder(cartId)).Then([], ct));
+            shop.Given().When(CheckOut(cartId)).Then([], ct));
 
         Assert.StartsWith(
-            $"When request POST /carts/{cartId}/orders: Marten projection OrderStatus:All failed on OrderPlaced {Json}: Failure to apply event #1",
+            $"When request POST /carts/{cartId}/checkout: Marten projection OrderStatus:All failed on OrderPlaced {Json}: Failure to apply event #2",
             error.Message);
     }
 
@@ -90,7 +90,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
         await using var app = WithFailingProjection(skipApplyErrors: false);
         await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
 
-        await shop.Given().When(PlaceOrder(cartId)).Then([
+        await shop.Given().When(CheckOut(cartId)).Then([
             ExpectResponse(NoContent),
             EventStore.Marten.ExpectProjectionFailure<OrderStatus>(new OrderPlaced(cartId)),
             EventStore.Marten.ExpectConsumerFailure(new OrderPlaced(cartId))
@@ -116,14 +116,14 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
         await using var app = WithFailingProjection(skipApplyErrors: true);
         await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
 
-        await shop.Given(PlaceOrder(cartId)).When(GetCart(cartId)).Then([ExpectResponse(NotFound)], ct);
+        await shop.Given(CheckOut(cartId)).When(GetCart(cartId)).Then([ExpectResponse(NotFound)], ct);
 
         var skipped = stopped.Where(span => span.DisplayName == "catch-up")
             .Select(span => span.GetTagItem("ogooreck.catch_up.skipped"))
             .OfType<string[]>()
             .SelectMany(items => items)
             .Single(item => item.Contains(cartId.ToString()));
-        Assert.StartsWith($"Marten projection OrderStatus:All skipped OrderPlaced {Json}: Failure to apply event #1", skipped);
+        Assert.StartsWith($"Marten projection OrderStatus:All skipped OrderPlaced {Json}: Failure to apply event #2", skipped);
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
         await using var app = WithFailingProjection(skipApplyErrors: true);
         await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
 
-        await shop.Given().When(PlaceOrder(cartId)).Then([
+        await shop.Given().When(CheckOut(cartId)).Then([
             EventStore.Marten.ExpectProjectionSkipped<OrderStatus>(new OrderPlaced(cartId)),
             EventStore.Marten.ExpectConsumerSkip(new OrderPlaced(cartId))
         ], ct);

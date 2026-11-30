@@ -13,7 +13,7 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
     private readonly ApiSpecification<Program> api;
     private readonly Guid cartId = Guid.NewGuid();
     private readonly TestStep[] cartWithTwoProducts;
-    private readonly TestStep[] confirmedCart;
+    private readonly TestStep[] checkedOutCart;
     private readonly CancellationToken ct =
         TestContext.Current.CancellationToken;
 
@@ -25,15 +25,15 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
             AddProduct(cartId, "socks"),
             AddProduct(cartId, "shoes")
         ];
-        confirmedCart = Scenario(cartWithTwoProducts,
-            ConfirmCart(cartId, version: 2));
+        checkedOutCart = Scenario(cartWithTwoProducts,
+            CheckOut(cartId, version: 2));
     }
 
     [Fact]
-    public Task ConfirmingACart_ClosesIt() =>
+    public Task CheckingOut_PlacesTheOrder() =>
         api.Given(cartWithTwoProducts)
-            .When(ConfirmCart(cartId, version: 2))
-            .Then([ExpectResponse(NoContent)], ct);
+            .When(CheckOut(cartId, version: 2))
+            .Then([ExpectResponse(Created)], ct);
 
     [Fact]
     public Task RemovingAProduct_LeavesTheOtherProduct() =>
@@ -44,9 +44,9 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
                 Body(new { products = new[] { "shoes" } }))], ct);
 
     [Fact]
-    public Task PlacingAnOrder_ForAConfirmedCart_IsAConflict() =>
-        api.Given(confirmedCart)
-            .When(PlaceOrder(cartId))
+    public Task CheckingOut_ACheckedOutCart_IsAConflict() =>
+        api.Given(checkedOutCart)
+            .When(CheckOut(cartId))
             .Then([ExpectError(Conflict,
                 new { title = "Cart already closed" })], ct);
 }

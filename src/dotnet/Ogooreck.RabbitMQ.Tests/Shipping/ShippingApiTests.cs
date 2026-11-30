@@ -15,18 +15,19 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
     #region RabbitMQCatchUp
 
     [Fact]
-    public Task PlacingAnOrder_ShipsIt() =>
+    public Task CheckingOut_ShipsTheOrder() =>
         shop.Given()
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
-                ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId)),
+                ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId),
+                    new ShipOrder(cartId)),
                 ExpectCausation(Published(new OrderPlaced(cartId),
                     Sent(new ShipOrder(cartId))))
             ], ct);
 
     [Fact]
-    public Task AfterPlacingAnOrder_TheOrderIsShipped() =>
-        shop.Given(PlaceOrder(cartId))
+    public Task AfterCheckingOut_TheOrderIsShipped() =>
+        shop.Given(CheckOut(cartId))
             .When(GetOrder(cartId))
             .Then([ExpectResponse(OK, Body(new { status = "Shipped" }))], ct);
 

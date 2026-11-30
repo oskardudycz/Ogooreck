@@ -52,7 +52,7 @@ public class StuckRebalanceTests(KafkaBroker broker): IAsyncDisposable
         var services = new AppServicesPlugin();
         var blocked = Track(new KafkaApi(broker, group with { BlockHandler = true },
             Messaging.Kafka.CatchingUpWith(_ => Task.CompletedTask), services));
-        await blocked.Given().When(PlaceOrderToShip(cartId)).Then([ExpectResponse(NoContent)], ct);
+        await blocked.Given().When(CheckOut(cartId)).Then([ExpectResponse(NoContent)], ct);
         var faults = services.Services.GetRequiredService<ShippingFaults>();
         await faults.HandlerBlocked.WaitAsync(ct);
         return group;

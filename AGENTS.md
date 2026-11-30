@@ -143,13 +143,21 @@ Writing the comment also tells you something about the API. A member you can't d
 
 Shared skills live in `.agents/skills/<name>/SKILL.md`. That file is the canonical body, so edit the skill there.
 
-Codex and OpenCode read `.agents/skills/` directly. Claude Code reads skills from `.claude/skills/<name>/SKILL.md` and loads one by itself when its description fits the task. A skill that agents must follow without being asked, such as `ogooreck-api-tests`, gets a thin pointer there; the others get a pointer in `.claude/commands/<name>.md`, which runs as a `/name` command. OpenCode also gets a pointer in `.opencode/commands/<name>.md`, which exposes the skill as a `/name` slash command.
+Codex and OpenCode read `.agents/skills/` directly. Claude Code lists the skills in `.claude/skills/<name>/SKILL.md` with their descriptions, and the agent decides whether to load one; nothing loads it by itself. A skill that agents must follow without being asked, such as `ogooreck-tests`, gets a thin pointer there; the others get a pointer in `.claude/commands/<name>.md`, which runs as a `/name` command. OpenCode also gets a pointer in `.opencode/commands/<name>.md`, which exposes the skill as a `/name` slash command.
 
 When adding a skill, write the body in `.agents/skills/` with `name` and `description` in the front matter, then add both pointer files.
 
-The `ogooreck-api-tests` skill ships in the Ogooreck package, so its body is `src/dotnet/Ogooreck/skills/ogooreck-api-tests/SKILL.source.md`, which the build turns into `SKILL.md` next to it. `.agents/skills/ogooreck-api-tests/SKILL.md`, `.claude/skills/ogooreck-api-tests/SKILL.md` and `.opencode/commands/ogooreck-api-tests.md` only point to it. Follow that skill whenever you write or fix an Ogooreck test in this repository, the samples included.
+The `ogooreck-tests` skill ships in the Ogooreck package, so its body is `src/dotnet/Ogooreck/skills/ogooreck-tests/SKILL.source.md`, which the build turns into `SKILL.md` next to it. `.agents/skills/ogooreck-tests/SKILL.md`, `.claude/skills/ogooreck-tests/SKILL.md` and `.opencode/commands/ogooreck-tests.md` only point to it. Follow that skill whenever you write or fix an Ogooreck test in this repository, the samples included.
 
 See `.agents/README.md` for how skills and the change-check hooks work. Run the hook tests from the repository root with `node --test .agents/hooks/*.spec.ts .opencode/plugins/*.spec.ts`.
+
+### Before changing a test
+
+Load the `ogooreck-tests` skill before you change a file in a `*.Tests` project or an `Ogooreck.Sample.*` app. This includes renames, find-and-replace and scripted edits across many tests, and changes to app behaviour that tests cover. After the change, read each changed test against the skill:
+
+- Given builds all the state the When needs. An empty `Given()` is only for the initial state, never for a run that relies on an earlier run.
+- The test has one When, and it's a scenario the app allows.
+- Then checks exactly what the When caused.
 
 ## Verification
 

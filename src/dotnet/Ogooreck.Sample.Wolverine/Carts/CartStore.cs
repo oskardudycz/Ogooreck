@@ -31,7 +31,12 @@ public class CartStore(TimeProvider clock, IServiceProvider services)
     }
 
     public IReadOnlyList<string> Products(Guid cartId) =>
-        Get(cartId) is ShoppingCart.Open(var products) ? products : [];
+        Get(cartId) switch
+        {
+            ShoppingCart.Open(var products) => products,
+            ShoppingCart.Confirmed(var products) => products,
+            _ => []
+        };
 
     public static OrderPlaced OrderFor(Guid cartId, IReadOnlyList<string> products) =>
         new(cartId) { Total = products.Sum(PriceList.Of), Products = products };

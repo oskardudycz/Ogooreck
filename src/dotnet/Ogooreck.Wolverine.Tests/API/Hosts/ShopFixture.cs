@@ -6,7 +6,7 @@ namespace Ogooreck.Wolverine.Tests.API.Hosts;
 public sealed class ShopFixture: IAsyncDisposable
 {
     public ShopFixture() =>
-        Spec = ApiSpecification.For<Program>().Use(Messaging.Wolverine).Use(new SampleApp());
+        Spec = ApiSpecification.For<Program>().Use(Messaging.Wolverine).Use(new FakeClock(ShopApi.Now)).Use(new SampleApp());
 
     public ApiSpecification<Program> Spec { get; }
 

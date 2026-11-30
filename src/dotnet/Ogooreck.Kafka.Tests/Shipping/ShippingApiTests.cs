@@ -15,18 +15,19 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
     #region KafkaCatchUp
 
     [Fact]
-    public Task PlacingAnOrder_ShipsIt() =>
+    public Task CheckingOut_ShipsTheOrder() =>
         shop.Given()
-            .When(PlaceOrderToShip(cartId))
+            .When(CheckOut(cartId))
             .Then([
-                ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId)),
+                ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId),
+                    new ShipOrder(cartId)),
                 ExpectCausation(Published(new OrderPlaced(cartId),
                     Sent(new ShipOrder(cartId))))
             ], ct);
 
     [Fact]
-    public Task AfterPlacingAnOrder_TheCartShowsItShipped() =>
-        shop.Given(PlaceOrderToShip(cartId))
+    public Task AfterCheckingOut_TheCartShowsItShipped() =>
+        shop.Given(CheckOut(cartId))
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
 

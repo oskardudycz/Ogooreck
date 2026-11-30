@@ -26,9 +26,12 @@ public class RecordingTests(AppApi api, BareApp app)
             .When(Request(async (client, ctx) =>
             {
                 Messaging.Wolverine.Published.Add(extra);
-                return await client.PostAsync($"/carts/{cartId}/orders", null, TestContext.Current.CancellationToken);
+                return await client.PostAsync($"/carts/{cartId}/checkout", null, TestContext.Current.CancellationToken);
             }))
-            .Then([ExpectPublishedIn(Messaging.Wolverine.Published, new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
+            .Then([
+                ExpectPublishedIn(Messaging.Wolverine.Published, new CartConfirmed(cartId, ShopApi.Now),
+                    new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
+            ],
                 TestContext.Current.CancellationToken);
 
         Assert.Null(extra.ParentId);

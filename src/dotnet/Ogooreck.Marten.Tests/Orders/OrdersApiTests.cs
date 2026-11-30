@@ -15,15 +15,17 @@ public class OrdersApiTests(ShopApi shop): IClassFixture<ShopApi>
     #region MartenExpectAppended
 
     [Fact]
-    public Task PlacingAnOrder_AppendsOrderPlaced() =>
+    public Task CheckingOut_ConfirmsTheCartAndPlacesTheOrder() =>
         shop.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectAppended(new OrderPlaced(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([
+                ExpectAppended(new CartConfirmed(cartId), new OrderPlaced(cartId))
+            ], ct);
 
     [Fact]
-    public Task ShippingAnOrder_AppendsOrderShipped_CausedByOrderPlaced() =>
+    public Task CheckingOutAndShipping_AppendsOrderShipped_CausedByOrderPlaced() =>
         shop.Given()
-            .When(ShipOrder(cartId))
+            .When(CheckOutAndShip(cartId))
             .Then([
                 ExpectCausation(Appended(new OrderPlaced(cartId),
                     Appended(new OrderShipped(cartId))))

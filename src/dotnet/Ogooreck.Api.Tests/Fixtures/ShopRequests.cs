@@ -22,11 +22,15 @@ public static class ShopRequests
         Request(client => client.GetAsync($"/carts/{cartId}",
             TestContext.Current.CancellationToken));
 
-    public static TestStep ConfirmCart(Guid cartId, long version) =>
+    public static TestStep CheckOut(Guid cartId) =>
+        Request(client => client.PostAsync($"/carts/{cartId}/checkout", null,
+            TestContext.Current.CancellationToken));
+
+    public static TestStep CheckOut(Guid cartId, long version) =>
         Request(client =>
         {
-            var request = new HttpRequestMessage(HttpMethod.Put,
-                $"/carts/{cartId}/confirmation");
+            var request = new HttpRequestMessage(HttpMethod.Post,
+                $"/carts/{cartId}/checkout");
             request.Headers.IfMatch.Add(
                 EntityTagHeaderValue.Parse(WeakETag(version)));
             return client.SendAsync(request,
@@ -45,22 +49,15 @@ public static class ShopRequests
                 TestContext.Current.CancellationToken);
         });
 
-    public static TestStep PlaceOrder(Guid cartId) =>
-        Request(client => client.PostAsync($"/carts/{cartId}/orders", null,
-            TestContext.Current.CancellationToken));
-
     #endregion
-
-    public static TestStep ConfirmCart(Guid cartId) =>
-        Request(client => client.PutAsync($"/carts/{cartId}/confirmation", null, TestContext.Current.CancellationToken));
 
     public static TestStep GetCartSummary(Guid cartId) =>
         Request(client => client.GetAsync($"/carts/{cartId}/summary", TestContext.Current.CancellationToken));
 
-    public static TestStep PlaceOrder(Guid cartId, string correlationId) =>
+    public static TestStep CheckOut(Guid cartId, string correlationId) =>
         Request(client =>
         {
-            var request = new HttpRequestMessage(HttpMethod.Post, $"/carts/{cartId}/orders");
+            var request = new HttpRequestMessage(HttpMethod.Post, $"/carts/{cartId}/checkout");
             request.Headers.Add("X-Correlation-Id", correlationId);
             return client.SendAsync(request, TestContext.Current.CancellationToken);
         });
@@ -71,8 +68,8 @@ public static class ShopRequests
     public static TestStep GetOrderExport(Guid orderId) =>
         Request(client => client.GetAsync($"/orders/{orderId}/export", TestContext.Current.CancellationToken));
 
-    public static TestStep CheckOut(Guid cartId) =>
-        Request(client => client.PostAsync($"/carts/{cartId}/checkout", null, TestContext.Current.CancellationToken));
+    public static TestStep GetCartOrder(Guid cartId) =>
+        Request(client => client.GetAsync($"/carts/{cartId}/order", TestContext.Current.CancellationToken));
 
     public static TestStep GetOrder(Guid orderId) =>
         Request(client => client.GetAsync($"/orders/{orderId}", TestContext.Current.CancellationToken));

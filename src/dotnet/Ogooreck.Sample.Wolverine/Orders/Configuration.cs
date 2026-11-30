@@ -1,4 +1,3 @@
-using Ogooreck.Sample.Wolverine.Carts;
 using Ogooreck.Sample.Wolverine.Events;
 using Ogooreck.Sample.Wolverine.Orders.GettingOrder;
 using Ogooreck.Sample.Wolverine.Orders.Holding;
@@ -13,17 +12,6 @@ public static class Configuration
 
     public static IEndpointRouteBuilder MapOrders(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/carts/{cartId:guid}/orders", async (Guid cartId, CartStore carts, OrderViews orders, IMessageBus bus) =>
-        {
-            var products = carts.Products(cartId);
-            if (products.Count == 0)
-                return Results.Problem(title: "Cart is empty", statusCode: StatusCodes.Status400BadRequest);
-
-            await bus.PublishAsync(CartStore.OrderFor(cartId, products));
-            orders.Placed(cartId);
-            return Results.Created($"/orders/{cartId}", null);
-        });
-
         app.MapGet("/orders/{id}", async (Guid id, OrderViews orders, IMessageBus bus) =>
         {
             var view = orders.Read(id);

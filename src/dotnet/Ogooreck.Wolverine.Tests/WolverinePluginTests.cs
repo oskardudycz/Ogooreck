@@ -120,7 +120,7 @@ public class WolverinePluginTests
     [Fact]
     public async Task wolverinePluginAndAUserClockPlugin_compose_cartExpiresAfterTheClockAdvances()
     {
-        var clock = new FakeClock();
+        var clock = new FakeClock(ShopApi.Now);
         await using var spec = For<Program>().Use(Messaging.Wolverine).Use(clock);
 
         await spec.Given(AddProduct(cartId, "socks"))
@@ -192,7 +192,7 @@ public class WolverinePluginTests
         await using var spec = For<Program>().Use(plain).Use(plain.MessageTypes(typeof(OrderPlaced)));
 
         await spec.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([ExpectPublishedIn(plain.Published, new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })], Ct);
     }
 
@@ -200,11 +200,14 @@ public class WolverinePluginTests
     public async Task wolverinePluginWithoutOptions_recordsEveryMessageTheAppPublishes()
     {
         var plain = new WolverinePlugin();
-        await using var spec = For<Program>().Use(plain);
+        await using var spec = For<Program>().Use(plain).Use(new FakeClock(ShopApi.Now));
 
         await spec.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublishedIn(plain.Published, new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })], Ct);
+            .When(CheckOut(cartId))
+            .Then([
+                ExpectPublishedIn(plain.Published, new CartConfirmed(cartId, ShopApi.Now),
+                    new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
+            ], Ct);
     }
 
     [Fact]

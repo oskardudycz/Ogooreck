@@ -8,8 +8,6 @@ public record ProductRemoved(Guid CartId, string Product, DateTimeOffset Removed
 
 public record CartConfirmed(Guid CartId, DateTimeOffset ConfirmedAt): CartEvent;
 
-public record CartClosed(Guid CartId);
-
 public record CartExpired(Guid CartId);
 
 public record LateArrived(Guid CartId);

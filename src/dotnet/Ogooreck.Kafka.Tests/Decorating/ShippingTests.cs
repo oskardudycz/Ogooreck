@@ -16,14 +16,14 @@ public class ShippingTests(KafkaBroker broker)
     public async Task ExactCheckPasses_AfterTheConsumerShipsTheOrder()
     {
         await broker.App.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
     public async Task TheNextStep_SeesTheOrderShipped_WithoutEventually()
     {
-        await broker.App.Given(PlaceOrderToShip(cartId))
+        await broker.App.Given(CheckOut(cartId))
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
     }
@@ -34,9 +34,16 @@ public class ShippingTests(KafkaBroker broker)
         broker.Faults.FailFirstTryOf(cartId);
 
         await broker.App.Given()
-            .When(PlaceOrderToShip(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
-        await broker.App.Given()
+            .When(CheckOut(cartId))
+            .Then([ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task RetryInsideTheLoop_TheNextStepSeesTheOrderShipped()
+    {
+        broker.Faults.FailFirstTryOf(cartId);
+
+        await broker.App.Given(CheckOut(cartId))
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
     }
@@ -44,22 +51,26 @@ public class ShippingTests(KafkaBroker broker)
     [Fact]
     public async Task SlowHandlerWithQueuedMessages_ExactCheckStillPasses()
     {
+        var otherCartId = Guid.NewGuid();
         broker.Faults.HoldShippingOf(cartId);
+        broker.Faults.HoldShippingOf(otherCartId);
         await using var shop = broker.App.With(spec => spec.CatchUp(async (step, token) =>
         {
             await step(token);
             broker.Faults.ReleaseShippingOf(cartId);
+            broker.Faults.ReleaseShippingOf(otherCartId);
         }));
 
         await shop.Given()
             .When(Request(async client =>
             {
-                await client.PostAsync($"/carts/{cartId}/placed-orders", null, ct);
-                return await client.PostAsync($"/carts/{cartId}/placed-orders", null, ct);
+                await client.PostAsync($"/carts/{cartId}/checkout", null, ct);
+                return await client.PostAsync($"/carts/{otherCartId}/checkout", null, ct);
             }))
             .Then([
-                ExpectPublished(new OrderPlaced(cartId), new OrderPlaced(cartId),
-                    new ShipOrder(cartId), new ShipOrder(cartId))
+                ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId),
+                    new CartConfirmed(otherCartId), new OrderPlaced(otherCartId),
+                    new ShipOrder(cartId), new ShipOrder(otherCartId))
             ], ct);
     }
 }

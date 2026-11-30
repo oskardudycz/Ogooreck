@@ -39,18 +39,18 @@ public class CartsApiTests(ApiSpecification<Program> api)
 
     #endregion
 
-    #region ApiPutWithIfMatch
+    #region ApiIfMatch
 
     [Fact]
-    public Task ConfirmingACart_WithItsVersion_ConfirmsIt() =>
+    public Task CheckingOut_WithTheCartsVersion_PlacesTheOrder() =>
         api.Given(AddProduct(cartId, "socks"))
-            .When(ConfirmCart(cartId, version: 1))
-            .Then([ExpectResponse(NoContent)], ct);
+            .When(CheckOut(cartId, version: 1))
+            .Then([ExpectResponse(Created)], ct);
 
     [Fact]
-    public Task ConfirmingACart_WithAnOutdatedVersion_IsRejected() =>
+    public Task CheckingOut_WithAnOutdatedVersion_IsRejected() =>
         api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
-            .When(ConfirmCart(cartId, version: 1))
+            .When(CheckOut(cartId, version: 1))
             .Then([ExpectError(PreconditionFailed)], ct);
 
     #endregion
@@ -72,9 +72,9 @@ public class CartsApiTests(ApiSpecification<Program> api)
     #region ApiPostCreated
 
     [Fact]
-    public Task PlacingAnOrder_RespondsWithTheOrderAndItsLocation() =>
+    public Task CheckingOut_RespondsWithTheOrderAndItsLocation() =>
         api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
                 ExpectResponse(Created,
                     Location($"/orders/{cartId}"),
@@ -103,7 +103,7 @@ public class CartsApiTests(ApiSpecification<Program> api)
 
     [Fact]
     public Task OrderPage_ShowsThatTheOrderWasPlaced() =>
-        api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+        api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(GetOrderPage(cartId))
             .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
 
@@ -112,11 +112,11 @@ public class CartsApiTests(ApiSpecification<Program> api)
     #region ApiTrace
 
     [Fact]
-    public Task PlacingAnOrder_PublishesAndHandlesOrderPlaced() =>
+    public Task CheckingOut_PublishesAndHandlesOrderPlaced() =>
         api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
-                ExpectTrace(Span("POST /carts/{id}/orders",
+                ExpectTrace(Span("POST /carts/{id}/checkout",
                     Span("publish OrderPlaced",
                         Span("handle OrderPlaced"))))
             ], ct);
@@ -126,9 +126,9 @@ public class CartsApiTests(ApiSpecification<Program> api)
     #region ApiMetric
 
     [Fact]
-    public Task PlacingAnOrder_CountsAWebOrder() =>
+    public Task CheckingOut_CountsAWebOrder() =>
         api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
                 ExpectMetric("orders.placed",
                     new Dictionary<string, string>

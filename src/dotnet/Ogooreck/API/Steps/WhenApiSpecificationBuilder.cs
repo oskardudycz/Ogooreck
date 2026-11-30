@@ -72,20 +72,37 @@ public sealed class WhenApiSpecificationBuilder
         ThrowIfCancelledBefore(firstPhase, ct);
         var started = await Before(run, $"{firstPhase} {firstStep.Kind}", ct);
 
+        var scenario = new List<string>();
         if (given.Length > 0)
         {
             using var givenSpan = Diagnostics.Start("Given", null, run);
             for (var index = 0; index < given.Length; index++)
             {
                 var step = given[index];
-                var (response, where, _, _) = await Run(step, $"Given step {index + 1}", started, responses, telemetry, [], _ => false, _ => [], givenSpan, ct);
+                var phase = $"Given step {index + 1}";
+                var (response, where, _, _) = await Run(step, phase, started, responses, telemetry, [], _ => false, _ => [], givenSpan, ct);
 
                 if (response is not null && !step.MayFail && (int)response.StatusCode >= 400)
                     throw new AssertionException(
                         $"{where} failed with {ApiSpecification.Describe(response.StatusCode)}, but a Given request must succeed; wrap it in Attempt(...) if it may fail. Body: {await response.Content.ReadAsStringAsync(ct)}");
+                scenario.Add($"  {index + 1}. {where[(phase.Length + 1)..]}");
             }
         }
 
+        try
+        {
+            await WhenThen(expectations, run, started, responses, telemetry, ct);
+        }
+        catch (AssertionException failure) when (scenario.Count > 0)
+        {
+            var message = string.Join(Environment.NewLine, ["Given:", .. scenario, failure.Message]);
+            throw failure.InnerException is { } cause ? new AssertionException(message, cause) : new AssertionException(message);
+        }
+    }
+
+    private async Task WhenThen(Expectation[] expectations, Diagnostics run, StartedHost started,
+        List<HttpResponseMessage> responses, TestTelemetry telemetry, CancellationToken ct)
+    {
         await telemetry.TakeBaseline(ct);
 
         var eventually = when is EventuallyStep;

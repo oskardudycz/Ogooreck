@@ -25,8 +25,8 @@ public class PublishedMessagesTests(KafkaBroker broker)
         var shop = broker.PublishOnly;
 
         await shop.Given()
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublishedIn(broker.Consuming.Published, new OrderPlaced(cartId))], ct);
+            .When(CheckOutOrderingLater(cartId))
+            .Then([ExpectPublishedIn(broker.Consuming.Published, new CartConfirmed(cartId))], ct);
 
         HeldMessages.Release(cartId);
     }
@@ -37,7 +37,7 @@ public class PublishedMessagesTests(KafkaBroker broker)
         var shop = broker.PublishOnly;
 
         await shop.Given()
-            .When(CheckOut(cartId))
+            .When(CheckOutAndShip(cartId))
             .Then([ExpectPublishedIn(broker.Consuming.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
@@ -49,14 +49,14 @@ public class PublishedMessagesTests(KafkaBroker broker)
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             shop.Given()
-                .When(CheckOut(cartId))
+                .When(CheckOutAndShip(cartId))
                 .Then([
-                    ExpectPublishedIn(broker.Consuming.Published, new OrderPlaced(cartId), new CartClosed(cartId), new ShipOrder(cartId)),
+                    ExpectPublishedIn(broker.Consuming.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId)),
                     LetTheDeadlinePass(clock),
-                    ExpectPublishedIn(broker.Consuming.Published, new CartClosed(cartId), new OrderPlaced(cartId))
+                    ExpectPublishedIn(broker.Consuming.Published, new OrderPlaced(cartId), new CartConfirmed(cartId))
                 ], ct));
 
-        Assert.Contains("1 of 2 expected messages arrived in order; message 2 (OrderPlaced) did not arrive", error.Message);
+        Assert.Contains("1 of 2 expected messages arrived in order; message 2 (CartConfirmed) did not arrive", error.Message);
     }
 
     [Fact]
@@ -67,15 +67,15 @@ public class PublishedMessagesTests(KafkaBroker broker)
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             shop.Given()
-                .When(CheckOut(cartId))
+                .When(CheckOutAndShip(cartId))
                 .Then([
-                    ExpectPublishedIn(broker.Consuming.Published, new OrderPlaced(cartId), new CartClosed(cartId), new ShipOrder(cartId)),
+                    ExpectPublishedIn(broker.Consuming.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId)),
                     LetTheDeadlinePass(clock),
                     ExpectPublishedIn(broker.Consuming.Published, new OrderPaid(cartId))
                 ], ct));
 
         Assert.Contains("message 1 (OrderPaid) did not arrive", error.Message);
-        Assert.Matches(@"Published by the When step:\s+1\. OrderPlaced \{[^\n]*\}\s+2\. CartClosed \{[^\n]*\}\s+3\. ShipOrder \{", error.Message);
+        Assert.Matches(@"Published by the When step:\s+1\. CartConfirmed \{[^\n]*\}\s+2\. OrderPlaced \{[^\n]*\}\s+3\. ShipOrder \{", error.Message);
     }
 
     [Fact]

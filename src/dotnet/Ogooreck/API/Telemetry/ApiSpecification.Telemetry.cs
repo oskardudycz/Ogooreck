@@ -76,7 +76,7 @@ public partial class ApiSpecification
     /// Checks that correlation ids flow through the app's handlers. It checks the test's finished spans once, after catch-up:
     /// every span in a trace that carries <c>messaging.message.correlation_id</c> carries the same one,
     /// and a span with <c>messaging.message.causation_id</c> is below the span whose <c>messaging.message.id</c> it names, in the same trace.
-    /// It fails when no span carries a correlation id. For an app in process, put it next to an <c>ExpectTrace</c> or <c>ExpectMetric</c>, which make the When step wait until no span of the test's steps is open.
+    /// It fails when no span carries a correlation id. For an app in process, it makes the When step wait until no span of the test's steps is open, as <c>ExpectTrace</c> does.
     /// </summary>
     /// <example>
     /// <code>
@@ -98,7 +98,8 @@ public partial class ApiSpecification
                 throw new AssertionException(
                     $"{outcome.When}: {call}: {mismatch}.{Environment.NewLine}Finished spans of the test:{Environment.NewLine}{SpanTree.Describe(spans)}");
             return Task.CompletedTask;
-        });
+        })
+        { WaitsForSpans = true };
 
     /// <summary>
     /// Checks what the app reports: the increase of metric <paramref name="name"/> since the baseline, taken before the When step,

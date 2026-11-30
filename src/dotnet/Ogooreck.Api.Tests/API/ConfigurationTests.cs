@@ -116,7 +116,7 @@ public class ConfigurationTests(ApiSpecification<Program> api): IClassFixture<Ap
         }
 
         await using var configured = new SnakeCaseApiWithAShortDeadline();
-        await configured.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+        await configured.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(GetOrderExport(cartId))
             .Then([ExpectResponse(OK, Body(new { OrderStatus = "Placed" }))], TestContext.Current.CancellationToken);
 

@@ -16,14 +16,14 @@ public class ShippingTests(RabbitMQBroker broker)
     public async Task ExactCheckPasses_AfterTheConsumerShipsTheOrder()
     {
         await broker.App.Given()
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
     public async Task TheNextStep_SeesTheOrderShipped_WithoutEventually()
     {
-        await broker.App.Given(PlaceOrder(cartId))
+        await broker.App.Given(CheckOut(cartId))
             .When(GetOrder(cartId))
             .Then([ExpectResponse(OK, Body(new { status = "Shipped" }))], ct);
     }
@@ -32,7 +32,7 @@ public class ShippingTests(RabbitMQBroker broker)
     public async Task RecommendedHeaders_AreReadWithoutAReadFunction()
     {
         await broker.App.Given()
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
                 ExpectCausation(Published(new OrderPlaced(cartId),
                     Sent(new ShipOrder(cartId))))
@@ -45,8 +45,8 @@ public class ShippingTests(RabbitMQBroker broker)
         broker.App.Faults.NackTheFirstTryOf(cartId);
 
         await broker.App.Given()
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -55,8 +55,8 @@ public class ShippingTests(RabbitMQBroker broker)
         broker.App.Faults.RejectTheFirstTryOf(cartId);
 
         await broker.App.Given()
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -70,8 +70,8 @@ public class ShippingTests(RabbitMQBroker broker)
         }));
 
         await shop.Given()
-            .When(PlaceOrder(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+            .When(CheckOut(cartId))
+            .Then([ExpectPublished(new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class ShippingTests(RabbitMQBroker broker)
         broker.App.Faults.PublishToAMissingExchangeFor(cartId);
 
         await broker.App.Given()
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([
                 ExpectResponse(InternalServerError),
                 ExpectNothingPublished()

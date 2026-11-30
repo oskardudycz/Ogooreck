@@ -21,13 +21,13 @@ public class WaitingAspireApiTests(WaitingAspireApi api)
     }
 
     [Fact]
-    public async Task PlacingAnOrder_ExportsTheRequestDurationHistogramWithItsCount()
+    public async Task CheckingOut_ExportsTheRequestDurationHistogramWithItsCount()
     {
         var cartId = Guid.NewGuid();
-        var route = new Dictionary<string, string> { ["http.route"] = "/carts/{id}/orders" };
+        var route = new Dictionary<string, string> { ["http.route"] = "/carts/{id}/checkout" };
 
         await api.Given(AddProduct(cartId, "socks"))
-            .When(PlaceOrder(cartId))
+            .When(CheckOut(cartId))
             .Then([ExpectMetric("http.server.request.duration", route, 1)], TestContext.Current.CancellationToken);
     }
 }

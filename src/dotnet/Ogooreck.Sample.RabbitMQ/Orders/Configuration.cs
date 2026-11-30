@@ -11,11 +11,13 @@ public static class Configuration
 
     public static IEndpointRouteBuilder MapOrders(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/carts/{cartId:guid}/orders", async (Guid cartId, EventPublisher events, OrderStatuses orders, ShippingFaults faults) =>
+        app.MapPost("/carts/{cartId:guid}/checkout", async (Guid cartId, EventPublisher events, OrderStatuses orders, ShippingFaults faults) =>
         {
+            var traceparent = EventPublisher.CurrentTraceparent();
+            var toAMissingExchange = faults.PublishesToAMissingExchange(cartId);
+            await events.Publish(new CartConfirmed(cartId), traceparent, toAMissingExchange: toAMissingExchange);
             orders.Placed(cartId);
-            await events.Publish(new OrderPlaced(cartId), EventPublisher.CurrentTraceparent(),
-                toAMissingExchange: faults.PublishesToAMissingExchange(cartId));
+            await events.Publish(new OrderPlaced(cartId), traceparent, toAMissingExchange: toAMissingExchange);
             return Results.Accepted();
         });
 
