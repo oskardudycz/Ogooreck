@@ -8,7 +8,7 @@ public class ShardChangesTests
     private readonly ShardChanges changes = new();
 
     [Fact]
-    public async Task AShardThatMoves_WakesTheWaitingCatchUp_AndTheNextWaitStartsAgain()
+    public async Task ShardThatMoves_WakesTheWaitingCatchUpAndTheNextWaitStartsAgain()
     {
         var waiting = changes.Next();
 
@@ -19,7 +19,7 @@ public class ShardChangesTests
     }
 
     [Fact]
-    public async Task TheTrackerFailing_FailsTheWaitingCatchUpWithMartensError()
+    public async Task TrackerFailing_FailsTheWaitingCatchUpWithMartensError()
     {
         var waiting = changes.Next();
         var error = new InvalidOperationException("database is gone");
@@ -30,7 +30,7 @@ public class ShardChangesTests
     }
 
     [Fact]
-    public async Task TheTrackerStopping_FailsTheWaitingCatchUp_SayingMartenStoppedTracking()
+    public async Task TrackerStopping_FailsTheWaitingCatchUpSayingMartenStoppedTracking()
     {
         var waiting = changes.Next();
 

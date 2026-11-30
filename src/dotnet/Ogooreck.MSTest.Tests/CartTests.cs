@@ -27,7 +27,7 @@ public class CartTests
     }
 
     [TestMethod]
-    public async Task ExpectingTheWrongStatus_FailsWithOgooreckMessageAsAPlainException()
+    public async Task ExpectingTheWrongStatus_FailsWithOgooreckMessage()
     {
         var ct = TestContext.CancellationToken;
         await using var api = For<Program>();

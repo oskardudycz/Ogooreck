@@ -23,7 +23,7 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task InheritsHostSettingsThroughoutTheScenario(bool mvc)
+    public async Task RunningAScenario_UsesTheHostsJsonSettingsInEveryStep(bool mvc)
     {
         WebApplicationFactory<Program>? factory = null;
         using var api = For<Program>(f => factory = Factory(f, mvc));
@@ -52,7 +52,7 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
     }
 
     [Fact]
-    public async Task UsesActualMvcInputAndOutputFormatterOptions()
+    public async Task SendingToMvc_UsesItsInputAndOutputFormatterOptions()
     {
         WebApplicationFactory<Program>? factory = null;
         using var api = For<Program>(f => factory = Factory(f, mvc: true, outputPrefix: "output"));
@@ -66,7 +66,7 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
     }
 
     [Fact]
-    public async Task MixedHostDefaultsToMvcSettings()
+    public async Task SendingToAHostWithMvcAndMinimalApis_UsesMvcSettings()
     {
         WebApplicationFactory<Program>? factory = null;
         using var api = For<Program>(f => factory = Factory(f, mvc: true));
@@ -87,7 +87,7 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
     }
 
     [Fact]
-    public async Task ConcurrentHostsAndScenariosDoNotShareSettings()
+    public async Task RunningHostsAndScenariosConcurrently_KeepsTheirSettingsApart()
     {
         using var first = For<Program>(f => Factory(f, mvc: false, httpPrefix: "first"));
         using var second = For<Program>(f => Factory(f, mvc: false, httpPrefix: "second"));
@@ -103,7 +103,7 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
     }
 
     [Fact]
-    public async Task Json_WithSnakeCase_MatchesASnakeCaseResponse()
+    public async Task ExpectingASnakeCaseResponseWithSnakeCaseJson_Passes()
     {
         var cartId = Guid.NewGuid();
         await using var snakeCase = api.With(setup => setup.Json(new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }));
@@ -113,7 +113,7 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
     }
 
     [Fact]
-    public async Task Json_WithWebDefaults_FailsOnASnakeCaseResponse()
+    public async Task ExpectingASnakeCaseResponseWithWebDefaults_Fails()
     {
         var cartId = Guid.NewGuid();
 

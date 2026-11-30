@@ -10,7 +10,7 @@ namespace Ogooreck.Mcp.Tests.ExportingSpans;
 public class ExportSpansTests(SharedRuns runs)
 {
     [Fact]
-    public async Task ExportSpans_WritesAllSpansOfTheLastRun()
+    public async Task ExportingSpans_WritesAllSpansOfTheLastRun()
     {
         var (server, run) = await runs.Of(Fixture);
 
@@ -21,7 +21,7 @@ public class ExportSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ExportSpans_OfAnAppThatExportsItsOwnSpans_HasEachSpanOnce()
+    public async Task ExportingSpansOfAnAppThatExportsItsOwn_WritesEachSpanOnce()
     {
         var server = (await runs.Of(Fixture)).Server;
 
@@ -32,9 +32,9 @@ public class ExportSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ExportSpans_WriteArrayAttributesAsArrays()
+    public async Task ExportingSpansWithArrayAttributes_WritesThemAsArrays()
     {
-        var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~WritingSpansOfItsOwn")).Server;
+        var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~WritingSpansOfItsOwn_ExportsThem")).Server;
 
         var spans = await server.TestRunSpans();
 

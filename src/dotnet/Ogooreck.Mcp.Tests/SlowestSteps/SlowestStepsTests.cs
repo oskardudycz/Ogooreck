@@ -10,7 +10,7 @@ namespace Ogooreck.Mcp.Tests.SlowestSteps;
 public class SlowestStepsTests(SharedRuns runs)
 {
     [Fact]
-    public async Task SlowestSteps_NameTheTestAndTheLineOfEachStep()
+    public async Task ListingTheSlowestSteps_NamesTheTestAndTheLineOfEach()
     {
         var server = (await runs.Of(Fixture)).Server;
 
@@ -22,7 +22,7 @@ public class SlowestStepsTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task SlowestSteps_ShowTheSpansDownToTheDepth()
+    public async Task ListingTheSlowestSteps_ShowsTheSpansDownToTheDepth()
     {
         var server = (await runs.Of(Fixture)).Server;
 
@@ -33,7 +33,7 @@ public class SlowestStepsTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task SlowestSteps_WithAFilename_WriteTheStepsToTheFileInsteadOfTheResponse()
+    public async Task ListingTheSlowestStepsIntoAFile_WritesThemThere()
     {
         var server = (await runs.Of(Fixture)).Server;
         var file = server.FileIn("steps.json");

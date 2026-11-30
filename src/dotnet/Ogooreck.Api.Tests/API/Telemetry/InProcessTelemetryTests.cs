@@ -27,7 +27,7 @@ public class InProcessTelemetryTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectTrace_SeesASpanStartedWithAStringParentId()
+    public async Task ExpectingATraceWithASpanStartedFromAStringParentId_Passes()
     {
         await using var spec = Specification();
 
@@ -42,7 +42,7 @@ public class InProcessTelemetryTests: IDisposable
     }
 
     [Fact]
-    public async Task Values_AreStringsLikeJavaStringValueOf_WhateverTheCultureOfTheRecordingThread()
+    public async Task RecordingUnderAnyCulture_WritesValuesLikeJavaStringValueOf()
     {
         var counter = meter.CreateCounter<int>($"culture.{suffix}");
         await using var spec = Specification();
@@ -63,7 +63,7 @@ public class InProcessTelemetryTests: IDisposable
     }
 
     [Fact]
-    public async Task SpanAttributes_AreWrittenLikeJavaStringValueOf_ForNullAndNumbersAndObjects()
+    public async Task RecordingNullNumbersAndObjectsAsAttributes_WritesThemLikeJavaStringValueOf()
     {
         await using var spec = Specification();
 
@@ -86,7 +86,7 @@ public class InProcessTelemetryTests: IDisposable
     }
 
     [Fact]
-    public async Task Histogram_CountsOnePerMeasurement_AndGaugeAndObservableCountTheirValue()
+    public async Task RecordingHistogramsGaugesAndObservables_CountsHistogramsByMeasurementAndTheRestByValue()
     {
         var histogram = meter.CreateHistogram<double>($"duration.{suffix}");
         var gauge = meter.CreateGauge<int>($"temperature.{suffix}");
@@ -109,7 +109,7 @@ public class InProcessTelemetryTests: IDisposable
     }
 
     [Fact]
-    public async Task Disposing_ASpecification_LeavesAPassedInTelemetrySourceToTheCaller()
+    public async Task DisposingASpecification_LeavesAPassedInTelemetrySourceToTheCaller()
     {
         var source = new RecordingTelemetrySource();
         var spec = For<Program>().Telemetry(source);
@@ -121,7 +121,7 @@ public class InProcessTelemetryTests: IDisposable
     }
 
     [Fact]
-    public async Task DisposingAsync_ASpecification_LeavesAPassedInTelemetrySourceToTheCaller()
+    public async Task DisposingASpecificationAsynchronously_LeavesAPassedInTelemetrySourceToTheCaller()
     {
         var source = new RecordingTelemetrySource();
         var spec = For<Program>().Telemetry(source);
@@ -133,7 +133,7 @@ public class InProcessTelemetryTests: IDisposable
     }
 
     [Fact]
-    public async Task EachSpecification_GetsItsOwnTelemetrySource_SoDisposingOneKeepsTheOtherRecording()
+    public async Task DisposingOneOfTwoSpecifications_KeepsTheOtherRecording()
     {
         var first = For<Program>();
         await using var second = For<Program>();

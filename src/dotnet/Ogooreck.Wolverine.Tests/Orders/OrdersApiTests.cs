@@ -39,7 +39,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
     #region WolverinePublishSetup
 
     [Fact]
-    public Task PublishedProducts_AppearInTheCartView() =>
+    public Task PublishingAddedProductsInGiven_ShowsThemInTheCart() =>
         api.Given(Publish(
                 new ProductAdded(cartId, "socks", 7.5m, now),
                 new ProductAdded(cartId, "shoes", 49.9m, now)))
@@ -52,7 +52,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
     #endregion
 
     [Fact]
-    public Task MessagesPublishedInGiven_DoNotCountAsTheWhenStepsMessages() =>
+    public Task PublishingMessagesInGiven_LeavesThemOutOfTheWhenStepsMessages() =>
         api.Given(Publish(new ProductAdded(cartId, "socks", 7.5m, now)))
             .When(GetCart(cartId))
             .Then([ExpectNothingPublished()], ct);
@@ -60,7 +60,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
     #region WolverinePublish
 
     [Fact]
-    public Task ConfirmedPayment_MarksTheOrderPaid() =>
+    public Task ConfirmingThePaymentOfAnOrder_MarksItPaid() =>
         api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(Publish(new PaymentConfirmed(cartId)))
             .Then([ExpectPublished(new OrderPaid(cartId))], ct);
@@ -70,7 +70,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
     #region WolverineAction
 
     [Fact]
-    public async Task AnAbandonedCart_ExpiresAfterADay()
+    public async Task LeavingACartForADay_ExpiresIt()
     {
         await using var shop = new ShopApi();
 
@@ -88,7 +88,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
     #region WolverineEventually
 
     [Fact]
-    public Task PlacedOrder_EventuallyShowsAsPlaced() =>
+    public Task ReadingACheckedOutOrder_EventuallyShowsItPlaced() =>
         api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(Eventually(GetOrder(cartId)))
             .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);

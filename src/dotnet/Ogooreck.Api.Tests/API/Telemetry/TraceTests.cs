@@ -19,14 +19,14 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public Task ExpectTrace_MatchesTheSpanTreeOfTheWhenRequest() =>
+    public Task ExpectingTheSpanTreeOfACheckout_Passes() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
             .Then([ExpectResponse(Created), ExpectTrace(Span(CheckOutSpan, Span("publish OrderPlaced")))],
                 TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task ExpectTrace_WithAWrongChild_FailsAtOnceDescribingTheFinishedSpans()
+    public async Task ExpectingASpanTheAppNeverStarted_FailsAtOnceListingTheFinishedSpans()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -44,7 +44,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task ExpectTrace_MatchesSpanAttributes()
+    public async Task ExpectingSpanAttributes_Passes()
     {
         await api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
@@ -65,7 +65,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task ExpectTrace_IgnoresTheSpansOfAParallelTest()
+    public async Task ExpectingATraceAlongsideAnotherTest_LeavesItsSpansOut()
     {
         var spec = api;
         var otherCartId = Guid.NewGuid();
@@ -85,7 +85,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task ExpectTrace_WaitsForASpanThatFinishesAfterTheResponse()
+    public async Task ExpectingASpanThatEndsAfterTheResponse_WaitsForIt()
     {
         OrderHandling.Hold(cartId);
         await using var spec = api.With(setup => setup.CatchUp(_ =>
@@ -103,7 +103,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task AttributeValues_AreStringsLikeJavaStringValueOf_UnderPlPlCulture()
+    public async Task ExpectingAttributesUnderAPolishCulture_ComparesThemLikeJavaStringValueOf()
     {
         var (culture, defaultCulture) = (CultureInfo.CurrentCulture, CultureInfo.DefaultThreadCurrentCulture);
         CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("pl-PL");
@@ -124,7 +124,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task ExpectTrace_MatchesSiblingsAndSpansFurtherBelow()
+    public async Task ExpectingSiblingsAndDeeperSpans_Passes()
     {
         await api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
@@ -138,7 +138,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     [InlineData("childNotBelow", "No span 'POST /carts/{id}/checkout' below 'publish OrderPlaced'")]
     [InlineData("childWithWrongAttributes", "No span 'publish OrderPlaced' with attributes {messaging.message.id=other} below 'POST /carts/{id}/checkout', the spans of that name have [{messaging.message.correlation_id=")]
     [InlineData("mismatchDeeperDown", "No span 'POST /carts/{id}/checkout' below 'publish OrderPlaced'")]
-    public async Task ExpectTrace_FailsWithTheFirstRuleTheTreeBreaks(string tree, string mismatch)
+    public async Task ExpectingATreeThatBreaksSeveralRules_FailsNamingTheFirst(string tree, string mismatch)
     {
         var expected = tree switch
         {
@@ -159,7 +159,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task ExpectTrace_WithNoSpansOfTheTest_FailsListingNone()
+    public async Task ExpectingATraceWhenTheTestHasNoSpans_FailsListingNone()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given()
@@ -167,12 +167,12 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
                 .Then([ExpectTrace(Span("never"))], TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            $"When action: ExpectTrace(Span(never)): No span 'never'.{Environment.NewLine}Finished spans of the test:{Environment.NewLine}  Ogooreck action (trace ",
+            $"When action: ExpectTrace(Span(never)): No span 'never'.{Environment.NewLine}  Finished spans of the test:{Environment.NewLine}    Ogooreck action (trace ",
             error.Message[..error.Message.IndexOf("(trace ", StringComparison.Ordinal)] + "(trace ");
     }
 
     [Fact]
-    public async Task CancellingThen_WhileExpectTraceWaits_NamesTheExpectation()
+    public async Task CancellingWhileWaitingForATrace_NamesTheExpectation()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cancellation.CancelAfter(TimeSpan.FromMilliseconds(500));
@@ -190,7 +190,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task SpansOfGivenSteps_CountForExpectTrace()
+    public async Task ExpectingASpanOfAGivenStep_Passes()
     {
         await api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(GetCart(cartId))
@@ -198,7 +198,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task ExpectTrace_OnASpanThatEndsAfterTheStep_PassesOnceItEnds()
+    public async Task ExpectingASpanThatEndsAfterTheStep_PassesOnceItEnds()
     {
         var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var spec = api.With(setup => setup.CatchUp(_ =>
@@ -218,7 +218,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task SpansOfAGivenStepStillOpen_AreWaitedForBeforeExpectTrace()
+    public async Task ExpectingATraceWhileAGivenStepsSpanIsOpen_WaitsForIt()
     {
         Activity? work = null;
         var catchUps = 0;
@@ -239,7 +239,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task ASpanOfTheStepThatNeverEnds_FailsAtTheDeadline_NamingIt()
+    public async Task ExpectingATraceWhileASpanNeverEnds_FailsAtTheDeadlineNamingIt()
     {
         var clock = new FakeTimeProvider();
         using var work = new ActivityHolder();
@@ -262,7 +262,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task TwoSpansOpen_AreBothNamed()
+    public async Task ExpectingATraceWhileTwoSpansNeverEnd_FailsNamingBoth()
     {
         var clock = new FakeTimeProvider();
         using var work = new ActivityHolder();
@@ -286,7 +286,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task ASpanThatNeverEnds_WithoutExpectTrace_DoesNotHoldTheStep()
+    public async Task SpanThatNeverEndsWithoutATraceExpectation_DoesNotHoldTheStep()
     {
         using var work = new ActivityHolder();
 

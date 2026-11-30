@@ -14,7 +14,7 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public Task ExpectCorrelatedTrace_PassesWhenAllSpansShareTheCorrelationId() =>
+    public Task ExpectingACorrelatedTraceWhenAllSpansShareTheCorrelationId_Passes() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId, "c1"))
             .Then([
@@ -23,7 +23,7 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
             ], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task ExpectCorrelatedTrace_FailsNamingTheSpanAndBothIds()
+    public async Task ExpectingACorrelatedTraceWhenASpanHasAnotherCorrelationId_FailsNamingTheSpanAndBothIds()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given()
@@ -40,7 +40,7 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectCorrelatedTrace_FailsWhenCausationSpanIsNotBelowTheHandlingSpan()
+    public async Task ExpectingACorrelatedTraceWhenTheCausedSpanIsNotBelowItsCause_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given()
@@ -55,7 +55,7 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectCorrelatedTrace_FailsWhenNoSpanHasACorrelationId()
+    public async Task ExpectingACorrelatedTraceWhenNoSpanHasACorrelationId_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -63,12 +63,12 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
                 .Then([ExpectCorrelatedTrace()], TestContext.Current.CancellationToken));
 
         Assert.StartsWith(
-            $"Given:{Environment.NewLine}  1. request POST /carts/{cartId}/products{Environment.NewLine}When request GET /carts/{cartId}: ExpectCorrelatedTrace(): No span carries the attribute messaging.message.correlation_id.{Environment.NewLine}Finished spans of the test:{Environment.NewLine}  POST /carts/{{id}}/products (trace ",
+            $"Given:{Environment.NewLine}  1. request POST /carts/{cartId}/products{Environment.NewLine}When request GET /carts/{cartId}: ExpectCorrelatedTrace(): No span carries the attribute messaging.message.correlation_id.{Environment.NewLine}  Finished spans of the test:{Environment.NewLine}    POST /carts/{{id}}/products (trace ",
             error.Message);
     }
 
     [Fact]
-    public async Task ExpectCorrelatedTrace_FailsWhenTheHandlingSpanIsInAGivenStepsTrace()
+    public async Task ExpectingACorrelatedTraceWhenTheCauseIsInAGivenStepsTrace_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(Action(_ => Emit(("publish OrderPlaced", [(CorrelationId, "c1"), (MessageId, "m1")]))))
@@ -81,7 +81,7 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectCorrelatedTrace_FailsWhenNoSpanHandledTheCausingMessage()
+    public async Task ExpectingACorrelatedTraceWhenNoSpanHandledTheCause_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given()
@@ -94,7 +94,7 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectCorrelatedTrace_RunsOnceAfterCatchUp()
+    public async Task ExpectingACorrelatedTrace_ChecksOnceAfterCatchUp()
     {
         var handled = new Recorded<string>();
         string? whenTraceparent = null;
@@ -124,7 +124,7 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectCorrelatedTrace_WithASpanOfTheStepThatNeverEnds_FailsAtTheDeadlineNamingIt()
+    public async Task ExpectingACorrelatedTraceWhileASpanNeverEnds_FailsAtTheDeadlineNamingIt()
     {
         var clock = new FakeTimeProvider();
         using var work = new ActivityHolder();

@@ -13,7 +13,7 @@ public class ShippingTests(RabbitMQBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ExactCheckPasses_AfterTheConsumerShipsTheOrder()
+    public async Task CheckingOut_PublishesTheShipmentBeforeTheExactCheck()
     {
         await broker.App.Given()
             .When(CheckOut(cartId))
@@ -21,7 +21,7 @@ public class ShippingTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task TheNextStep_SeesTheOrderShipped_WithoutEventually()
+    public async Task ViewingACheckedOutOrder_ShowsItShippedWithoutEventually()
     {
         await broker.App.Given(CheckOut(cartId))
             .When(GetOrder(cartId))
@@ -29,7 +29,7 @@ public class ShippingTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task RecommendedHeaders_AreReadWithoutAReadFunction()
+    public async Task PublishingWithTheRecommendedHeaders_NeedsNoReadFunction()
     {
         await broker.App.Given()
             .When(CheckOut(cartId))
@@ -40,7 +40,7 @@ public class ShippingTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task NackWithRequeueOnTheFirstTry_ExactCheckStillPasses()
+    public async Task CheckingOutWhileShippingNacksOnce_ShipsTheOrderOnRedelivery()
     {
         broker.App.Faults.NackTheFirstTryOf(cartId);
 
@@ -50,7 +50,7 @@ public class ShippingTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task RejectWithRequeueOnTheFirstTry_ExactCheckStillPasses()
+    public async Task CheckingOutWhileShippingRejectsOnce_ShipsTheOrderOnRedelivery()
     {
         broker.App.Faults.RejectTheFirstTryOf(cartId);
 
@@ -60,7 +60,7 @@ public class ShippingTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task SlowHandler_ExactCheckStillPasses()
+    public async Task CheckingOutWhileShippingIsSlow_ShipsTheOrderBeforeTheExactCheck()
     {
         broker.App.Faults.HoldShippingOf(cartId);
         await using var shop = broker.App.With(spec => spec.CatchUp(async (step, token) =>
@@ -75,7 +75,7 @@ public class ShippingTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task PublishToAMissingExchange_FailsTheRequestAndRecordsNothing()
+    public async Task CheckingOutToAMissingExchange_FailsTheRequestAndRecordsNothing()
     {
         broker.App.Faults.PublishToAMissingExchangeFor(cartId);
 

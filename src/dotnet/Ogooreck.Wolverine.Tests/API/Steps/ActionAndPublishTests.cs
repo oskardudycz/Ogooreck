@@ -20,7 +20,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public async Task ActionAdvancingAFakeClock_ExpiresTheCartAndPublishesCartExpired()
+    public async Task AdvancingTheClockPastADay_ExpiresTheCart()
     {
         await using var shop = new AppApi();
 
@@ -34,7 +34,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task ActionContext_ExposesAValidTraceparentUniquePerStep()
+    public async Task RunningAnActionInEachStep_GivesEachItsOwnTraceparent()
     {
         var traceparents = new List<string>();
 
@@ -55,7 +55,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public Task MessageFromAnActionActivityParentedOnTheStepTraceparent_IsAttributedToTheWhenStep() =>
+    public Task PublishingFromAnActionBelowItsTraceparent_CountsAsTheWhenSteps() =>
         api.Given()
             .When(Action(async ctx =>
             {
@@ -66,7 +66,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
             .Then([ExpectPublished(new CartExpired(cartId))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public Task PublishStep_PutsAMessageOnTheBusCarryingTheTraceparent_AndTheAppReacts()
+    public Task PublishingAMessage_LetsTheAppReactToIt()
     {
         var orderId = Guid.NewGuid();
 
@@ -76,7 +76,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task PublishWithoutAPublishFunction_FailsSayingPublishingNeedsAPublishFunction()
+    public async Task PublishingWithoutAPublishFunction_FailsSayingItNeedsOne()
     {
         var spec = app;
 
@@ -89,7 +89,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task PublishStep_InGiven_RunsBeforeTheWhenStepWithItsOwnTraceId()
+    public async Task PublishingInGiven_RunsBeforeTheWhenStepWithItsOwnTraceId()
     {
         var events = new List<string>();
         await using var spec = app.With(setup => setup.Publishing((request, _) =>
@@ -113,7 +113,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task PublishStep_PassesAllMessagesInOrder()
+    public async Task PublishingSeveralMessages_PassesThemInOrder()
     {
         PublishRequest? published = null;
         await using var spec = app.With(setup => setup.Publishing((request, _) =>
@@ -141,7 +141,7 @@ public class ActionAndPublishTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task ActionThatThrows_FailsTheTestWithItsException_AndLaterStepsDoNotRun()
+    public async Task ActionThatThrows_FailsTheTestAndSkipsTheLaterSteps()
     {
         var laterStepRan = false;
         var spec = app;

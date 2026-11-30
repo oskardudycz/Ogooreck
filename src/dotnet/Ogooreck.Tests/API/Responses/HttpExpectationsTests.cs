@@ -11,14 +11,14 @@ public class HttpExpectationsTests
     private static HttpResponseMessage Json(string body) => new() { Content = new StringContent(body) };
 
     [Fact]
-    public async Task ResponseUsesWebDefaultsForRecords()
+    public async Task ReadingARecordFromAResponse_UsesWebDefaults()
     {
         using var response = Json("""{"name":"item","quantity":"3"}""");
         Assert.Equal(new Product("item", 3), await response.GetResultFromJson<Product>());
     }
 
     [Fact]
-    public async Task ResponseHonorsCustomOptions()
+    public async Task ReadingWithOwnJsonOptions_UsesThem()
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         options.Converters.Add(new JsonStringEnumConverter<Status>());
@@ -30,28 +30,28 @@ public class HttpExpectationsTests
     [InlineData("")]
     [InlineData(" ")]
     [InlineData("{")]
-    public async Task InvalidOrEmptyJsonFails(string json)
+    public async Task ReadingInvalidOrEmptyJson_Fails(string json)
     {
         using var response = Json(json);
         await Assert.ThrowsAsync<JsonException>(() => response.GetResultFromJson<Product>());
     }
 
     [Fact]
-    public async Task JsonNullFailsAnExpectation()
+    public async Task ReadingAJsonNull_Fails()
     {
         using var response = Json("null");
         await Assert.ThrowsAsync<AssertionException>(() => response.GetResultFromJson<Product>());
     }
 
     [Fact]
-    public async Task StandardConstructorAttributesAreRespected()
+    public async Task ReadingARecordWithJsonConstructorAttributes_UsesThem()
     {
         using var response = Json("""{"name":"item"}""");
         Assert.Equal("item", (await response.GetResultFromJson<PrivateConstructor>()).Name);
     }
 
     [Fact]
-    public void CreatedIdIsTheLastSegmentOfTheLocationHeader()
+    public void ReadingTheCreatedId_TakesTheLastSegmentOfTheLocation()
     {
         using var response = new HttpResponseMessage { Headers = { Location = new Uri("/items/99", UriKind.Relative) } };
         Assert.Equal(99, response.GetCreatedId<int>());

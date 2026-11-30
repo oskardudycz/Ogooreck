@@ -21,7 +21,7 @@ public class OwnAppTests(KafkaBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Decorating_RecordsTheProducedMessage()
+    public async Task ProducingAMessage_RecordsIt()
     {
         await broker.PublishOnly.Given()
             .When(CheckOut(cartId))
@@ -29,7 +29,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_ProducerOnlyApp_Starts()
+    public async Task DecoratingAnAppThatOnlyProduces_StartsIt()
     {
         await using var shop = new KafkaApi(broker, AppSettings.WithoutShipping(),
             new WithoutServicePlugin<IConsumer<string, string>>(), Messaging.Kafka);
@@ -40,7 +40,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_ConsumerOnlyApp_Starts()
+    public async Task DecoratingAnAppThatOnlyConsumes_StartsIt()
     {
         await using var shop = new KafkaApi(broker, AppSettings.WithoutShipping(),
             new WithoutServicePlugin<IProducer<string, string>>(), new WithoutServicePlugin<EventPublisher>(), Messaging.Kafka);
@@ -49,7 +49,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_TracesItsWaitsInsideTheStartAndTheCatchUp()
+    public async Task DecoratingTheApp_TracesItsWaitsInsideTheStartAndTheCatchUp()
     {
         var stopped = new ConcurrentQueue<Activity>();
         using var listener = new ActivityListener
@@ -78,7 +78,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_TracesEachBrokerRequestInsideTheWaitThatMadeIt()
+    public async Task DecoratingTheApp_TracesEachBrokerRequestInsideTheWaitThatMadeIt()
     {
         var stopped = new ConcurrentQueue<Activity>();
         using var listener = new ActivityListener
@@ -105,7 +105,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_AppWithNeitherProducerNorConsumer_FailsNamingBothTypes()
+    public async Task DecoratingAnAppWithNeitherProducerNorConsumer_FailsNamingBothTypes()
     {
         await using var shop = new KafkaApi(broker, AppSettings.WithoutShipping(),
             new WithoutServicePlugin<IProducer<string, string>>(), new WithoutServicePlugin<IConsumer<string, string>>(),
@@ -119,7 +119,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_FailedProduce_RecordsNothing()
+    public async Task ProduceThatFails_RecordsNothing()
     {
         var app = AppSettings.WithoutShipping() with { Topic = "not a valid topic name" };
         await using var shop = new KafkaApi(broker, app, Messaging.Kafka);
@@ -130,7 +130,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task FirstStepWaitsForTheConsumerAssignment_WithOlderMessagesOnTheTopic()
+    public async Task CheckingOutWithOlderOrdersOnTheTopic_ShipsTheOrder()
     {
         var app = AppSettings.Own(await broker.NewTopic());
         await broker.ProduceOlderOrders(app.Topic);
@@ -142,7 +142,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task FirstStepWaitsForTheConsumerAssignment_SoTheNextStepSeesTheOrderShipped()
+    public async Task ViewingACartCheckedOutWithOlderOrdersOnTheTopic_ShowsItShipped()
     {
         var app = AppSettings.Own(await broker.NewTopic());
         await broker.ProduceOlderOrders(app.Topic);
@@ -154,7 +154,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task AnotherConsumerInTheShippingGroup_NotResolvedFromDI_FailsTheFirstStep_NamingTheGroupAndTheMember()
+    public async Task AnotherConsumerInTheShippingGroupOutsideDI_FailsTheFirstStepNamingTheGroupAndTheMember()
     {
         var shipping = AppSettings.Own(await broker.NewTopic());
         var app = shipping with { BillingGroupId = shipping.ShippingGroupId };
@@ -169,7 +169,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task AConsumerOutsideDI_InAGroupOfItsOwn_DoesNotFailTheStep()
+    public async Task ConsumerOutsideDIInAGroupOfItsOwn_DoesNotFailTheStep()
     {
         var app = AppSettings.Own(await broker.NewTopic()) with { BillingGroupId = $"billing-{Guid.NewGuid()}" };
         await using var shop = new KafkaApi(broker, app, Messaging.Kafka);
@@ -180,7 +180,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task CatchingUpWith_ReplacesTheConsumerCatchUpAndTheCheck()
+    public async Task CatchingUpWithYourOwnWait_ReplacesTheConsumerCatchUpAndTheCheck()
     {
         var shipping = AppSettings.Own(await broker.NewTopic());
         var app = shipping with { BillingGroupId = shipping.ShippingGroupId };
@@ -198,7 +198,7 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task CatchingUpWith_CalledTwice_RunsBothWaitsInOrder()
+    public async Task CatchingUpWithTwoOwnWaits_RunsBothInOrder()
     {
         var waits = new List<string>();
         await using var shop = broker.PublishOnly.With(spec => spec.Use(Messaging.Kafka

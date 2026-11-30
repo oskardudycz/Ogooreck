@@ -15,7 +15,7 @@ let result events =
     )
 
 [<Fact>]
-let ``union payloads follow their custom value equality`` () =
+let ``expecting a union event, compares its payload by value`` () =
     let actual = result [| Added("item", [ 1; 2 ]) |]
     actual.Then(Added("item", [ 1; 2 ])) |> ignore
 
@@ -25,7 +25,7 @@ let ``union payloads follow their custom value equality`` () =
     |> ignore
 
 [<Fact>]
-let ``different union cases and payloads fail`` () =
+let ``expecting another union case or payload, fails`` () =
     let actual = result [| Added("item", [ 1; 2 ]) |]
 
     Assert.Throws<AssertionException>(

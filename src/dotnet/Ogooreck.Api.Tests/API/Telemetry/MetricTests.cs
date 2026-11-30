@@ -17,13 +17,13 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public Task ExpectMetric_CountsAnOrderOfTheWhenStep() =>
+    public Task CheckingOut_CountsTheOrder() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
             .Then([ExpectResponse(Created), ExpectMetric("orders.placed", Web, 1)], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task ExpectMetric_IgnoresAParallelTestsMeasurement()
+    public async Task CheckingOutAlongsideAnotherTest_CountsOnlyThisTestsOrder()
     {
         var otherCartId = Guid.NewGuid();
         using var bothPlaced = new CountdownEvent(2);
@@ -46,7 +46,7 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     }
 
     [Fact]
-    public async Task ExpectMetric_FailsAtOnceWhenTheIncreaseExceedsTheExpectation()
+    public async Task ExpectingASmallerIncreaseThanTheAppRecorded_FailsAtOnce()
     {
         var otherCartId = Guid.NewGuid();
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
@@ -60,7 +60,7 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     }
 
     [Fact]
-    public Task ExpectMetric_SumsTheIncreaseAcrossSeriesWhoseTagsIncludeTheGivenTags()
+    public Task ExpectingAMetricBySomeTags_SumsEverySeriesThatHasThem()
     {
         var otherCartId = Guid.NewGuid();
         return api.Given(AddProduct(cartId, "socks"), AddProduct(otherCartId, "socks"))
@@ -72,14 +72,14 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     }
 
     [Fact]
-    public Task ExpectMetric_CountsAMissingBaselineAsZero() =>
+    public Task ExpectingAMetricWithNoBaseline_CountsFromZero() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
             .Then([ExpectMetric("orders.placed", new Dictionary<string, string> { ["cart.id"] = cartId.ToString() }, 1)],
                 TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task ExpectMetric_CountsHistogramMeasurements_NotTheirSum()
+    public async Task ExpectingAHistogram_CountsItsMeasurementsNotTheirSum()
     {
         var route = new Dictionary<string, string> { ["http.route"] = "/carts/{id}/checkout" };
         await api.Given(AddProduct(cartId, "socks"))
@@ -96,7 +96,7 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     }
 
     [Fact]
-    public async Task ExpectMetric_CountsAMeasurementWithoutATraceIdByTags()
+    public async Task ExpectingAMeasurementWithoutATraceId_CountsItByTags()
     {
         await using var spec = api.With(setup => setup.Use(new CartExpiriesHandled()));
 
@@ -109,7 +109,7 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     }
 
     [Fact]
-    public async Task ExpectMetric_OnAMeasurementInsideASpanThatEndsAfterTheStep_CountsIt()
+    public async Task ExpectingAMeasurementInsideASpanThatEndsAfterTheStep_CountsIt()
     {
         var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var tags = new Dictionary<string, string> { ["work.id"] = cartId.ToString() };
@@ -133,7 +133,7 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     }
 
     [Fact]
-    public async Task ExpectMetric_WithNoMatchingTags_FailsAtOnceWithIncreaseZero()
+    public async Task ExpectingAMetricByTagsNoSeriesHas_FailsAtOnceWithIncreaseZero()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -147,7 +147,7 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     }
 
     [Fact]
-    public async Task CancellingThen_WhileExpectMetricWaits_NamesTheExpectation()
+    public async Task CancellingWhileWaitingForAMetric_NamesTheExpectation()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await using var telemetry = new CancellingAtTheFirstCheck(cancellation);

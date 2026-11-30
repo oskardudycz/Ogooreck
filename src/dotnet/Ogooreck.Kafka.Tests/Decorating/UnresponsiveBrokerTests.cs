@@ -12,7 +12,7 @@ public class UnresponsiveBrokerTests
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task CatchUp_WhenTheBrokerStopsAnswering_FailsSayingTheBrokerDidNotAnswer()
+    public async Task CatchingUpWhenTheBrokerStopsAnswering_FailsSayingTheBrokerDidNotAnswer()
     {
         await using var broker = new KafkaBroker();
         await broker.InitializeAsync();
@@ -34,7 +34,7 @@ public class UnresponsiveBrokerTests
     }
 
     [Fact]
-    public async Task PluginStart_WhenTheBrokerStopsAnswering_FailsTheFirstStepAtTheDeadline()
+    public async Task StartingThePluginWhenTheBrokerStopsAnswering_FailsTheFirstStepAtTheDeadline()
     {
         await using var broker = new KafkaBroker();
         await broker.InitializeAsync();

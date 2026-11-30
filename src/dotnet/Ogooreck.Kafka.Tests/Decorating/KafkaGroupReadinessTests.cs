@@ -13,7 +13,7 @@ public class KafkaGroupReadinessTests
     [InlineData(true, true, ConsumerGroupState.PreparingRebalance, "is still rebalancing")]
     [InlineData(true, true, ConsumerGroupState.CompletingRebalance, "is still rebalancing")]
     [InlineData(true, true, ConsumerGroupState.Stable, null)]
-    public void AGroup_IsReadyOnlyOnceItsConsumersAreAssignedAndFetching_AndItIsStable(bool assigned, bool fetching,
+    public void GroupWhoseConsumersAreAssignedFetchingAndStable_IsReady(bool assigned, bool fetching,
         ConsumerGroupState state, string? problem) =>
         Assert.Equal(problem, KafkaGroupReadiness.ProblemOf(assigned, fetching, state));
 }

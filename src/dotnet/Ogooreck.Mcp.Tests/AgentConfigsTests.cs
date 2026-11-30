@@ -11,7 +11,7 @@ public class AgentConfigsTests
     private static readonly string Repository = Path.GetFullPath(Path.Combine(SourceDirectory, "..", ".."));
 
     [Fact]
-    public async Task CodexAndOpenCode_StartTheServerAsClaudeCodeDoes()
+    public async Task ConfiguringCodexAndOpenCode_StartsTheServerAsClaudeCodeDoes()
     {
         var claude = await ClaudeCode();
 
@@ -20,7 +20,7 @@ public class AgentConfigsTests
     }
 
     [Fact]
-    public async Task TheConfiguredCommand_StartsTheServer_FromTheRepository()
+    public async Task RunningTheConfiguredCommand_StartsTheServerFromTheRepository()
     {
         var command = await ClaudeCode();
         await using var client = await McpClient.CreateAsync(new StdioClientTransport(new StdioClientTransportOptions

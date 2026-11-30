@@ -10,7 +10,7 @@ namespace Ogooreck.Mcp.Tests.Running;
 public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpServer>
 {
     [Fact]
-    public async Task TestRun_NamesEachFailedTestWithTheLocationOfItsRun()
+    public async Task RunningAFailingTest_NamesItWithTheLocationOfItsRun()
     {
         var run = (await runs.Of(Fixture)).Result;
 
@@ -24,7 +24,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_PassesTheArgumentsToDotnetTest()
+    public async Task RunningTestsWithArguments_PassesThemToDotnetTest()
     {
         var run = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithCreated")).Result;
 
@@ -37,7 +37,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_WithCoverage_ReturnsTheLinesAndBranchesOfTheLibraryThatNoTestRan()
+    public async Task RunningTestsWithCoverage_ReturnsTheLinesAndBranchesNoTestRan()
     {
         var coverage = Assert.Single((await runs.Covering("Ogooreck.Sample.Api", Fixture, "--filter", "FullyQualifiedName~RespondsWithCreated")).Result.Coverage);
 
@@ -53,7 +53,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_WithCoverage_OfATestingPlatformProject_ReturnsTheCoverageOfTheLibrary()
+    public async Task RunningTestingPlatformTestsWithCoverage_ReturnsTheLibrarysCoverage()
     {
         var coverage = Assert.Single((await runs.Covering("Ogooreck", TestingPlatformProject, "--framework", "net11.0")).Result.Coverage);
 
@@ -67,7 +67,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_WithCoverageOfSomeFiles_SortedByFile_CountsAndListsOnlyThoseFiles_UpToTheTop()
+    public async Task RunningTestsWithCoverageOfSomeFilesSortedByFile_ListsOnlyThoseUpToTheTop()
     {
         var whole = Assert.Single((await runs.Covering("Ogooreck", TestingPlatformProject, "--framework", "net11.0")).Result.Coverage);
         var coverage = Assert.Single((await runs.Covering(new CoverageScope("Ogooreck", "src/dotnet/Ogooreck/API/Telemetry/", 2, "file"),
@@ -83,7 +83,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_WithTheCoverageEachProjectConfigures_ReturnsTheCoverageOfTheLibraryItsTestsCover()
+    public async Task RunningTestsWithEachProjectsCoverageSettings_ReturnsTheCoverageOfTheLibraryEachCovers()
     {
         var coverage = Assert.Single((await runs.Of(TestingPlatformProject, "--framework", "net11.0", "--coverlet")).Result.Coverage);
 
@@ -93,7 +93,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_SavesTheSpansOfTheRun_InAFileOfItsOwn()
+    public async Task RunningTests_SavesTheSpansOfTheRunInAFileOfItsOwn()
     {
         var run = (await runs.Of(Fixture)).Result;
         var other = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithCreated")).Result;
@@ -106,7 +106,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_WithCoverage_OfALibraryTheTestsNeverLoaded_HasNoLines()
+    public async Task RunningTestsWithCoverageOfALibraryTheyNeverLoad_ReturnsNoLines()
     {
         var coverage = Assert.Single((await runs.Covering("Ogooreck.Missing", Fixture, "--no-such-option")).Result.Coverage);
 
@@ -122,7 +122,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
         });
 
     [Fact]
-    public async Task TestRun_CollectsTheSpansOfTheTestsWithoutTheSpansOfTheDotnetCli()
+    public async Task RunningTests_CollectsTheirSpansWithoutTheDotnetClis()
     {
         var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithCreated")).Server;
 
@@ -134,7 +134,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     [Theory]
     [InlineData(Fixture, new[] { "--filter", "FullyQualifiedName~RespondsWithCreated" }, new[] { "dotnet msbuild", "dotnet --version", "dotnet test" })]
     [InlineData(TestingPlatformProject, new[] { "--framework", "net11.0" }, new[] { "dotnet msbuild", "dotnet --version", "dotnet test" })]
-    public async Task TestRun_HasASpanForEachDotnetProcessItStarted(string project, string[] arguments, string[] processes)
+    public async Task RunningTests_TracesEachDotnetProcessItStarted(string project, string[] arguments, string[] processes)
     {
         var server = (await runs.Of(project, arguments)).Server;
 
@@ -150,7 +150,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_HasASpanForEachTestThatRan_UnderTheDotnetTestThatRanIt()
+    public async Task RunningTests_TracesEachTestUnderTheDotnetTestThatRanIt()
     {
         var (server, run) = await runs.Of(Fixture);
 
@@ -169,17 +169,17 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_SaysHowMuchOfEachSlowTestItsSpansCover()
+    public async Task RunningTests_SaysHowMuchOfEachSlowTestItsSpansCover()
     {
         var run = (await runs.Of(Fixture)).Result;
 
         var withOgooreck = Assert.Single(run.SlowestTests, test => test.Name == FailingTest);
         Assert.InRange(withOgooreck.SpanSeconds, double.Epsilon, withOgooreck.Seconds);
-        Assert.Equal(0, Assert.Single(run.SlowestTests, test => test.Name.EndsWith(".WritingSpansOfItsOwn", StringComparison.Ordinal)).SpanSeconds);
+        Assert.Equal(0, Assert.Single(run.SlowestTests, test => test.Name.EndsWith(".WritingSpansOfItsOwn_ExportsThem", StringComparison.Ordinal)).SpanSeconds);
     }
 
     [Fact]
-    public async Task TestRun_ReturnsTheTestsThatRan_SlowestFirst()
+    public async Task RunningTests_ListsThemSlowestFirst()
     {
         var run = (await runs.Of(Fixture)).Result;
 
@@ -191,7 +191,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_OfAProjectWithSeveralFrameworks_NamesTheFrameworkOfEachTest()
+    public async Task RunningTestsOnSeveralFrameworks_NamesTheFrameworkOfEachTest()
     {
         var (server, run) = await runs.Of(TestingPlatformProject);
 
@@ -203,7 +203,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_ThatRunsNoTests_ReturnsTheEndOfTheOutput()
+    public async Task RunningNoTests_ReturnsTheEndOfTheOutput()
     {
         var run = (await runs.Of(Fixture, "--no-such-option")).Result;
 
@@ -213,7 +213,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_RunsATestingPlatformProjectOnEachOfItsFrameworks_AsDotnetTestDoes()
+    public async Task RunningATestingPlatformProject_RunsItOnEachOfItsFrameworks()
     {
         var run = (await runs.Of(TestingPlatformProject)).Result;
 
@@ -225,7 +225,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_OfATestingPlatformProject_TakesTheArgumentsOfDotnetTest()
+    public async Task RunningATestingPlatformProjectWithArguments_PassesThemToDotnetTest()
     {
         var run = (await runs.Of(TestingPlatformProject, "--framework", "net11.0")).Result;
 
@@ -234,7 +234,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_OfAnFSharpProject_NamesTheTestAndTheLineOfEachStep()
+    public async Task RunningAnFSharpProject_NamesTheTestAndTheLineOfEachStep()
     {
         var artifacts = Directory.CreateTempSubdirectory("ogooreck-mcp-artifacts-");
         try
@@ -244,7 +244,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
 
             Assert.Equal(0, run.ExitCode);
             var steps = Structured<SlowSteps>(await server.Call("ogooreck_slowest_steps", new() { ["top"] = 50 }));
-            Assert.Contains(steps.Steps, step => step.Test == "CheckingOutTests.checking out confirms the cart and places the order" &&
+            Assert.Contains(steps.Steps, step => step.Test == "CheckingOutTests.checking out, confirms the cart and places the order" &&
                                                  step.Location.StartsWith("src/dotnet/Ogooreck.Wolverine.FSharp.Tests/CheckingOutTests.fs:"));
         }
         finally
@@ -254,7 +254,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_OfAMissingProject_IsAnError()
+    public async Task RunningAMissingProject_IsAnError()
     {
         var result = await server.Call("ogooreck_test_run", new() { ["project"] = "Ogooreck.Missing.Tests" });
 
@@ -263,7 +263,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
-    public async Task TestRun_OfAFolderWithoutAProject_IsAnError()
+    public async Task RunningAFolderWithoutAProject_IsAnError()
     {
         var result = await server.Call("ogooreck_test_run", new() { ["project"] = "Shared" });
 

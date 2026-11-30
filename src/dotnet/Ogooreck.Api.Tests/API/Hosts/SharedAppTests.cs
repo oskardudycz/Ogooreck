@@ -15,7 +15,7 @@ public class SharedAppTests
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task With_RunsOnTheSameApp()
+    public async Task RunningAVariant_UsesTheSameApp()
     {
         var starts = 0;
         await using var app = For<Program>(factory =>
@@ -33,7 +33,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_StartsTheAppWhenItRunsFirst()
+    public async Task RunningAVariantFirst_StartsTheApp()
     {
         await using var app = For<Program>();
         var variant = app.With(spec => spec);
@@ -45,7 +45,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_ChangesTheDeadlineOfTheVariantOnly()
+    public async Task ChangingTheDeadlineOfAVariant_LeavesTheAppsDeadline()
     {
         await using var app = For<Program>();
         var strict = app.With(spec => spec.Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(1))
@@ -58,7 +58,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_KeepsTheTestSetupItDoesNotChange()
+    public async Task MakingAVariant_KeepsTheSetupItDoesNotChange()
     {
         var waits = 0;
         await using var app = For<Program>().CatchUp(_ =>
@@ -74,7 +74,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_AddsTestSetupToTheVariantOnly()
+    public async Task AddingSetupToAVariant_LeavesTheAppWithoutIt()
     {
         var waits = 0;
         await using var app = For<Program>();
@@ -91,7 +91,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_DisposingTheVariant_LeavesTheAppRunning()
+    public async Task DisposingAVariant_LeavesTheAppRunning()
     {
         await using var app = For<Program>();
         var first = await InstanceOf(app);
@@ -103,7 +103,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_DisposedSynchronously_LeavesTheAppRunning()
+    public async Task DisposingAVariantSynchronously_LeavesTheAppRunning()
     {
         await using var app = For<Program>();
         var first = await InstanceOf(app);
@@ -115,7 +115,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_DisposingTheVariant_LeavesTheAppsTelemetryRecording()
+    public async Task DisposingAVariant_LeavesTheAppsTelemetryRecording()
     {
         await using var app = For<Program>();
 
@@ -126,7 +126,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_DisposedSynchronously_LeavesTheAppsTelemetryRecording()
+    public async Task DisposingAVariantSynchronously_LeavesTheAppsTelemetryRecording()
     {
         await using var app = For<Program>();
 
@@ -137,7 +137,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_PluginThatChangesTheAppsServices_FailsNamingWithNewApp()
+    public async Task UsingAPluginThatChangesTheAppsServicesInAVariant_FailsPointingToWithNewApp()
     {
         await using var app = For<Program>();
 
@@ -149,7 +149,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_PluginOfTheApp_RunsItsStartingOnlyOnce()
+    public async Task UsingTheAppsPluginInAVariant_StartsItOnce()
     {
         var plugin = new ServicePlugin();
         await using var app = For<Program>().Use(plugin);
@@ -163,7 +163,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_PluginThatOnlyStarts_RunsItsStartingForTheVariant()
+    public async Task UsingAPluginThatOnlyStartsInAVariant_StartsItForTheVariant()
     {
         var plugin = new StartingPlugin();
         await using var app = For<Program>();
@@ -176,7 +176,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_VariantOfAVariant_RunsOnTheSameApp()
+    public async Task RunningAVariantOfAVariant_UsesTheSameApp()
     {
         await using var app = For<Program>();
         var variant = app.With(spec => spec.Deadline(TimeSpan.FromSeconds(5))).With(spec => spec);
@@ -185,7 +185,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_VariantOfAVariantReusingAPlugin_RunsItsStartingOnlyOnce()
+    public async Task ReusingAPluginInAVariantOfAVariant_StartsItOnce()
     {
         var plugin = new StartingPlugin();
         await using var app = For<Program>();
@@ -197,7 +197,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task WithNewApp_OfAVariantOfAVariant_KeepsThePluginsOfEveryVariant()
+    public async Task StartingANewAppFromAVariantOfAVariant_KeepsThePluginsOfEveryVariant()
     {
         var plugin = new StartingPlugin();
         await using var app = For<Program>();
@@ -210,7 +210,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task WithNewApp_StartsASeparateAppWithTheSameSetup()
+    public async Task StartingANewApp_GivesItTheSameSetup()
     {
         var plugin = new ServicePlugin();
         var starts = 0;
@@ -230,7 +230,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task WithNewApp_OfAVariant_KeepsTheVariantsTestSetup()
+    public async Task StartingANewAppFromAVariant_KeepsTheVariantsSetup()
     {
         var waits = 0;
         await using var app = For<Program>();
@@ -248,7 +248,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task WithNewApp_CustomizesTheHostAfterTheAppsOwnCustomization()
+    public async Task StartingANewApp_CustomizesTheHostAfterTheAppsOwnCustomization()
     {
         var customizations = new List<string>();
         await using var app = For<Program>(factory =>
@@ -268,7 +268,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_ChecksTracesWithTheAppsTelemetry()
+    public async Task ExpectingATraceInAVariant_UsesTheAppsTelemetry()
     {
         await using var app = For<Program>();
         var variant = app.With(spec => spec.Deadline(TimeSpan.FromSeconds(5)));
@@ -279,7 +279,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_OwnTelemetryOff_TurnsTelemetryOffForTheVariantOnly()
+    public async Task TurningTelemetryOffInAVariant_LeavesItOnForTheApp()
     {
         await using var app = For<Program>();
         var variant = app.With(spec => spec.Telemetry(TelemetrySources.Off));
@@ -290,7 +290,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_OwnPublishing_ReplacesTheAppsPublishing()
+    public async Task PublishingInAVariantWithItsOwnFunction_ReplacesTheAppsPublishing()
     {
         var published = new List<string>();
         await using var app = For<Program>().Publishing((_, _) =>
@@ -310,7 +310,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_SecondPublishingOfTheVariant_Throws()
+    public async Task SettingPublishingTwiceInAVariant_Fails()
     {
         await using var app = For<Program>();
 
@@ -320,7 +320,7 @@ public class SharedAppTests
     }
 
     [Fact]
-    public async Task With_AfterTheVariantsFirstStep_RejectsConfiguration()
+    public async Task ConfiguringAVariantAfterItsFirstStep_Fails()
     {
         await using var app = For<Program>();
         var variant = app.With(spec => spec);

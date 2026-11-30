@@ -17,13 +17,13 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public Task PostRequestStep_SendsTheBodyToTheApp() =>
+    public Task AddingAProduct_SendsItsBodyToTheApp() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task Failure_StartsWithTheScenario_TheGivenStepsThenTheWhenStep()
+    public async Task FailureAfterGivenSteps_StartsWithThemAndTheWhenStep()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), Action(_ => Task.CompletedTask))
@@ -40,7 +40,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task CreatedIdFromAnEarlierResponse_IsUsedInTheNextRequestUrl()
+    public async Task ReadingTheIdCreatedInGiven_PutsItInTheNextRequest()
     {
         string? location = null;
 
@@ -55,7 +55,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task CreatedIdOfT_ParsesTheLocation()
+    public async Task ReadingTheCreatedIdAsAType_ParsesItFromTheLocation()
     {
         Guid? createdId = null;
         CartCreated? created = null;
@@ -73,7 +73,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task CreatedId_WithoutACreatedResponse_FailsSayingNoCreatedResponseWasFound()
+    public async Task ReadingTheCreatedIdWithoutACreatedResponse_FailsSayingThereIsNone()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -85,7 +85,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task CreatedId_WithoutACreatedResponseAmongSeveral_CountsTheResponsesInThePlural()
+    public async Task ReadingTheCreatedIdWhenNoneOfSeveralResponsesCreated_CountsThemInThePlural()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
@@ -96,7 +96,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task CreatedId_OnA201WithoutLocation_FailsNamingTheStepAndTheResponse()
+    public async Task ReadingTheCreatedIdOfACreatedWithoutLocation_FailsNamingTheStepAndResponse()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(Request(client => client.PostAsync("/drafts", null, TestContext.Current.CancellationToken)))
@@ -109,7 +109,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task CreatedIdOfT_WhenTheIdDoesNotConvert_FailsNamingTheStepTheLocationAndTheType()
+    public async Task ReadingTheCreatedIdAsATypeItDoesNotConvertTo_FailsNamingTheStepLocationAndType()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
@@ -124,7 +124,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task CancellingThen_AfterTheGivenSteps_SaysTheWhenStepDidNotStart()
+    public async Task CancellingAfterTheGivenSteps_SaysTheWhenStepDidNotStart()
     {
         using var cancellation = new CancellationTokenSource();
 
@@ -137,7 +137,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task CancellingThen_DuringAnExpectation_SaysWhichExpectationDidNotRun()
+    public async Task CancellingDuringAnExpectation_SaysWhichExpectationDidNotRun()
     {
         using var cancellation = new CancellationTokenSource();
 
@@ -151,7 +151,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task CreatedId_ReadsOnlyTheFirst201Response()
+    public async Task ReadingTheCreatedIdAfterTwoCreatedResponses_TakesTheFirst()
     {
         var bodies = new List<string>();
         string? createdId = null;
@@ -171,7 +171,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task Responses_ListsEarlierResponsesInStepOrder()
+    public async Task ReadingEarlierResponses_ListsThemInStepOrder()
     {
         var bodies = new List<string>();
 
@@ -190,7 +190,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task FailingGivenRequest_FailsBeforeWhen_ShowingStatusAndBody()
+    public async Task GivenRequestThatFails_FailsBeforeWhenShowingStatusAndBody()
     {
         var whenRuns = 0;
 
@@ -209,7 +209,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task FailingGivenRequest_AtEachPosition_FailsWithTheFailedStepsStatus()
+    public async Task GivenRequestFailingAtAnyPosition_FailsWithItsStatus()
     {
         var thirdRuns = 0;
 
@@ -230,7 +230,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task GivenRequestFailure_NamesTheStepRequestStatusAndBody()
+    public async Task GivenRequestThatFails_FailsNamingTheStepRequestStatusAndBody()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(GetCart(cartId))
@@ -242,7 +242,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task AttemptedGivenRequest_ThatFails_LetsTheWhenStepRun()
+    public async Task AttemptedGivenRequestThatFails_LetsTheWhenStepRun()
     {
         var whenRuns = 0;
         var unknownCartId = Guid.NewGuid();
@@ -261,7 +261,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public Task GivenWithAStepArrayAndMoreSteps_RunsBothInOrder()
+    public Task GivingAScenarioAndMoreSteps_RunsThemInOrder()
     {
         TestStep[] cartWithSocks = [AddProduct(cartId, "socks")];
 
@@ -271,7 +271,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task ScenarioJoiningAnArrayAndSteps_RunsBothInOrder()
+    public async Task JoiningAScenarioWithMoreSteps_RunsThemInOrder()
     {
         TestStep[] cartWithSocks = [AddProduct(cartId, "socks")];
 
@@ -285,7 +285,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task EveryRequest_CarriesATraceparentWithAUniqueTraceIdPerStep()
+    public async Task SendingARequestInEachOfTwoSteps_GivesEachStepItsOwnTraceId()
     {
         var traceparents = new List<string>();
 
@@ -306,7 +306,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task Then_WithACancelledToken_EndsWithOperationCanceledException()
+    public async Task RunningWithACancelledToken_EndsWithOperationCanceledException()
     {
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
@@ -322,7 +322,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     [Theory]
     [InlineData("/slow", HttpCompletionOption.ResponseContentRead)]
     [InlineData("/stream", HttpCompletionOption.ResponseHeadersRead)]
-    public async Task CancellingThen_DuringTheWhenRequest_NamesTheRequest(string endpoint,
+    public async Task CancellingDuringTheWhenRequest_NamesTheRequest(string endpoint,
         HttpCompletionOption completion)
     {
         using var cancellation = new CancellationTokenSource();
@@ -344,7 +344,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task CancellingThen_WhileAWhenActionWaits_StopsTheAction()
+    public async Task CancellingWhileTheWhenActionWaits_StopsTheAction()
     {
         using var cancellation = new CancellationTokenSource();
         var waitingAction = Action(async ctx =>
@@ -365,7 +365,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Disposing_StopsTheHost(bool async)
+    public async Task DisposingTheSpecification_StopsTheHost(bool async)
     {
         WebApplicationFactory<Program>? factory = null;
         var spec = For<Program>(f => factory = f);
@@ -383,13 +383,13 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public Task Redirect_IsNotFollowed_SoRedirectsToSeesThe302() =>
+    public Task ViewingACartSummary_RespondsWithTheRedirectUnfollowed() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(Request(client => client.GetAsync($"/carts/{cartId}/summary", TestContext.Current.CancellationToken)))
             .Then([ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task ClientDefaults_ChangedInOneStep_DoNotReachAParallelTest()
+    public async Task ChangingClientDefaultsInOneStep_LeavesAParallelTestUntouched()
     {
         var otherCartId = Guid.NewGuid();
         var echoHeaders = Request(client => client.GetAsync("/headers", TestContext.Current.CancellationToken));
@@ -410,7 +410,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public async Task HostCallThatCustomisesTheFactory_IsUsedByTheApp()
+    public async Task CustomizingTheFactoryInTheHostCall_ReachesTheApp()
     {
         var placedAt = new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero);
         using var spec = For<Program>(factory => WithFixedTime(factory, placedAt));

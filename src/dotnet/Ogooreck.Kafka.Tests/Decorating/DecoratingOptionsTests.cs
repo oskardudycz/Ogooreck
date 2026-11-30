@@ -22,7 +22,7 @@ public class DecoratingOptionsTests(KafkaBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Decorating_ReadsWithTheOptionsOfThePlugin()
+    public async Task DecoratingTheApp_ReadsWithThePluginsOptions()
     {
         var kafka = Messaging.Kafka
             .MessageTypes(name => new[] { typeof(CartConfirmed), typeof(OrderPlaced) }.FirstOrDefault(type => type.FullName == name))
@@ -36,7 +36,7 @@ public class DecoratingOptionsTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_WithAReadFunction_ReadsWithIt()
+    public async Task DecoratingWithAReadFunction_ReadsWithIt()
     {
         var kafka = Messaging.Kafka
             .Read(recorded => new Observed(new OrderPlaced(Guid.TryParse(recorded.Message.Key, out var id) ? id : Guid.Empty),
@@ -49,7 +49,7 @@ public class DecoratingOptionsTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_ByteArrayValues_AreReadAsTheirJson()
+    public async Task ProducingByteArrayValues_RecordsThemReadAsJson()
     {
         var kafka = KafkaPlugin.Decorating<string, byte[]>().MessageTypes(typeof(OrderPlaced));
         var services = new AppServicesPlugin();
@@ -78,7 +78,7 @@ public class DecoratingOptionsTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_ValuesOfAnotherType_NeedAReadFunction()
+    public async Task ProducingValuesOfAnotherType_FailsAskingForAReadFunction()
     {
         var kafka = KafkaPlugin.Decorating<string, int>();
         var services = new AppServicesPlugin();
@@ -104,7 +104,7 @@ public class DecoratingOptionsTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_ProducingToAPartition_RecordsTheMessage()
+    public async Task ProducingToAPartition_RecordsTheMessage()
     {
         var kafka = Messaging.Kafka.MessageTypes(typeof(OrderPlaced));
         var services = broker.PublishOnlyServices;
@@ -131,7 +131,7 @@ public class DecoratingOptionsTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Decorating_AMessageWithoutHeaders_IsNotPartOfTheStep()
+    public async Task ProducingAMessageWithoutHeaders_LeavesItOutOfTheStep()
     {
         var kafka = Messaging.Kafka.MessageTypes(typeof(OrderPlaced));
         var services = broker.PublishOnlyServices;

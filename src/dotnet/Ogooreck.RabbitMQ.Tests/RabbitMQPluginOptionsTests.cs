@@ -17,7 +17,7 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task MessageTypesFromALookup_AndJsonOptions_ExactCheckPasses()
+    public async Task ReadingMessageTypesFromALookupWithOwnJsonOptions_MatchesTheExactMessages()
     {
         var plugin = Messaging.RabbitMQ
             .MessageTypes(name => name switch
@@ -36,7 +36,7 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task OtherHeaderNames_FailTheStepNamingTheHeader()
+    public async Task ReadingWithOtherHeaderNames_FailsTheStepNamingTheHeader()
     {
         var plugin = Messaging.RabbitMQ.Headers(new MessageHeaders { MessageType = "message-type" });
         await using var shop = broker.App.With(spec => spec.Use(plugin));
@@ -49,7 +49,7 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task ReadFunction_ReplacesTheHeaderReader()
+    public async Task ReadingWithAReadFunction_ReplacesTheHeaderReader()
     {
         var plugin = Messaging.RabbitMQ.Read(message => new Observed(
             JsonSerializer.Deserialize<OrderPlaced>(message.Body.Span, JsonSerializerOptions.Web)!,
@@ -62,7 +62,7 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task CatchingUpWith_ReplacesTheProbeAndTheCheck()
+    public async Task CatchingUpWithYourOwnWait_ReplacesTheProbeAndTheCheck()
     {
         var app = AppSettings.Own() with { ConsumeShippingOutsideTheContainer = true };
         await using var shop = new RabbitMQApi(broker, app,

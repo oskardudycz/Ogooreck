@@ -12,7 +12,7 @@ namespace Ogooreck.Tests.API.Responses;
 public class ApiJsonSettingsTests
 {
     [Fact]
-    public void HostIndependentResolverAcceptsGenericHostServices()
+    public void ResolvingJsonSettingsFromGenericHostServices_Works()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Services.ConfigureHttpJsonOptions(options =>
@@ -33,7 +33,7 @@ public class ApiJsonSettingsTests
     }
 
     [Fact]
-    public void MvcRegistrationWithoutJsonFormattersFallsBackToHttpSettings()
+    public void ResolvingJsonSettingsForMvcWithoutJsonFormatters_UsesTheHttpSettings()
     {
         var services = new ServiceCollection();
         services.AddOptions<MvcOptions>();
@@ -47,7 +47,7 @@ public class ApiJsonSettingsTests
     }
 
     [Fact]
-    public void EmptyServicesUseWebDefaults()
+    public void ResolvingJsonSettingsWithoutServices_UsesWebDefaults()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
         var settings = ApiJsonSettings.FromServices(provider);

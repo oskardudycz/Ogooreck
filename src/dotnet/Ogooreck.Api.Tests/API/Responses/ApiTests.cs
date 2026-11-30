@@ -16,7 +16,7 @@ public class Tests: IClassFixture<ApiSpecification<Program>>
     public Tests(ApiSpecification<Program> api) => API = api;
 
     [Fact]
-    public Task GetProducts()
+    public Task ListingProducts_RespondsWithOk()
     {
         var ct = TestContext.Current.CancellationToken;
 
@@ -27,7 +27,7 @@ public class Tests: IClassFixture<ApiSpecification<Program>>
 
 
     [Fact]
-    public Task RegisterProduct()
+    public Task RegisteringAProduct_RespondsWithCreated()
     {
         var ct = TestContext.Current.CancellationToken;
 
@@ -39,7 +39,7 @@ public class Tests: IClassFixture<ApiSpecification<Program>>
     }
 
     [Fact]
-    public Task CanRegisterAndReadAProductUsingAClassFixture() =>
+    public Task ReadingARegisteredProductThroughAClassFixture_ShowsIt() =>
         API.Given(Request(client => client.PostAsJsonAsync("/api/products",
                 new RegisterProductRequest("xunit-v3", "Product"), TestContext.Current.CancellationToken)))
             .When(Request((client, ctx) => client.GetAsync($"/api/products/{ctx.CreatedId<Guid>()}", TestContext.Current.CancellationToken)))
@@ -47,7 +47,7 @@ public class Tests: IClassFixture<ApiSpecification<Program>>
                 TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task DefaultsWorkWithoutAnyExplicitJsonConfiguration()
+    public async Task RegisteringAProductWithoutJsonConfiguration_UsesTheDefaults()
     {
         var api = API;
 

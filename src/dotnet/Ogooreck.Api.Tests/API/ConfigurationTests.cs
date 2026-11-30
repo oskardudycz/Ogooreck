@@ -16,7 +16,7 @@ public class ConfigurationTests(ApiSpecification<Program> api): IClassFixture<Ap
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public async Task ExpectationThatNeverHolds_FailsAtTheConfiguredDeadline_NotTheDefault()
+    public async Task ExpectationThatNeverHolds_FailsAtTheConfiguredDeadline()
     {
         await using var spec = api.With(setup => setup.Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(2))
             .CatchUp(token => Task.Delay(Timeout.Infinite, token)));
@@ -35,7 +35,7 @@ public class ConfigurationTests(ApiSpecification<Program> api): IClassFixture<Ap
 
     [Theory]
     [MemberData(nameof(TelemetryExpectations))]
-    public async Task TelemetryExpectation_WithTelemetryOff_FailsAtOnceSayingTelemetryIsOff(string call,
+    public async Task ExpectingATraceWithTelemetryOff_FailsAtOnceSayingTelemetryIsOff(string call,
         Expectation expectation)
     {
         await using var spec = api.With(setup => setup.Telemetry(TelemetrySources.Off));
@@ -52,7 +52,7 @@ public class ConfigurationTests(ApiSpecification<Program> api): IClassFixture<Ap
 
     [Theory]
     [MemberData(nameof(ConfigurationCalls))]
-    public async Task ConfigurationCallAfterTheFirstStep_Throws_SayingConfigurationMustHappenBeforeTheFirstStep(string call)
+    public async Task ConfiguringAfterTheFirstStep_FailsSayingItMustHappenBefore(string call)
     {
         await using var spec = api.With(setup => setup);
         await spec.Given().When(GetCart(cartId)).Then([ExpectError(NotFound)], TestContext.Current.CancellationToken);
@@ -75,7 +75,7 @@ public class ConfigurationTests(ApiSpecification<Program> api): IClassFixture<Ap
     }
 
     [Fact]
-    public async Task CustomTelemetrySource_AddingASpanWithTheWhenTraceId_SatisfiesExpectTrace()
+    public async Task TelemetrySourceAddingASpanOfTheWhenStep_SatisfiesTheTraceExpectation()
     {
         var source = new RecordingTelemetrySource();
         await using var spec = api.With(setup => setup.Telemetry(source));
@@ -92,7 +92,7 @@ public class ConfigurationTests(ApiSpecification<Program> api): IClassFixture<Ap
     }
 
     [Fact]
-    public async Task TelemetryCollect_IsCalledOnceAtTheBaseline_AndBeforeEachExpectMetricCheck()
+    public async Task ExpectingAMetric_CollectsTelemetryAtTheBaselineAndBeforeEachCheck()
     {
         var source = new RecordingTelemetrySource();
         await using var spec = api.With(setup => setup.Telemetry(source));
@@ -107,7 +107,7 @@ public class ConfigurationTests(ApiSpecification<Program> api): IClassFixture<Ap
     }
 
     [Fact]
-    public async Task ConfigurationCallsReturnTheSameInstance_AndChainsInTheConfigureConstructorApplyEveryCall()
+    public async Task ChainingConfigurationCalls_AppliesEachOfThem()
     {
         var spec = For<Program>();
         await using (spec)

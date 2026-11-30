@@ -53,7 +53,7 @@ public class TelemetryMatchingTests
         new(traceId, spanId, parentSpanId, name, attributes.ToDictionary(pair => pair.Key, pair => pair.Value));
 
     [Fact]
-    public async Task ExpectTrace_ListsSpansWithAndWithoutAParent()
+    public async Task ExpectingATraceThatFails_ListsSpansWithAndWithoutAParent()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             Api().Given()
@@ -70,7 +70,7 @@ public class TelemetryMatchingTests
     }
 
     [Fact]
-    public async Task ExpectTrace_ComparesTheAttributesOfEverySpanWithTheExpectedName()
+    public async Task ExpectingSpanAttributes_ChecksEverySpanWithTheExpectedName()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             Api().Given()
@@ -85,7 +85,7 @@ public class TelemetryMatchingTests
     }
 
     [Fact]
-    public Task ExpectTrace_FindsAChildBelowAParentWhileTheTestAlsoHasSpansOfAnotherTrace() =>
+    public Task ExpectingAChildBelowItsParentAmongSpansOfAnotherTrace_Passes() =>
         Api().Given(Emitting((trace, spans, _) => spans.Add(SpanOf(trace, "00000000000000b1", null, "earlier"))))
             .When(Emitting((trace, spans, _) =>
             {
@@ -95,14 +95,14 @@ public class TelemetryMatchingTests
             .Then([ExpectTrace(Span("parent", Span("child")))], Ct);
 
     [Fact]
-    public Task ExpectCorrelatedTrace_AcceptsASpanThatNamesItsOwnMessageAsItsCause() =>
+    public Task ExpectingACorrelatedTraceWithASpanCausedByItsOwnMessage_Passes() =>
         Api().Given()
             .When(Emitting((trace, spans, _) => spans.Add(SpanOf(trace, "00000000000000a1", null, "handle",
                 (CorrelationId, "c1"), (MessageId, "m1"), (CausationId, "m1")))))
             .Then([ExpectCorrelatedTrace()], Ct);
 
     [Fact]
-    public Task ExpectMetric_CountsOnlyMeasurementsWhoseTagsMatch() =>
+    public Task ExpectingAMetricByTags_CountsOnlyMeasurementsWithThem() =>
         Api().Given()
             .When(Emitting((trace, _, measurements) =>
             {

@@ -30,13 +30,13 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
     }
 
     [Fact]
-    public Task CheckingOut_PlacesTheOrder() =>
+    public Task CheckingOutACartWithProducts_PlacesTheOrder() =>
         api.Given(cartWithTwoProducts)
             .When(CheckOut(cartId, version: 2))
             .Then([ExpectResponse(Created)], ct);
 
     [Fact]
-    public Task RemovingAProduct_LeavesTheOtherProduct() =>
+    public Task RemovingOneOfTwoProducts_LeavesTheOther() =>
         api.Given(cartWithTwoProducts,
                 RemoveProduct(cartId, "socks", version: 2))
             .When(GetCart(cartId))
@@ -44,7 +44,7 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
                 Body(new { products = new[] { "shoes" } }))], ct);
 
     [Fact]
-    public Task CheckingOut_ACheckedOutCart_IsAConflict() =>
+    public Task CheckingOutACheckedOutCart_IsAConflict() =>
         api.Given(checkedOutCart)
             .When(CheckOut(cartId))
             .Then([ExpectError(Conflict,

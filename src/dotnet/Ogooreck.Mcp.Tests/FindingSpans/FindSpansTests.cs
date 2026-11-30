@@ -10,7 +10,7 @@ namespace Ogooreck.Mcp.Tests.FindingSpans;
 public class FindSpansTests(SharedRuns runs)
 {
     [Fact]
-    public async Task FindSpans_ReturnEachMatchWithItsPathTestAndLine()
+    public async Task FindingSpans_ReturnsEachMatchWithItsPathTestAndLine()
     {
         var server = (await runs.Of(Fixture)).Server;
 
@@ -23,7 +23,7 @@ public class FindSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task FindSpans_OfTheApp_LeadToTheTestThatSentTheRequest()
+    public async Task FindingTheAppsSpans_LeadsToTheTestThatSentTheRequest()
     {
         var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithOk")).Server;
 
@@ -34,7 +34,7 @@ public class FindSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task FindSpans_OutsideOfAnOgooreckRun_HaveNoTestOrLocation()
+    public async Task FindingSpansOutsideAnOgooreckRun_ReturnsThemWithoutTestOrLocation()
     {
         var server = (await runs.Of(Fixture)).Server;
 
@@ -54,7 +54,7 @@ public class FindSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task FindSpans_MatchTheItemsOfAnArrayAttribute()
+    public async Task FindingSpansByAnArrayAttributesItem_MatchesIt()
     {
         var server = (await runs.Of(Fixture)).Server;
 
@@ -67,7 +67,7 @@ public class FindSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task FindSpans_ExportedToAFile_KeepArrayAttributes()
+    public async Task FindingSpansIntoAFile_KeepsArrayAttributes()
     {
         var server = (await runs.Of(Fixture)).Server;
         var file = server.FileIn("own.json");
@@ -80,7 +80,7 @@ public class FindSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task FindSpans_ReturnOnlyTheLimit_AndCountAllMatches()
+    public async Task FindingSpansWithALimit_ReturnsUpToItAndCountsAllMatches()
     {
         var server = (await runs.Of(Fixture)).Server;
 
@@ -92,7 +92,7 @@ public class FindSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task FindSpans_WithAFilename_WriteTheMatchesToTheFileInsteadOfTheResponse()
+    public async Task FindingSpansIntoAFile_WritesTheMatchesThere()
     {
         var server = (await runs.Of(Fixture)).Server;
         var file = server.FileIn("found.json");

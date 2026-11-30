@@ -14,7 +14,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ExpectPublished_WithoutARecorder_ChecksTheSpecificationsRecorderOfPublishedMessages()
+    public async Task ExpectingMessagesWithoutNamingARecorder_ChecksTheRecorderOfPublishedMessages()
     {
         await using var spec = api.With(setup => setup.Recording(published, observed => observed, NoWait));
 
@@ -22,7 +22,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectNothingPublished_WithoutARecorder_PassesWhenTheWhenStepPublishedNothing()
+    public async Task ExpectingNothingPublishedWithoutNamingARecorder_Passes()
     {
         await using var spec = api.With(setup => setup.Recording(published, observed => observed, NoWait));
 
@@ -30,7 +30,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutARecorder_AndNoRecorder_FailsSayingHowToAddOne()
+    public async Task ExpectingMessagesWithNoRecorderRegistered_FailsSayingHowToAddOne()
     {
         await using var spec = api.With(setup => setup);
 
@@ -43,7 +43,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectNothingAppended_WithoutARecorder_AndNoRecorder_FailsSayingHowToAddOne()
+    public async Task ExpectingNothingAppendedWithNoRecorderRegistered_FailsSayingHowToAddOne()
     {
         await using var spec = api.With(setup => setup);
 
@@ -56,7 +56,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutARecorder_AndTwoRecorders_FailsSayingToNameOne()
+    public async Task ExpectingMessagesWithTwoRecordersRegistered_FailsSayingToNameOne()
     {
         var other = new Recorded<Observed>();
         await using var spec = api.With(setup => setup
@@ -72,7 +72,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectNothingPublished_WithoutARecorder_AndTwoRecorders_FailsSayingToNameOneWithExpectNothingPublishedIn()
+    public async Task ExpectingNothingPublishedWithTwoRecordersRegistered_FailsSayingToNameOne()
     {
         var other = new Recorded<Observed>();
         await using var spec = api.With(setup => setup
@@ -88,7 +88,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectAppended_WithoutARecorder_AndTwoRecorders_FailsNamingARecorderOfAppendedEvents()
+    public async Task ExpectingEventsWithTwoRecordersRegistered_FailsSayingToNameOne()
     {
         var other = new Recorded<Observed>();
         await using var spec = api.With(setup => setup
@@ -104,7 +104,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectCausation_WithoutRecorders_AndTwoRecorders_FailsSayingToNameOneInTheTree()
+    public async Task ExpectingCausationWithTwoRecordersOfMessages_FailsSayingToNameOneInTheTree()
     {
         var other = new Recorded<Observed>();
         await using var spec = api.With(setup => setup
@@ -120,7 +120,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectCausation_WithoutRecorders_AndTwoRecordersOfAppendedEvents_FailsSayingToNameOneInTheTree()
+    public async Task ExpectingCausationWithTwoRecordersOfEvents_FailsSayingToNameOneInTheTree()
     {
         var other = new Recorded<Observed>();
         await using var spec = api.With(setup => setup
@@ -136,7 +136,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectPublishedIn_OnARecorderOfAppendedEvents_FailsSayingToUseExpectAppendedIn()
+    public async Task ExpectingPublishedMessagesInARecorderOfEvents_FailsPointingToExpectAppendedIn()
     {
         await using var spec = api.With(setup => setup.Appending(appended, observed => observed, NoWait));
 
@@ -149,7 +149,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectNothingAppendedIn_OnARecorderOfPublishedMessages_FailsSayingToUseExpectNothingPublishedIn()
+    public async Task ExpectingNothingAppendedInARecorderOfMessages_FailsPointingToExpectNothingPublishedIn()
     {
         await using var spec = api.With(setup => setup.Recording(published, observed => observed, NoWait));
 
@@ -162,7 +162,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task AppendedIn_OnARecorderOfPublishedMessages_FailsSayingToUsePublishedInOrSentIn()
+    public async Task ExpectingAnAppendedEventInARecorderOfMessages_FailsPointingToPublishedInOrSentIn()
     {
         await using var spec = api.With(setup => setup.Recording(published, observed => observed, NoWait));
 
@@ -175,7 +175,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectAppended_WithoutARecorder_ChecksAppendedEvents_AndExpectPublishedDoesNotSeeThem()
+    public async Task ExpectingEventsWithoutNamingARecorder_ChecksAppendedEventsButNotMessages()
     {
         await using var spec = api.With(setup => setup
             .Recording(published, observed => observed, NoWait)
@@ -186,7 +186,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectNothingAppended_WithoutARecorder_PassesWhenTheWhenStepAppendedNothing()
+    public async Task ExpectingNothingAppendedWithoutNamingARecorder_Passes()
     {
         await using var spec = api.With(setup => setup.Appending(appended, observed => observed, NoWait));
 
@@ -194,7 +194,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectAppended_WithoutARecorder_OnAnAppendingRecorderWithoutCatchUp_WaitsForTheEvent()
+    public async Task ExpectingEventsInARecorderWithoutCatchUp_WaitsForThem()
     {
         await using var spec = api.With(setup => setup.Appending(appended, observed => observed));
 
@@ -202,7 +202,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectAppended_WithAnAppendingRecorderWrappingTheStep_ChecksTheEvents()
+    public async Task ExpectingEventsInARecorderAroundTheStep_ChecksThem()
     {
         await using var spec = api.With(setup => setup.Appending(appended, observed => observed, (step, token) => step(token)));
 
@@ -210,7 +210,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectCausation_WithoutRecorders_FollowsPublishedAndAppendedMessages()
+    public async Task ExpectingCausationWithoutNamingRecorders_FollowsMessagesAndEvents()
     {
         await using var spec = api.With(setup => setup
             .Recording(published, observed => observed, NoWait)
@@ -228,7 +228,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task PluginAppendingAroundEachStep_ChecksTheEventsWithoutARecorder()
+    public async Task PluginAppendingAroundEachStep_LetsEventsBeCheckedWithoutNamingARecorder()
     {
         await using var spec = api.With(setup => setup.Use(new AppendingAroundEachStep(appended)));
 
@@ -236,7 +236,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectNothingPublishedIn_ARecorderTheAppPublishedTo_FailsListingTheMessages()
+    public async Task ExpectingNothingPublishedInARecorderTheAppPublishedTo_FailsListingTheMessages()
     {
         await using var spec = api.With(setup => setup.Recording(published, observed => observed, NoWait));
 
@@ -247,7 +247,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task ExpectPublished_OfTheRightTypeWithOtherContent_NamesTheDifferingField()
+    public async Task ExpectingAMessageWithOtherContent_FailsNamingTheDifferingField()
     {
         await using var spec = api.With(setup => setup.Recording(published, observed => observed, NoWait));
 
@@ -268,7 +268,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task CatchUpAroundEachStep_EndsWhenTheAppIsIdle()
+    public async Task CatchingUpAroundEachStep_EndsWhenTheAppIsIdle()
     {
         var late = new LateMessage(published, new OrderPlaced(cartId));
         await using var spec = api.With(setup => setup
@@ -300,7 +300,7 @@ public class RecorderByRoleTests(ApiSpecification<Program> api): IClassFixture<A
     }
 
     [Fact]
-    public async Task PluginAppending_ChecksAppendedEvents_WithAndWithoutACatchUp()
+    public async Task PluginAppendingEvents_LetsThemBeCheckedWithAndWithoutACatchUp()
     {
         var other = new Recorded<Observed>();
         var late = new LateMessage(other, new CartClosed(cartId));

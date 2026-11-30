@@ -11,7 +11,7 @@ namespace Ogooreck.Mcp.Tests.Running;
 public class ForwardingTestRunTests
 {
     [Fact]
-    public async Task TestRun_ForwardsTheSpansOfTheTests_ToTheEndpointTheServerWasStartedWith()
+    public async Task RunningTestsOnAServerStartedWithAnEndpoint_ForwardsTheirSpansThere()
     {
         using var endpoint = new OtlpEndpoint();
         await using var server = new McpServer
@@ -33,7 +33,7 @@ public class ForwardingTestRunTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public async Task TestRun_OnAServerStartedWithoutAnEndpoint_CollectsTheSpansOfTheTests(string? endpoint)
+    public async Task RunningTestsOnAServerStartedWithoutAnEndpoint_CollectsTheirSpans(string? endpoint)
     {
         await using var server = new McpServer { Environment = new() { ["OTEL_EXPORTER_OTLP_ENDPOINT"] = endpoint } };
         await server.InitializeAsync();

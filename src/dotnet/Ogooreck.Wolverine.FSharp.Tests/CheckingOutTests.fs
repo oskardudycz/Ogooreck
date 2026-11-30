@@ -10,7 +10,7 @@ open type Ogooreck.API.ApiSpecification
 
 // begin-snippet: FSharpApiTest
 [<Fact>]
-let ``checking out confirms the cart and places the order`` () =
+let ``checking out, confirms the cart and places the order`` () =
     task {
         use shop = new Shop()
         let cartId = Guid.NewGuid()
@@ -35,7 +35,9 @@ let ``checking out confirms the cart and places the order`` () =
 // end-snippet
 
 [<Fact>]
-let ``an unexpected published message fails with the numbered list`` () =
+let ``expecting fewer messages than the app published, fails listing all of them``
+    ()
+    =
     task {
         use shop = new Shop()
         let cartId = Guid.NewGuid()

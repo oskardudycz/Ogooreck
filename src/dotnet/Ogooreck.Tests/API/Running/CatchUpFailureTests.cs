@@ -33,7 +33,7 @@ public class CatchUpFailureTests
         });
 
     [Fact]
-    public async Task ExpectCausation_FailsWhenAMessageOfTheSameTypeCarriesOtherValues()
+    public async Task ExpectingCausationOfAMessageWithOtherValues_Fails()
     {
         await using var api = Api();
 
@@ -47,7 +47,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ExpectCausation_ListsMessagesThatCarryNoIds()
+    public async Task ExpectingCausationOfMessagesWithoutIds_FailsListingThem()
     {
         await using var api = Api();
 
@@ -72,7 +72,7 @@ public class CatchUpFailureTests
     private static TestStep Responding() => Request(_ => Task.FromResult(new HttpResponseMessage(OK)));
 
     [Fact]
-    public async Task ACatchUpThatKeepsProducingMessages_FailsOnceTheDeadlineHasPassed()
+    public async Task CatchUpThatKeepsProducingMessages_FailsOnceTheDeadlinePasses()
     {
         var keepsProducing = new Recorded<Observed>();
         await using var api = ApiWithAShortDeadline()
@@ -89,7 +89,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpThatFailsAfterTheDeadline_AddsWhatTheCatchUpReported()
+    public async Task CatchUpThatFailsAfterTheDeadline_AddsWhatItReported()
     {
         await using var api = ApiWithAShortDeadline()
             .CatchUp(PassingTheDeadline)
@@ -102,7 +102,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpThatFailsBeforeTheDeadline_NamesTheFailedCatchUp()
+    public async Task CatchUpThatFailsBeforeTheDeadline_NamesIt()
     {
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
             .CatchUp(_ => throw new InvalidOperationException("broker is gone"));
@@ -114,7 +114,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpThatNeverReturns_FailsOnceTheDeadlineHasPassed()
+    public async Task CatchUpThatNeverReturns_FailsOnceTheDeadlinePasses()
     {
         await using var api = ApiWithAShortDeadline().CatchUp(async ct =>
         {
@@ -129,7 +129,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpAroundTheStep_ThatNeverRunsTheStep_Fails()
+    public async Task CatchUpAroundTheStepThatNeverRunsIt_Fails()
     {
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
             .CatchUp((step, ct) => Task.CompletedTask);
@@ -143,7 +143,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpAroundTheStep_ThatThrowsBeforeRunningTheStep_FailsWithItsError()
+    public async Task CatchUpAroundTheStepThatThrowsBeforeRunningIt_FailsWithItsError()
     {
         var thrown = new InvalidOperationException("The tracked session could not start.");
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
@@ -159,7 +159,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpAroundTheStep_ThatRunsTheStepTwice_Fails()
+    public async Task CatchUpAroundTheStepThatRunsItTwice_Fails()
     {
         string? seenByTheCatchUp = null;
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
@@ -179,7 +179,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task AStepThatThrows_SurfacesItsOwnErrorThroughACatchUpAroundTheStep()
+    public async Task StepThatThrowsInsideACatchUpAroundIt_FailsWithItsOwnError()
     {
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
             .CatchUp(async (step, ct) => await step(ct));
@@ -191,7 +191,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpAroundTheStep_ThatFailsAfterTheStep_NamesTheFailure()
+    public async Task CatchUpAroundTheStepThatFailsAfterIt_NamesTheFailure()
     {
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
             .CatchUp(async (step, ct) =>
@@ -207,7 +207,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpAroundTheStep_ThatFailsAfterTheDeadline_AddsWhatTheCatchUpReported()
+    public async Task CatchUpAroundTheStepThatFailsAfterTheDeadline_AddsWhatItReported()
     {
         await using var api = ApiWithAShortDeadline()
             .CatchUp(async (step, ct) =>
@@ -224,7 +224,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task ACatchUpAroundTheStep_ThatNeverReturns_FailsOnceTheDeadlineHasPassed()
+    public async Task CatchUpAroundTheStepThatNeverReturns_FailsOnceTheDeadlinePasses()
     {
         await using var api = ApiWithAShortDeadline()
             .CatchUp(async (step, ct) =>
@@ -241,7 +241,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task CancellingThenDuringAStepRunByACatchUpAroundIt_EndsWithOperationCanceled()
+    public async Task CancellingDuringAStepInsideACatchUpAroundIt_EndsWithOperationCanceled()
     {
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
             .CatchUp((step, ct) => step(ct));
@@ -260,7 +260,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task CancellingThenAfterARequestOfAStepThatKeepsRunning_NamesTheRequest()
+    public async Task CancellingAfterTheRequestOfAStepThatKeepsRunning_NamesTheRequest()
     {
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
             .CatchUp((step, ct) => step(ct));
@@ -282,7 +282,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task CancellingThenDuringAStepWhoseCancellationACatchUpSwallows_StillEndsWithOperationCanceled()
+    public async Task CancellingAStepWhoseCatchUpSwallowsTheCancellation_StillEndsWithOperationCanceled()
     {
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
             .CatchUp(async (step, ct) =>

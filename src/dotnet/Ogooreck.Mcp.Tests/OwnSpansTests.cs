@@ -10,7 +10,7 @@ namespace Ogooreck.Mcp.Tests;
 public class OwnSpansTests
 {
     [Fact]
-    public async Task TheServer_ExportsItsOwnSpans_ToTheCollectorThatTheEnvironmentNames()
+    public async Task StartingTheServerWithACollectorInTheEnvironment_ExportsItsOwnSpansThere()
     {
         var port = FreePort();
         using var collector = new HttpListener { Prefixes = { $"http://127.0.0.1:{port}/" } };

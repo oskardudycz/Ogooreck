@@ -9,7 +9,7 @@ namespace Ogooreck.Api.Tests.API.Responses;
 public class AppJsonOptionsTests(ApiSpecification<Program> api): IClassFixture<ApiSpecification<Program>>
 {
     [Fact]
-    public async Task Body_MatchesEnumSentAsString_UsingTheAppsJsonOptions()
+    public async Task ExpectingABodyWithAnEnumTheAppSendsAsAString_UsesTheAppsJsonOptions()
     {
         var cartId = Guid.NewGuid();
 

@@ -20,7 +20,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public async Task CatchUpFunction_MakesTheNextStepSeeTheProjection_WithoutEventually()
+    public async Task CatchingUpAfterAStep_LetsTheNextStepSeeTheProjectionWithoutEventually()
     {
         var requests = 0;
         await using var spec = app.With(setup => setup
@@ -38,7 +38,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task CatchUp_RepeatsUntilARoundAddsNoItems_BeforeTheNextStep()
+    public async Task CatchingUpWhileItemsKeepArriving_RepeatsUntilARoundAddsNone()
     {
         var chain = new Recorded<string>();
         var events = new List<string>();
@@ -69,7 +69,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task AppThatKeepsPublishing_FailsAtTheDeadlineSayingTheAppDidNotCatchUp()
+    public async Task AppThatKeepsPublishing_FailsAtTheDeadlineSayingItDidNotCatchUp()
     {
         await using var spec = AppApi.WithDeadline(TwoSeconds);
         spec.Clock(new PassingClock());
@@ -85,7 +85,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task NoCatchUpFunction_RunsNextStepWithoutDelay()
+    public async Task RunningWithoutACatchUp_StartsTheNextStepAtOnce()
     {
         await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()));
 
@@ -95,7 +95,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task CatchUp_WithoutRecorders_RunsTheStandaloneCatchUpFunctionOncePerStepWhenNothingChanges()
+    public async Task CatchingUpWithoutRecorders_RunsTheCatchUpOncePerStep()
     {
         var calls = 0;
         await using var spec = app.With(setup => setup.CatchUp(_ =>
@@ -112,7 +112,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task CatchUpFunctionThatThrows_FailsTheTestWithItsException()
+    public async Task CatchUpThatThrows_FailsTheTestWithItsException()
     {
         await using var spec = app.With(setup => setup
             .CatchUp(_ => Task.CompletedTask)
@@ -155,7 +155,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task StepSlowerThanTheDeadline_InsideTheCatchUpAroundIt_IsBoundOnlyByTheThenToken()
+    public async Task StepSlowerThanTheDeadlineInsideTheCatchUpAroundIt_StillCompletes()
     {
         var clock = new FakeTimeProvider();
         await using var spec = app.With(setup => setup
@@ -186,7 +186,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task CatchUpAroundTheStepThatCallsTheStepTwice_FailsSayingItMustCallTheStepOnce_AndRunsTheStepOnce()
+    public async Task CatchUpAroundTheStepThatCallsTheStepTwice_RunsItOnceAndFailsSayingSo()
     {
         var runs = 0;
         await using var spec = app.With(setup => setup.CatchUp(async (step, ct) =>
@@ -211,7 +211,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task OneDeadline_CoversTheCatchUpAroundTheStepAndThePlainCatchUpTogether()
+    public async Task CatchingUpAroundAndAfterTheStep_SharesOneDeadline()
     {
         var clock = new FakeTimeProvider();
         await using var spec = app.With(setup => setup
@@ -236,7 +236,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task PlainCatchUpThatKeepsAddingItems_FailsAtTheDeadlineSayingSo()
+    public async Task CatchUpThatKeepsAddingItems_FailsAtTheDeadlineSayingSo()
     {
         var recorded = new Recorded<int>();
         var clock = new FakeTimeProvider();
@@ -257,7 +257,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task CancellingThen_WhileTheCatchUpAroundTheStepWaits_NamesTheWait()
+    public async Task CancellingWhileTheCatchUpAroundTheStepWaits_NamesTheWait()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await using var spec = app.With(setup => setup.CatchUp(async (step, ct) =>
@@ -275,7 +275,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task CatchUpFunctionThatNeverReturns_FailsAtTheDeadline()
+    public async Task CatchUpThatNeverReturns_FailsAtTheDeadline()
     {
         var clock = new FakeTimeProvider();
         await using var spec = app.With(setup => setup
@@ -294,7 +294,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task CancellingThen_DuringCatchUp_NamesTheStepItFollows()
+    public async Task CancellingDuringACatchUp_NamesTheStepItFollows()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await using var spec = app.With(setup => setup.CatchUp(ct =>
@@ -311,7 +311,7 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task StepStillRunningAfterItsThenWasCancelled_EndsBeforeTheNextScenarioOnTheAppRunsItsStep()
+    public async Task StepStillRunningAfterItsTestWasCancelled_EndsBeforeTheNextTestsStepRuns()
     {
         var steps = new List<string>();
         var cancelledStepRunning = new TaskCompletionSource();
@@ -346,6 +346,6 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task GivenStep_UsesTheOneAssemblyHost() =>
+    public async Task RunningAStep_UsesTheAssemblysSharedHost() =>
         await AssemblyHost.Record(api);
 }

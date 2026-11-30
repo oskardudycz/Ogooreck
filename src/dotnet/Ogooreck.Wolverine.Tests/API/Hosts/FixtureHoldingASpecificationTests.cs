@@ -9,7 +9,7 @@ namespace Ogooreck.Wolverine.Tests.API.Hosts;
 public class FixtureHoldingASpecificationTests(ShopFixture shop): IClassFixture<ShopFixture>
 {
     [Fact]
-    public Task FixtureHoldingASpecification_BehavesLikeASubclass()
+    public Task AddingAProductThroughAFixtureHoldingASpecification_RecordsItLikeASubclass()
     {
         var cartId = Guid.NewGuid();
 

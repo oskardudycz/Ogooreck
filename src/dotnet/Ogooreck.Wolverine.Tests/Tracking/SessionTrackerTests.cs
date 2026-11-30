@@ -23,7 +23,7 @@ public class SessionTrackerTests
     private static AppApi App() => AppApi.WithDeadline(TimeSpan.FromSeconds(30));
 
     [Fact]
-    public async Task ADeadLetteredMessage_LetsTheNextStepRun()
+    public async Task MessageMovedToTheDeadLetterQueue_LetsTheNextStepRun()
     {
         await using var app = App();
         await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()));
@@ -32,7 +32,7 @@ public class SessionTrackerTests
     }
 
     [Fact]
-    public async Task ExpectDeadLettered_OnTheMessageWolverineMovedToItsDeadLetterQueue_Passes()
+    public async Task ExpectingTheMessageWolverineDeadLettered_Passes()
     {
         await using var app = App();
         await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()));
@@ -44,7 +44,7 @@ public class SessionTrackerTests
     }
 
     [Fact]
-    public async Task AMessageRequeuedOnEveryFailure_FailsTheStepOnItsFourthDelivery_WithTheHandlersException()
+    public async Task MessageRequeuedOnEveryFailure_FailsTheStepOnItsFourthDeliveryWithTheHandlersException()
     {
         await using var app = App();
         await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()));
@@ -58,7 +58,7 @@ public class SessionTrackerTests
     }
 
     [Fact]
-    public async Task ExpectHandlerFailure_OnTheMessageRequeuedOnEveryFailure_Passes()
+    public async Task ExpectingTheHandlerToFailOnTheRequeuedMessage_Passes()
     {
         await using var app = App();
         await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()));
@@ -70,7 +70,7 @@ public class SessionTrackerTests
     }
 
     [Fact]
-    public async Task ConsumerFailsAfter_FailsTheStepOnTheDeliveryAfterThatManyAttempts()
+    public async Task HandlerFailingPastTheAllowedAttempts_FailsTheStep()
     {
         await using var app = App();
         await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()).Use(Messaging.Wolverine.ConsumerFailsAfter(attempts: 1)));
@@ -82,7 +82,7 @@ public class SessionTrackerTests
     }
 
     [Fact]
-    public async Task AnAppThatKeepsSending_DoesNotHoldTheNextRunAfterItsDeadline()
+    public async Task AppThatKeepsSendingPastTheDeadline_LetsTheNextTestRun()
     {
         await using var app = AppApi.WithDeadline(TimeSpan.FromSeconds(2));
         await using (var passing = app.With(setup => setup.Clock(new PassingClock())))
@@ -94,7 +94,7 @@ public class SessionTrackerTests
     }
 
     [Fact]
-    public async Task AMessageToAnotherTransport_DoesNotHoldTheStep()
+    public async Task SendingAMessageToAnotherTransport_DoesNotHoldTheStep()
     {
         await using var app = App();
         await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()));
@@ -103,7 +103,7 @@ public class SessionTrackerTests
     }
 
     [Fact]
-    public async Task TheWaitForTheHandlers_CountsTheDeliveriesItSaw_AndTheMessagesWhoseHandlerFailed()
+    public async Task WaitingForTheHandlers_TracesTheDeliveriesAndTheFailedHandlers()
     {
         var stopped = new ConcurrentQueue<Activity>();
         using var listener = new ActivityListener
@@ -118,7 +118,7 @@ public class SessionTrackerTests
 
         await spec.Given().When(Publish(new ScheduledReminder(cartId))).Then([], Ct);
 
-        var test = $"{typeof(SessionTrackerTests).FullName}.{nameof(TheWaitForTheHandlers_CountsTheDeliveriesItSaw_AndTheMessagesWhoseHandlerFailed)}";
+        var test = $"{typeof(SessionTrackerTests).FullName}.{nameof(WaitingForTheHandlers_TracesTheDeliveriesAndTheFailedHandlers)}";
         var runs = stopped.Where(span => $"{span.GetTagItem("test.case.name")}" == test).Select(span => span.TraceId).ToHashSet();
         var steps = stopped.Where(span => runs.Contains(span.TraceId)).Select(span => $"{span.GetTagItem("ogooreck.step.trace_id")}").ToHashSet();
         var waiting = Assert.Single(stopped, span => steps.Contains(span.TraceId.ToHexString()) && span.DisplayName == "Wolverine wait for the handlers");
@@ -127,7 +127,7 @@ public class SessionTrackerTests
     }
 
     [Fact]
-    public async Task AScheduledMessage_DoesNotHoldTheStep()
+    public async Task SchedulingAMessage_DoesNotHoldTheStep()
     {
         await using var app = App();
         await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()));

@@ -14,7 +14,7 @@ public class CausationTests(KafkaBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ExpectCausation_WithoutCatchUp_PassesOnceTheCausedMessageArrives()
+    public async Task ExpectingCausationWithoutCatchUp_PassesOnceTheCausedMessageArrives()
     {
         var shop = broker.PublishOnly;
 

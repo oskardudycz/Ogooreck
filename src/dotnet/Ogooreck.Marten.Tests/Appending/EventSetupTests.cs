@@ -18,7 +18,7 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task RegisteredEventStore_OverridesAppendingWithoutReplacingTheMartenPlugin()
+    public async Task AppendingThroughTheAppsOwnEventStore_KeepsTheMartenPluginRecording()
     {
         await using var api = shop.WithNewApp(
             factory => factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
@@ -34,7 +34,7 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
     }
 
     [Fact]
-    public Task EventsAppendedInGiven_DoNotCountAsTheWhenStepsEvents() =>
+    public Task AppendingEventsInGiven_LeavesThemOutOfTheWhenStepsEvents() =>
         shop.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
             .When(GetCart(cartId))
             .Then([ExpectNothingAppended()], ct);
@@ -42,7 +42,7 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
     #region MartenAppendSetup
 
     [Fact]
-    public Task AppendedProducts_AppearInTheCartProjection() =>
+    public Task AppendingProductsInGiven_ShowsThemInTheCartProjection() =>
         shop.Given(AppendToStream(cartId,
                 new ProductAdded(cartId, "socks"),
                 new ProductAdded(cartId, "shoes")))
@@ -53,7 +53,7 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
             ], ct);
 
     [Fact]
-    public Task CheckingOut_AfterAppendingProducts_AppendsOnlyItsOwnEvents() =>
+    public Task CheckingOutAfterAppendingAProduct_AppendsOnlyItsOwnEvents() =>
         shop.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
             .When(CheckOut(cartId))
             .Then([
@@ -63,7 +63,7 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
     #endregion
 
     [Fact]
-    public async Task CustomAppender_KeepsEventRecordingAndProjectionCatchUp()
+    public async Task AppendingThroughACustomAppender_KeepsRecordingAndProjectionCatchUp()
     {
         await using var api = shop.With(spec => spec
             .AppendingToStreamWith<IDocumentStore>(async (store, request, token) =>
@@ -85,7 +85,7 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
     }
 
     [Fact]
-    public Task AppendingInWhen_RecordsTheEventsInOrder() =>
+    public Task AppendingEventsInWhen_RecordsThemInOrder() =>
         shop.Given()
             .When(AppendToStream(cartId,
                 new ProductAdded(cartId, "socks"),

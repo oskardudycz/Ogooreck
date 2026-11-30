@@ -15,7 +15,7 @@ public class PublishedMessagesTests(AppApi api)
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public Task ExpectPublished_PassesWhenTheWhenStepPublishedExactlyThoseMessages() =>
+    public Task ExpectingExactlyTheMessagesTheWhenStepPublished_Passes() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
             .Then([
@@ -24,7 +24,7 @@ public class PublishedMessagesTests(AppApi api)
             ], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task PublishObserverRegisteredThroughHost_AddsPublishedMessagesToTheRecorder()
+    public async Task ObservingPublishesThroughTheHost_RecordsThePublishedMessages()
     {
         await api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
@@ -35,7 +35,7 @@ public class PublishedMessagesTests(AppApi api)
     }
 
     [Fact]
-    public async Task ExpectPublished_FailsListingExpectedAndPublishedMessagesNumbered_WhenAnExtraMessageWasPublished()
+    public async Task ExpectingFewerMessagesThanTheAppPublished_FailsListingAllOfThem()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
         #region WolverineFailingExpectPublished
@@ -52,13 +52,15 @@ public class PublishedMessagesTests(AppApi api)
             string.Join(Environment.NewLine,
                 "Given:",
                 $"  1. request POST /carts/{cartId}/products",
-                $"When request POST /carts/{cartId}/checkout: ExpectPublished(...): expected 1 message, but the When step published 2."),
+                $"When request POST /carts/{cartId}/checkout: ExpectPublished(...): expected 1 message, but the When step published 2.",
+                "  Expected:",
+                "    1. OrderPlaced {"),
             error.Message);
-        Assert.Matches(@"Expected:\s+1\. OrderPlaced \{[^\n]*\}\s+Published by the When step:\s+1\. CartConfirmed \{[^\n]*\}\s+2\. OrderPlaced \{", error.Message);
+        Assert.Matches(@"\r?\n  Published by the When step:\r?\n    1\. CartConfirmed \{[^\n]*\}\r?\n    2\. OrderPlaced \{", error.Message);
     }
 
     [Fact]
-    public async Task ExpectPublished_FailsWhenTheOrderDiffers()
+    public async Task ExpectingTheMessagesInAnotherOrder_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -73,7 +75,7 @@ public class PublishedMessagesTests(AppApi api)
     }
 
     [Fact]
-    public async Task ExpectPublished_FailsWhenAFieldDiffers()
+    public async Task ExpectingAMessageWithAnotherFieldValue_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
@@ -86,7 +88,7 @@ public class PublishedMessagesTests(AppApi api)
     }
 
     [Fact]
-    public async Task ExpectPublished_FailsWhenNestedCollectionOrderDiffers()
+    public async Task ExpectingANestedListInAnotherOrder_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
@@ -99,7 +101,7 @@ public class PublishedMessagesTests(AppApi api)
     }
 
     [Fact]
-    public async Task ExpectPublished_IgnoresMessagesOfGivenSteps()
+    public async Task ExpectingMessagesAfterGivenStepsPublishedSome_LeavesTheGivenStepsMessagesOut()
     {
         await api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
@@ -110,7 +112,7 @@ public class PublishedMessagesTests(AppApi api)
     }
 
     [Fact]
-    public async Task LateMessageOfAGivenStep_DoesNotCount()
+    public async Task GivenStepsMessageArrivingDuringTheWhenStep_IsLeftOut()
     {
         await api.Given(AddProduct(cartId, "socks"), HoldLateArrival(cartId))
             .When(Request(async client =>
@@ -126,7 +128,7 @@ public class PublishedMessagesTests(AppApi api)
     }
 
     [Fact]
-    public async Task ExpectPublished_WhenNoMessageWasPublished_FailsListingEmptyPublished()
+    public async Task ExpectingAMessageWhenNoneWasPublished_FailsListingNone()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given()
@@ -139,7 +141,7 @@ public class PublishedMessagesTests(AppApi api)
     }
 
     [Fact]
-    public async Task ExpectPublished_OnARequestWhenStep_UsesTheTraceIdOfTheRequestsTraceparent()
+    public async Task ExpectingMessagesOfARequest_MatchesThemByTheRequestsTraceId()
     {
         string? traceparent = null;
 
@@ -157,14 +159,14 @@ public class PublishedMessagesTests(AppApi api)
     }
 
     [Fact]
-    public Task ExpectNothingPublished_PassesWhenTheWhenStepPublishedNothing() =>
+    public Task ExpectingNothingPublishedWhenNothingWas_Passes() =>
         api.Given()
             .When(CheckOut(cartId))
             .Then([ExpectResponse(BadRequest), ExpectNothingPublished()],
                 TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task ExpectNothingPublished_FailsListingThePublishedMessage()
+    public async Task ExpectingNothingPublishedWhenMessagesWere_FailsListingThem()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -178,6 +180,6 @@ public class PublishedMessagesTests(AppApi api)
     }
 
     [Fact]
-    public async Task GivenStep_UsesTheOneAssemblyHost() =>
+    public async Task RunningAStep_UsesTheAssemblysSharedHost() =>
         await AssemblyHost.Record(api);
 }

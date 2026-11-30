@@ -10,7 +10,7 @@ namespace Ogooreck.Mcp.Tests;
 public class McpHostTests(McpServer server): IClassFixture<McpServer>
 {
     [Fact]
-    public void Instructions_TellAnAgentWhereToStart()
+    public void ConnectingToTheServer_TellsAnAgentWhereToStart()
     {
         var instructions = server.Client.ServerInstructions;
 
@@ -28,7 +28,7 @@ public class McpHostTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
-    public async Task Tools_ShareTheOgooreckPrefix_HaveTitles_AndSayWhichOnlyRead()
+    public async Task ListingTheTools_ShowsTheOgooreckPrefixTitlesAndWhichOnlyRead()
     {
         var tools = (await server.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken))
             .ToDictionary(tool => tool.Name, tool => tool.ProtocolTool.Annotations);

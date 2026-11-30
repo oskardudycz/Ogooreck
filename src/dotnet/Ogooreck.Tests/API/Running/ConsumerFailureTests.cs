@@ -82,7 +82,7 @@ public class ConsumerFailureTests: IDisposable
     private string Json(Guid id) => $"{{\"cartId\":\"{id}\"}}";
 
     [Fact]
-    public async Task AConsumerFailure_FailsTheStepAtOnce_NamingTheConsumerTheMessageAndTheError()
+    public async Task ConsumerFailure_FailsTheStepAtOnceNamingTheConsumerMessageAndError()
     {
         var error = new InvalidOperationException("the warehouse is closed");
         await using var api = Api(Failing(Shipping, new ShipOrder(cartId), error));
@@ -94,7 +94,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task AConsumerFailureAfterAGivenStep_FailsThatStep_EvenWhenThenExpectsIt()
+    public async Task ConsumerFailureAfterAGivenStep_FailsThatStepEvenWhenExpected()
     {
         await using var api = Api(OnlyAfter(1, Failing(Shipping, new ShipOrder(cartId), new InvalidOperationException("closed"))));
 
@@ -105,7 +105,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_OnTheReportedMessage_Passes()
+    public async Task ExpectingTheReportedConsumerFailure_Passes()
     {
         await using var api = Api(Failing(Shipping, new OrderPlaced(cartId), new InvalidOperationException("closed")));
 
@@ -113,7 +113,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_WhenNoConsumerFailed_FailsSayingSo()
+    public async Task ExpectingAConsumerFailureWhenNoneFailed_FailsSayingSo()
     {
         await using var api = Api(new CatchUpOf(_ => Task.CompletedTask));
 
@@ -126,7 +126,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_OnAnotherMessage_LetsTheStepFailOnTheReportedOne()
+    public async Task ExpectingAConsumerFailureOnAnotherMessage_FailsTheStepOnTheReportedOne()
     {
         await using var api = Api(Failing(Shipping, new ShipOrder(cartId), new InvalidOperationException("closed")));
 
@@ -137,7 +137,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_ForOneOfTwoFailures_FailsTheStepOnTheOther()
+    public async Task ExpectingOneOfTwoConsumerFailures_FailsTheStepOnTheOther()
     {
         await using var api = Api(
             Failing(Shipping, new OrderPlaced(cartId), new InvalidOperationException("closed")),
@@ -150,7 +150,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_ForAnotherConsumer_DoesNotCount()
+    public async Task ExpectingAFailureOfAnotherConsumer_DoesNotCount()
     {
         await using var api = Api(Failing(Billing, new ShipOrder(cartId), new InvalidOperationException("closed")));
 
@@ -161,7 +161,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_ForTheConsumerThatFailed_Passes()
+    public async Task ExpectingAFailureOfTheConsumerThatFailed_Passes()
     {
         await using var api = Api(Failing(Shipping, new ShipOrder(cartId), new InvalidOperationException("closed")));
 
@@ -169,7 +169,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_ForAConsumerThatDidNotFail_FailsNamingIt()
+    public async Task ExpectingAFailureOfAConsumerThatDidNotFail_FailsNamingIt()
     {
         await using var api = Api(new CatchUpOf(_ => Task.CompletedTask));
 
@@ -182,7 +182,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_ComparesTheMessageOnAllFields()
+    public async Task ExpectingAConsumerFailureOnAMessageWithOtherFields_DoesNotCount()
     {
         var other = Guid.NewGuid();
         await using var api = Api(Failing(Shipping, new OrderPlaced(other), new InvalidOperationException("closed")));
@@ -194,7 +194,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task TwoExpectationsForTheSameFailure_BothPass()
+    public async Task ExpectingTheSameConsumerFailureTwice_PassesBoth()
     {
         await using var api = Api(Failing(Shipping, new OrderPlaced(cartId), new InvalidOperationException("closed")));
 
@@ -203,7 +203,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task AConsumerFailure_IsRecordedOnTheCatchUpSpan()
+    public async Task ConsumerFailure_IsRecordedOnTheCatchUpSpan()
     {
         await using var api = Api(Failing(Shipping, new ShipOrder(cartId), new InvalidOperationException("closed")));
 
@@ -214,7 +214,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task AConsumerSkip_LetsTheNextStepRun_AndIsListedOnTheCatchUpSpan()
+    public async Task ConsumerSkip_LetsTheNextStepRunAndIsListedOnTheCatchUpSpan()
     {
         await using var api = Api(OnlyAfter(1, Skipping(Shipping, new ShipOrder(cartId), new InvalidOperationException("damaged"))));
 
@@ -224,7 +224,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerSkip_OnTheSkippedMessage_Passes()
+    public async Task ExpectingTheReportedConsumerSkip_Passes()
     {
         await using var api = Api(Skipping(Shipping, new ShipOrder(cartId), new InvalidOperationException("damaged")));
 
@@ -232,7 +232,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerSkip_WhenNoConsumerSkipped_FailsSayingSo()
+    public async Task ExpectingAConsumerSkipWhenNoneSkipped_FailsSayingSo()
     {
         await using var api = Api(new CatchUpOf(_ => Task.CompletedTask));
 
@@ -245,7 +245,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerSkip_ForAnotherConsumer_FailsNamingTheConsumer()
+    public async Task ExpectingASkipByAnotherConsumer_FailsNamingTheConsumer()
     {
         await using var api = Api(Skipping(Billing, new ShipOrder(cartId), null));
 
@@ -258,7 +258,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerSkip_OnASkipOfAGivenStep_FailsAsIfNothingWasSkipped()
+    public async Task ExpectingASkipThatHappenedInGiven_FailsAsIfNothingWasSkipped()
     {
         await using var api = Api(OnlyAfter(1, Skipping(Shipping, new ShipOrder(cartId), new InvalidOperationException("damaged"))));
 
@@ -269,7 +269,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ASkipWithoutAnError_IsListedWithoutOne()
+    public async Task SkipWithoutAnError_IsListedWithoutOne()
     {
         await using var api = Api(Skipping(Shipping, new ShipOrder(cartId), null));
 
@@ -279,7 +279,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_OnASkippedMessage_FailsSayingNoConsumerFailed()
+    public async Task ExpectingAConsumerFailureOnASkippedMessage_FailsSayingNoneFailed()
     {
         await using var api = Api(Skipping(Shipping, new ShipOrder(cartId), new InvalidOperationException("damaged")));
 
@@ -290,7 +290,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task AFailureWhileAnotherConsumerIsStillBehind_FailsTheStepAtOnce()
+    public async Task ConsumerFailureWhileAnotherIsStillBehind_FailsTheStepAtOnce()
     {
         var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var api = Api(
@@ -309,7 +309,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task AStepTrackersFailure_FailsTheStepAtOnce()
+    public async Task StepTrackerReportingAFailure_FailsTheStepAtOnce()
     {
         await using var api = Api().CatchUp(new TrackerOf(async (step, context) =>
         {
@@ -324,7 +324,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task AStepTrackersExpectedFailure_LetsTheStepGoOn()
+    public async Task StepTrackerReportingAnExpectedFailure_LetsTheStepGoOn()
     {
         await using var api = Api().CatchUp(new TrackerOf(async (step, context) =>
         {
@@ -336,7 +336,7 @@ public class ConsumerFailureTests: IDisposable
     }
 
     [Fact]
-    public async Task AStepTrackersSkip_IsListedOnTheCatchUpSpan()
+    public async Task StepTrackerReportingASkip_ListsItOnTheCatchUpSpan()
     {
         await using var api = Api().CatchUp(new TrackerOf(async (step, context) =>
         {

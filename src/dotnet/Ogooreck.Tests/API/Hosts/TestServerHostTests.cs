@@ -35,7 +35,7 @@ public class TestServerHostTests
             .StartAsync(Ct);
 
     [Fact]
-    public async Task HostBuiltInTheTest_ReceivesTheRequests_WithTheAppsJsonOptions()
+    public async Task SendingToAHostBuiltInTheTest_UsesTheAppsJsonOptions()
     {
         using var host = await StartShop();
         await using var api = For(host);
@@ -44,7 +44,7 @@ public class TestServerHostTests
     }
 
     [Fact]
-    public async Task HostBuiltInTheTest_IsTracedInProcess()
+    public async Task ExpectingATraceOfAHostBuiltInTheTest_Passes()
     {
         using var host = await StartShop();
         await using var api = For(host);
@@ -65,7 +65,7 @@ public class TestServerHostTests
     }
 
     [Fact]
-    public async Task DisposingTheSpecification_LeavesTheHostRunning()
+    public async Task DisposingTheSpecification_LeavesAHostBuiltInTheTestRunning()
     {
         using var host = await StartShop();
         await using (var api = For(host))
@@ -76,7 +76,7 @@ public class TestServerHostTests
     }
 
     [Fact]
-    public void HostWithoutATestServer_Throws_NamingUseTestServerAndTheAddressAlternative()
+    public void HostWithoutATestServer_FailsPointingToUseTestServerOrAnAddress()
     {
         using var host = new HostBuilder().Build();
 
@@ -88,7 +88,7 @@ public class TestServerHostTests
     }
 
     [Fact]
-    public async Task HostCallAfterFor_ReplacesTheTestHost()
+    public async Task NamingAHostAfterFor_ReplacesTheTestHost()
     {
         using var host = await StartShop();
         await using var echo = EchoServer.Start();

@@ -11,7 +11,7 @@ public class CustomPublishingAndAppendingTests
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task PublishingWith_GivesEachBatchItsOwnAsyncScope()
+    public async Task PublishingThroughAnAppService_GivesEachBatchItsOwnScope()
     {
         var seen = new List<(Guid Publisher, PublishRequest Request)>();
         var disposed = new List<Guid>();
@@ -30,7 +30,7 @@ public class CustomPublishingAndAppendingTests
     }
 
     [Fact]
-    public async Task PublishingWith_AMessagePublisherFromTheAppsServices_PublishesEachBatchThroughIt()
+    public async Task PublishingWithTheAppsOwnMessagePublisher_PublishesEachBatchThroughIt()
     {
         var seen = new List<(Guid Publisher, PublishRequest Request)>();
         var disposed = new List<Guid>();
@@ -48,7 +48,7 @@ public class CustomPublishingAndAppendingTests
     }
 
     [Fact]
-    public async Task AppendingToStreamWith_CanReplaceTheAppenderWithoutChangingTheRunningApp()
+    public async Task AppendingThroughAnotherAppenderInAVariant_LeavesTheAppsAppender()
     {
         var seen = new List<AppendToStreamRequest>();
         var original = new List<object>();

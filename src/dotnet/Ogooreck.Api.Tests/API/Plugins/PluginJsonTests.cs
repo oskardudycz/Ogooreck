@@ -23,7 +23,7 @@ public class PluginJsonTests
     }
 
     [Fact]
-    public async Task PluginSerializingWithTheRegistrationsJson_UsesTheSpecificationsJson_WhenItIsSet()
+    public async Task PluginSerializingWhenTheSpecificationSetsJson_UsesTheSpecificationsJson()
     {
         var read = new List<JsonSerializerOptions>();
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };

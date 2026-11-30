@@ -10,7 +10,7 @@ public class ComparisonTests
         new(new Lazy<TestResult<T, object>>(() => new(state, events)));
 
     [Fact]
-    public void EventsMustBeInOrderWhileNestedCollectionsRemainEquivalent()
+    public void ComparingEvents_RequiresTheirOrderButNotTheOrderOfNestedLists()
     {
         var result = Result(0, new Event("first", [1, 2]), new Event("second", [3]));
         result.Then(new Event("first", [2, 1]), new Event("second", [3]));
@@ -21,7 +21,7 @@ public class ComparisonTests
     }
 
     [Fact]
-    public void EventCountsAndDuplicatePositionsMustMatch()
+    public void ComparingEvents_RequiresTheSameCountAndDuplicatePositions()
     {
         Result(0).Then(Array.Empty<object>());
         var result = Result(0, new Event("a", []), new Event("a", []), new Event("b", []));
@@ -32,7 +32,7 @@ public class ComparisonTests
     }
 
     [Fact]
-    public void StateUsesDefaultUnorderedEquivalenceInsteadOfEventOrdering()
+    public void ComparingState_IgnoresTheOrderOfLists()
     {
         Result(new[] { 1, 1, 2 }).Then(new[] { 2, 1, 1 });
         Assert.Throws<AssertionException>(() => Result(new[] { 1, 1, 2 }).Then(new[] { 2, 2, 1 }));
@@ -40,7 +40,7 @@ public class ComparisonTests
     }
 
     [Fact]
-    public void DeclaredRootTypeControlsMemberSelection()
+    public void ComparingThroughADeclaredType_ChecksOnlyItsMembers()
     {
         Base actual = new Derived { Id = 1, Detail = "actual" };
         Base expected = new Derived { Id = 1, Detail = "expected" };
@@ -49,7 +49,7 @@ public class ComparisonTests
     }
 
     [Fact]
-    public void MissingExpectedExceptionFailsAndCallbackFailuresPropagate()
+    public void ExpectingAnExceptionThatIsNotThrown_FailsAndAssertionFailuresPropagate()
     {
         Assert.IsAssignableFrom<InvalidOperationException>(
             Assert.Throws<AssertionException>(() => Result(1).ThenThrows<InvalidOperationException>()));
@@ -61,7 +61,7 @@ public class ComparisonTests
     }
 
     [Fact]
-    public void OrderedModeComparesNestedCollectionsInOrderAndDefaultModeDoesNot()
+    public void ComparingInOrderedMode_RequiresTheOrderOfNestedLists()
     {
         var actual = new { Cart = new { Lines = new[] { new Line("a"), new Line("b") } } };
         var expected = new { Cart = new { Lines = new[] { new Line("b"), new Line("a") } } };
@@ -73,7 +73,7 @@ public class ComparisonTests
     }
 
     [Fact]
-    public void OrderedModeFailsOnDifferentCollectionLength()
+    public void ComparingListsOfAnotherLengthInOrderedMode_Fails()
     {
         var error = Assert.Throws<AssertionException>(() => StructuralComparison.AssertEquivalentWithEveryCollectionInOrder(
             new { Lines = new[] { new Line("a"), new Line("b") } },

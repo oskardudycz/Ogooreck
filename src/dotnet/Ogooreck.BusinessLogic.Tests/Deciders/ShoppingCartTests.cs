@@ -32,7 +32,7 @@ public class ShoppingCartTests
             .Then(new ProductAdded(cartId, "socks", 7.5m, now));
 
     [Fact]
-    public void RemovingAProduct_RemovesIt() =>
+    public void RemovingOneOfTwoProducts_RemovesIt() =>
         Spec.Given(
                 new ProductAdded(cartId, "socks", 7.5m, now),
                 new ProductAdded(cartId, "shoes", 49.9m, now))
@@ -40,7 +40,7 @@ public class ShoppingCartTests
             .Then(new ProductRemoved(cartId, "socks", now));
 
     [Fact]
-    public void ConfirmingACart_ConfirmsIt() =>
+    public void ConfirmingACartWithAProduct_ConfirmsIt() =>
         Spec.Given(new ProductAdded(cartId, "socks", 7.5m, now))
             .When(new ConfirmCart(cartId, now))
             .Then(new CartConfirmed(cartId, now));
@@ -55,7 +55,7 @@ public class ShoppingCartTests
                 Assert.Equal("Cart is empty", exception.Message));
 
     [Fact]
-    public void AddingAProduct_ToAConfirmedCart_IsRejected() =>
+    public void AddingAProductToAConfirmedCart_IsRejected() =>
         Spec.Given(
                 new ProductAdded(cartId, "socks", 7.5m, now),
                 new CartConfirmed(cartId, now))

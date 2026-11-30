@@ -9,7 +9,7 @@ namespace Ogooreck.Mcp.Tests.ConcurrentSpans;
 public class ConcurrentSpansTests(SharedRuns runs)
 {
     [Fact]
-    public async Task ConcurrentSpans_ListWhatRanDuringTheSpan_WithItsTestAndLocation()
+    public async Task AskingWhatRanDuringASpan_ListsTheSpansWithTheirTestAndLocation()
     {
         var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithOk")).Server;
 
@@ -27,7 +27,7 @@ public class ConcurrentSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ConcurrentSpans_OfTheSpanIdOfAFailedRun_AreThoseDuringThatRun()
+    public async Task AskingWhatRanDuringAFailedRun_ListsTheSpansDuringThatRun()
     {
         var (server, run) = await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithOk");
         var failed = Assert.Single(Assert.Single(run.FailedTests).Runs);
@@ -41,7 +41,7 @@ public class ConcurrentSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ConcurrentSpans_OfTheSpanIdOfAFoundSpan_AreThoseDuringThatSpan()
+    public async Task AskingWhatRanDuringAFoundSpan_ListsTheSpansDuringIt()
     {
         var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithOk")).Server;
         var step = Assert.Single(Structured<Mcp.FoundSpans>(await server.Call("ogooreck_find_spans",
@@ -54,7 +54,7 @@ public class ConcurrentSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ConcurrentSpans_LeaveOutTheParentsAndTheSpansUnderTheSpan()
+    public async Task AskingWhatRanDuringASpan_LeavesOutItsParentsAndChildren()
     {
         var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithOk")).Server;
 
@@ -66,7 +66,7 @@ public class ConcurrentSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ConcurrentSpans_OfAService_LeaveOutTheSpansOfOtherServices()
+    public async Task AskingWhatRanDuringASpanInOneService_LeavesOutOtherServices()
     {
         var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithOk")).Server;
 
@@ -79,7 +79,7 @@ public class ConcurrentSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ConcurrentSpans_ReturnOnlyTheLimit_OrWriteThemToTheFile()
+    public async Task AskingWhatRanDuringASpanWithALimitOrAFile_ReturnsUpToTheLimitOrWritesTheFile()
     {
         var server = (await runs.Of(Fixture)).Server;
         var file = server.FileIn("concurrent.json");
@@ -99,7 +99,7 @@ public class ConcurrentSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ConcurrentSpans_OfASpanOutsideOfAnOgooreckRun_HaveNoTestOrLocation()
+    public async Task AskingWhatRanDuringASpanOutsideAnOgooreckRun_ListsThemWithoutTestOrLocation()
     {
         var server = (await runs.Of(Fixture)).Server;
 
@@ -112,7 +112,7 @@ public class ConcurrentSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ConcurrentSpans_OfAPatternThatMatchesNoSpan_IsAnError()
+    public async Task AskingWhatRanDuringASpanThatDoesNotExist_IsAnError()
     {
         var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithCreated")).Server;
 

@@ -16,7 +16,7 @@ public class PublishingTests(RabbitMQBroker broker)
     #region RabbitMQPublisherOverride
 
     [Fact]
-    public async Task CustomPublisher_UsesTheAppsExchangeAndShippingStillCatchesUp()
+    public async Task ViewingAnOrderPublishedByTheAppsPublisher_ShowsItShipped()
     {
         var id = Guid.NewGuid();
         await using var api = broker.App.With(spec => spec
@@ -37,7 +37,7 @@ public class PublishingTests(RabbitMQBroker broker)
     #endregion
 
     [Fact]
-    public async Task PublishStep_WithAMessagePublisherRegisteredInTheApp_PublishesThroughIt_AndStillRecords()
+    public async Task PublishingWithTheAppsOwnMessagePublisher_PublishesThroughItAndStillRecords()
     {
         var id = Guid.NewGuid();
         var published = new List<PublishRequest>();
@@ -53,7 +53,7 @@ public class PublishingTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task PublishingWith_TheRabbitMQPublisher_PublishesToTheExchangeTheCallbackNames()
+    public async Task PublishingThroughTheRabbitMQPublisher_PublishesToTheExchangeTheCallbackNames()
     {
         var app = AppSettings.Own() with { ShipOrders = false };
         var plugin = RabbitMQPlugin.Decorating().PublishingTo(app.Queues.Exchange)
@@ -68,7 +68,7 @@ public class PublishingTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task Publishing_WritesTheRoutingHeadersAndJsonThePluginReads()
+    public async Task PublishingAMessage_WritesTheRoutingHeadersAndJsonThePluginReads()
     {
         var id = Guid.NewGuid();
         var otherId = Guid.NewGuid();

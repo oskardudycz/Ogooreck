@@ -12,7 +12,7 @@ public sealed class StoppingTestProcessesCollection;
 public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServer>
 {
     [Fact]
-    public async Task TestRun_WithAHangTimeout_StopsTheRunAfterThatLongWithoutSpans_AndNamesTheHungTest()
+    public async Task RunningAHangingTestWithAHangTimeout_StopsTheRunAndNamesTheTest()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~NeverComes", "--", "xUnit.Explicit=on"],
             hangTimeout: 0.1);
@@ -24,7 +24,7 @@ public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServ
     }
 
     [Fact]
-    public async Task TestRun_WithAHangTimeout_OfTestsThatFinish_PassesWithoutStoppingThem()
+    public async Task RunningTestsThatFinishWithAHangTimeout_PassesWithoutStoppingThem()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~RespondsWithCreated"], hangTimeout: 5);
 
@@ -34,18 +34,18 @@ public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServ
     }
 
     [Fact]
-    public async Task TestRun_WithAHangTimeout_StopsAHungTestOfATestingPlatformProject()
+    public async Task RunningAHangingTestingPlatformTestWithAHangTimeout_StopsIt()
     {
         var run = await server.TestRun(TestingPlatformProject,
-            ["--framework", "net11.0", "--treenode-filter", "/*/*/ProductTests/WaitingForAResponseThatNeverComes"], hangTimeout: 0.1);
+            ["--framework", "net11.0", "--treenode-filter", "/*/*/ProductTests/WaitingForAResponseThatNeverComes_Hangs"], hangTimeout: 0.1);
 
         Assert.Equal("hung", run.Status);
-        Assert.Equal([$"{TestingPlatformProject}.ProductTests.WaitingForAResponseThatNeverComes"], run.RunningWhenAborted);
+        Assert.Equal([$"{TestingPlatformProject}.ProductTests.WaitingForAResponseThatNeverComes_Hangs"], run.RunningWhenAborted);
         Assert.Empty(Process.GetProcessesByName(TestingPlatformProject));
     }
 
     [Fact]
-    public async Task TestRun_WhenCancelled_StopsTheTestProcess()
+    public async Task CancellingATestRun_StopsTheTestProcess()
     {
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var run = server.Client.CallToolAsync("ogooreck_test_run",

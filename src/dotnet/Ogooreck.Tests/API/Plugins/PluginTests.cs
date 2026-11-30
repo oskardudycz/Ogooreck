@@ -133,7 +133,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task secondPublishingPlugin_throwsNamingBothPlugins()
+    public async Task PublishingThroughASecondPlugin_FailsNamingBoth()
     {
         await using var api = Api();
         api.Use(new PublishingPlugin((_, _) => Task.CompletedTask));
@@ -147,7 +147,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task directPublishingAfterAPlugin_throwsNamingBothSources()
+    public async Task PublishingDirectlyAfterAPlugin_FailsNamingBoth()
     {
         await using var api = Api();
         api.Use(new PublishingPlugin((_, _) => Task.CompletedTask));
@@ -160,7 +160,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task publishingPluginReplacedByAPluginMadeFromIt_publishesThroughTheReplacement()
+    public async Task ReplacingAPublishingPluginWithOneMadeFromIt_PublishesThroughTheReplacement()
     {
         await using var api = Api();
         var first = new List<string>();
@@ -190,7 +190,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task pluginWithServicesOnAnOutOfProcessSpecification_throwsNamingThePlugin()
+    public async Task UsingAPluginWithServicesOutOfProcess_FailsNamingIt()
     {
         await using var api = Api();
 
@@ -201,7 +201,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task appServices_onAnOutOfProcessSpecification_throwsSayingItNeedsTheGenericSpecification()
+    public async Task ReadingTheAppsServicesOutOfProcess_FailsSayingItNeedsTheAppInProcess()
     {
         await using var api = Api();
         var plugin = new AppServicesPlugin();
@@ -213,7 +213,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task deadline_isTheSpecificationsDeadline_evenWhenSetAfterThePlugin()
+    public async Task SettingTheDeadlineAfterThePlugin_GivesThePluginThatDeadline()
     {
         await using var api = Api();
         var plugin = new DeadlinePlugin();
@@ -224,7 +224,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task starting_runsOnceAfterTheHostStartsAndBeforeTheFirstStep_inTheOrderAdded()
+    public async Task StartingPlugins_RunsEachOnceBeforeTheFirstStepInTheOrderAdded()
     {
         await using var api = Api();
         var events = new List<string>();
@@ -247,7 +247,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task starting_thatFails_failsTheFirstStepNamingThePlugin_andEveryStepAfterIt()
+    public async Task PluginStartThatFails_FailsEveryStepNamingThePlugin()
     {
         await using var api = Api();
         var events = new List<string>();
@@ -265,7 +265,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task APluginStartThatNeverEnds_FailsAtTheDeadline_WithItsProgress()
+    public async Task PluginStartThatNeverEnds_FailsAtTheDeadlineWithItsProgress()
     {
         var clock = new FakeTimeProvider();
         await using var api = Api().Clock(clock).Deadline(TimeSpan.FromSeconds(1)).Use(new StuckStartPlugin(clock));
@@ -279,7 +279,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task APluginStartThatReachedTheDeadline_FailsTheNextStepTheSameWay()
+    public async Task PluginStartThatReachedTheDeadline_FailsTheNextStepTheSameWay()
     {
         var clock = new FakeTimeProvider();
         var plugin = new StuckStartPlugin(clock);
@@ -295,7 +295,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task APluginStartThatReportsAFailure_FailsTheFirstStepAtOnce()
+    public async Task PluginStartThatReportsAFailure_FailsTheFirstStepAtOnce()
     {
         var cartId = Guid.NewGuid();
         await using var api = Api().Clock(new FakeTimeProvider()).Use(new FailingStartPlugin(cartId));
@@ -309,7 +309,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task APluginStartFunctionThatNeverEnds_FailsAtTheDeadline()
+    public async Task PluginStartFunctionThatNeverEnds_FailsAtTheDeadline()
     {
         var clock = new FakeTimeProvider();
         await using var api = Api().Clock(clock).Deadline(TimeSpan.FromSeconds(1)).Use(new StuckStartFunctionPlugin(clock));
@@ -321,7 +321,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task pluginMadeFromAnother_replacesItInPlace_keepingTheOrderOfTheOthers()
+    public async Task UsingAPluginMadeFromAnother_ReplacesItInPlace()
     {
         await using var api = Api();
         var events = new List<string>();
@@ -336,7 +336,7 @@ public class PluginTests
     }
 
     [Fact]
-    public async Task pluginMadeFromAnotherThatIsUsedFirst_isReplacedByTheOriginalUsedLater()
+    public async Task UsingTheOriginalAfterAPluginMadeFromIt_ReplacesThatPlugin()
     {
         await using var api = Api();
         var events = new List<string>();

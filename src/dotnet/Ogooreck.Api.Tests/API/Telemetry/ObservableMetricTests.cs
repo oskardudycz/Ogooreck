@@ -15,7 +15,7 @@ public class ObservableMetricTests
     private static readonly Dictionary<string, string> AnyTags = new();
 
     [Fact]
-    public async Task ExpectMetric_OnAnObservableCounter_UsesCumulativeValues()
+    public async Task ExpectingAnObservableCounter_UsesItsCumulativeValues()
     {
         await using var spec = For<Program>();
         await spec.Given(FiveOpenCarts())
@@ -34,7 +34,7 @@ public class ObservableMetricTests
     }
 
     [Fact]
-    public async Task ExpectMetric_OnTwoLiveHosts_SumsTheirObservableValuesWhicheverIsReadFirst()
+    public async Task ExpectingAnObservableCounterOfTwoLiveHosts_SumsBothWhicheverIsReadFirst()
     {
         await using var older = For<Program>().Deadline(TimeSpan.FromSeconds(2));
         await using var younger = For<Program>().Deadline(TimeSpan.FromSeconds(2));
@@ -48,7 +48,7 @@ public class ObservableMetricTests
     }
 
     [Fact]
-    public async Task ExpectMetric_OnACumulativeSeriesWithNoBaselineValue_CountsTheIncreaseFromZero()
+    public async Task ExpectingACumulativeSeriesWithNoBaseline_CountsFromZero()
     {
         var cartId = Guid.NewGuid();
         var name = $"carts.pending.{cartId:N}";

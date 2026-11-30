@@ -11,7 +11,7 @@ public class AppendingPluginTests
     private static ApiSpecification Api() => For(() => Task.FromResult(new Uri("http://localhost")));
 
     [Fact]
-    public async Task APlugin_SavesTheEventsOfAnAppendToStreamStep()
+    public async Task AppendingThroughAPlugin_SavesTheEvents()
     {
         var events = new List<object>();
         await using var api = Api().Use(new Appender("first", events));
@@ -22,7 +22,7 @@ public class AppendingPluginTests
     }
 
     [Fact]
-    public async Task ReplacingAPlugin_ReplacesItsAppendFunction()
+    public async Task ReplacingAnAppendingPlugin_ReplacesItsAppendFunction()
     {
         var events = new List<object>();
         var first = new Appender("first", events);
@@ -34,7 +34,7 @@ public class AppendingPluginTests
     }
 
     [Fact]
-    public async Task AnotherPlugin_CannotReplaceTheAppendFunction()
+    public async Task AppendingThroughASecondPlugin_Fails()
     {
         var events = new List<object>();
         await using var api = Api().Use(new Appender("first", events));
@@ -45,7 +45,7 @@ public class AppendingPluginTests
     }
 
     [Fact]
-    public async Task APlugin_CannotReplaceADirectAppendFunction()
+    public async Task AppendingThroughAPluginAfterADirectFunction_Fails()
     {
         await using var api = Api().AppendingToStream((_, _) => Task.CompletedTask);
 

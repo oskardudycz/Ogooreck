@@ -34,7 +34,7 @@ public class AspireApiTests(AspireApi api)
     #endregion
 
     [Fact]
-    public async Task SpanAttributes_ArriveOverOtlpAsStrings_UnderPolishCulture()
+    public async Task CheckingOutUnderAPolishCulture_MatchesSpanAttributesAsInvariantStrings()
     {
         var cartId = Guid.NewGuid();
         var previous = CultureInfo.DefaultThreadCurrentCulture;
@@ -69,7 +69,7 @@ public class AspireApiTests(AspireApi api)
     }
 
     [Fact]
-    public async Task KafkaPluginConsuming_RecordsTheProducedMessage_ReadingTheAppsOwnHeaderNames()
+    public async Task CheckingOutWithTheAppsOwnKafkaHeaderNames_RecordsTheOrderPlaced()
     {
         var cartId = Guid.NewGuid();
 
@@ -82,7 +82,7 @@ public class AspireApiTests(AspireApi api)
     }
 
     [Fact]
-    public async Task KafkaPluginConsuming_ReadsTheAppsOwnIdHeaders_SoCausationIsChecked()
+    public async Task CheckingOutWithTheAppsOwnKafkaIdHeaders_ChecksWhichMessageCausedTheShipment()
     {
         var cartId = Guid.NewGuid();
         var kafka = AspireApi.App.Kafka;
@@ -96,7 +96,7 @@ public class AspireApiTests(AspireApi api)
     }
 
     [Fact]
-    public async Task EveryRequest_CarriesATraceparentWithAUniqueTraceIdPerStep()
+    public async Task SendingARequestInEachOfTwoSteps_GivesEachStepItsOwnTraceId()
     {
         var traceparents = new List<string>();
         var collect = Satisfying(async response =>
@@ -111,7 +111,7 @@ public class AspireApiTests(AspireApi api)
     }
 
     [Fact]
-    public async Task ForWithTheAddressFunction_SendsRequestsToTheApp()
+    public async Task PointingAtTheAppByItsAddress_SendsRequestsToIt()
     {
         await using var other = For(AspireApi.App.Api);
 
@@ -119,7 +119,7 @@ public class AspireApiTests(AspireApi api)
     }
 
     [Fact]
-    public async Task SubclassCallingHost_SendsRequestsToTheApp()
+    public async Task SpecificationSubclassNamingTheHost_SendsRequestsToTheApp()
     {
         await using var other = new HostCallingAspireApi();
 

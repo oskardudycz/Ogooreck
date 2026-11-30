@@ -26,7 +26,7 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
             ], ct);
 
     [Fact]
-    public Task AfterCheckingOut_TheCartShowsItShipped() =>
+    public Task ViewingACheckedOutCart_ShowsItShipped() =>
         shop.Given(CheckOut(cartId))
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
@@ -36,7 +36,7 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
     #region KafkaPublishSetup
 
     [Fact]
-    public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
+    public Task ViewingACartAfterItsOrderWasPublished_ShowsItShipped() =>
         shop.Given(Publish(new OrderPlaced(cartId)))
             .When(GetCart(cartId))
             .Then([
@@ -44,7 +44,7 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
             ], ct);
 
     [Fact]
-    public Task PublishingAnOrder_ProducesTheShippingCommand() =>
+    public Task PublishingAnOrderPlaced_SendsShipOrder() =>
         shop.Given()
             .When(Publish(new OrderPlaced(cartId)))
             .Then([
@@ -55,7 +55,7 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
     #endregion
 
     [Fact]
-    public Task MessagesPublishedInGiven_DoNotCountAsTheWhenStepsMessages() =>
+    public Task PublishingMessagesInGiven_LeavesThemOutOfTheWhenStepsMessages() =>
         shop.Given(Publish(new OrderPlaced(cartId)))
             .When(GetCart(cartId))
             .Then([ExpectNothingPublished()], ct);

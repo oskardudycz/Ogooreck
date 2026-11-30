@@ -46,7 +46,7 @@ public class StepConditionTests
     }
 
     [Fact]
-    public async Task AHandlerFailure_KnownFromTheRequeue_FailsTheStepAtTheDeliveryAfterTheAttempts()
+    public async Task HandlerFailureKnownFromTheRequeue_FailsTheStepAfterTheAllowedAttempts()
     {
         await using var spec = Replaying(context =>
         {
@@ -66,7 +66,7 @@ public class StepConditionTests
     }
 
     [Fact]
-    public async Task AHandlerFailure_ReportedWhileTheSessionChecksForCompletion_StillFailsTheStep()
+    public async Task HandlerFailureReportedWhileTheSessionChecksForCompletion_StillFailsTheStep()
     {
         var sessionEnded = new TaskCompletionSource();
         var stepDecided = new TaskCompletionSource();

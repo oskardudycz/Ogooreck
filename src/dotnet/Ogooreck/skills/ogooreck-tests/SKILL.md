@@ -106,7 +106,7 @@ Telemetry is an output too: when alerts, dashboards or an investigation need a s
 
 ### Rules
 
-1. Name the test after the business behavior, as the reader sees it: `CheckingOut_ShipsTheOrder`, `CheckingOut_WithAnOutdatedVersion_IsRejected`. Not after Ogooreck or the method it calls.
+1. Name the test `Scenario_Outcome`, in the words of its reader, so the scenario and the outcome stand apart. The scenario is the action, and the state it starts from when that matters: `CheckingOutACheckedOutCart`, or `AddingTheFirstProduct` for the initial state. The outcome is what the reader can observe, stated as a fact in the present tense: `IsAConflict`, `PlacesTheOrder`. Start with the action or the subject itself, without an article: `ConsumerFailure_FailsTheStep`, not `AConsumerFailure_FailsTheStep`. Leave out the method or API under test, test data such as product names or prices, and filler words such as "Should", "Test" and "When". For example: `CheckingOutACheckedOutCart_IsAConflict`, `CheckingOutWithAnOutdatedVersion_IsRejected`.
 2. Write each request once, as a step function in one class per module, and reuse it in Given and When.
 3. Give each test new ids (`Guid.NewGuid()`), so tests share one app and one database and run in parallel. Never rely on another test's data.
 4. Pass `TestContext.Current.CancellationToken` (xUnit v3) to `Then` and to each request.
@@ -214,13 +214,13 @@ public Task CheckingOut_RespondsWithTheOrderAndItsLocation() =>
 <!-- snippet: ApiIfMatch -->
 ```cs
 [Fact]
-public Task CheckingOut_WithTheCartsVersion_PlacesTheOrder() =>
+public Task CheckingOutWithTheCartsVersion_PlacesTheOrder() =>
     api.Given(AddProduct(cartId, "socks"))
         .When(CheckOut(cartId, version: 1))
         .Then([ExpectResponse(Created)], ct);
 
 [Fact]
-public Task CheckingOut_WithAnOutdatedVersion_IsRejected() =>
+public Task CheckingOutWithAnOutdatedVersion_IsRejected() =>
     api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
         .When(CheckOut(cartId, version: 1))
         .Then([ExpectError(PreconditionFailed)], ct);
@@ -230,7 +230,7 @@ public Task CheckingOut_WithAnOutdatedVersion_IsRejected() =>
 <!-- snippet: ApiDelete -->
 ```cs
 [Fact]
-public Task RemovingAProduct_TakesItOutOfTheCart() =>
+public Task RemovingOneOfTwoProducts_TakesItOutOfTheCart() =>
     api.Given(
             AddProduct(cartId, "socks"),
             AddProduct(cartId, "shoes"),
@@ -248,7 +248,7 @@ The table in [Checking the Then](#checking-the-then) lists the checks these samp
 <!-- snippet: ApiCreatedId -->
 ```cs
 [Fact]
-public Task CreatedCart_CanBeReadByItsId() =>
+public Task ReadingACreatedCartByItsId_ShowsItOpen() =>
     api.Given(CreateCart())
         .When(Request((client, ctx) =>
             client.GetAsync($"/carts/{ctx.CreatedId()}", ct)))
@@ -261,7 +261,7 @@ public Task CreatedCart_CanBeReadByItsId() =>
 <!-- snippet: ApiErrors -->
 ```cs
 [Fact]
-public Task GettingAnUnknownCart_IsNotFound() =>
+public Task ViewingACartThatDoesNotExist_IsNotFound() =>
     api.Given()
         .When(GetCart(cartId))
         .Then([ExpectError(NotFound, new { title = "Cart not found" })], ct);
@@ -292,13 +292,13 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
     }
 
     [Fact]
-    public Task CheckingOut_PlacesTheOrder() =>
+    public Task CheckingOutACartWithProducts_PlacesTheOrder() =>
         api.Given(cartWithTwoProducts)
             .When(CheckOut(cartId, version: 2))
             .Then([ExpectResponse(Created)], ct);
 
     [Fact]
-    public Task RemovingAProduct_LeavesTheOtherProduct() =>
+    public Task RemovingOneOfTwoProducts_LeavesTheOther() =>
         api.Given(cartWithTwoProducts,
                 RemoveProduct(cartId, "socks", version: 2))
             .When(GetCart(cartId))
@@ -306,7 +306,7 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
                 Body(new { products = new[] { "shoes" } }))], ct);
 
     [Fact]
-    public Task CheckingOut_ACheckedOutCart_IsAConflict() =>
+    public Task CheckingOutACheckedOutCart_IsAConflict() =>
         api.Given(checkedOutCart)
             .When(CheckOut(cartId))
             .Then([ExpectError(Conflict,
@@ -374,7 +374,7 @@ public Task CheckingOut_ShipsTheOrder() =>
         ], ct);
 
 [Fact]
-public Task AfterCheckingOut_TheCartShowsItShipped() =>
+public Task ViewingACheckedOutCart_ShowsItShipped() =>
     shop.Given(CheckOut(cartId))
         .When(GetCart(cartId))
         .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
@@ -399,7 +399,7 @@ Wolverine configures `Publish(...)` automatically. Kafka and RabbitMQ configure 
 <!-- snippet: WolverinePublish -->
 ```cs
 [Fact]
-public Task ConfirmedPayment_MarksTheOrderPaid() =>
+public Task ConfirmingThePaymentOfAnOrder_MarksItPaid() =>
     api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
         .When(Publish(new PaymentConfirmed(cartId)))
         .Then([ExpectPublished(new OrderPaid(cartId))], ct);
@@ -409,7 +409,7 @@ public Task ConfirmedPayment_MarksTheOrderPaid() =>
 <!-- snippet: WolverineAction -->
 ```cs
 [Fact]
-public async Task AnAbandonedCart_ExpiresAfterADay()
+public async Task LeavingACartForADay_ExpiresIt()
 {
     await using var shop = new ShopApi();
 
@@ -431,7 +431,7 @@ Only for an app with no idle signal:
 <!-- snippet: WolverineEventually -->
 ```cs
 [Fact]
-public Task PlacedOrder_EventuallyShowsAsPlaced() =>
+public Task ReadingACheckedOutOrder_EventuallyShowsItPlaced() =>
     api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
         .When(Eventually(GetOrder(cartId)))
         .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);

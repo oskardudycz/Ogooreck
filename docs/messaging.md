@@ -54,7 +54,7 @@ A message from another system is a step too. Here the payment provider confirms 
 <a id='snippet-WolverinePublish'></a>
 ```cs
 [Fact]
-public Task ConfirmedPayment_MarksTheOrderPaid() =>
+public Task ConfirmingThePaymentOfAnOrder_MarksItPaid() =>
     api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
         .When(Publish(new PaymentConfirmed(cartId)))
         .Then([ExpectPublished(new OrderPaid(cartId))], ct);
@@ -109,7 +109,7 @@ public Task CheckingOut_ConfirmsTheCartAndPlacesTheOrder() =>
         ], ct);
 
 [Fact]
-public Task CheckingOutAndShipping_AppendsOrderShipped_CausedByOrderPlaced() =>
+public Task CheckingOutAndShipping_AppendsOrderShippedCausedByOrderPlaced() =>
     shop.Given()
         .When(CheckOutAndShip(cartId))
         .Then([
@@ -195,7 +195,7 @@ public Task CheckingOut_ShipsTheOrder() =>
         ], ct);
 
 [Fact]
-public Task AfterCheckingOut_TheCartShowsItShipped() =>
+public Task ViewingACheckedOutCart_ShowsItShipped() =>
     shop.Given(CheckOut(cartId))
         .When(GetCart(cartId))
         .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
@@ -209,7 +209,7 @@ public Task AfterCheckingOut_TheCartShowsItShipped() =>
 <a id='snippet-KafkaPublishSetup'></a>
 ```cs
 [Fact]
-public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
+public Task ViewingACartAfterItsOrderWasPublished_ShowsItShipped() =>
     shop.Given(Publish(new OrderPlaced(cartId)))
         .When(GetCart(cartId))
         .Then([
@@ -217,7 +217,7 @@ public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
         ], ct);
 
 [Fact]
-public Task PublishingAnOrder_ProducesTheShippingCommand() =>
+public Task PublishingAnOrderPlaced_SendsShipOrder() =>
     shop.Given()
         .When(Publish(new OrderPlaced(cartId)))
         .Then([
@@ -281,7 +281,7 @@ public Task CheckingOut_ShipsTheOrder() =>
         ], ct);
 
 [Fact]
-public Task AfterCheckingOut_TheOrderIsShipped() =>
+public Task ViewingACheckedOutOrder_ShowsItShipped() =>
     shop.Given(CheckOut(cartId))
         .When(GetOrder(cartId))
         .Then([ExpectResponse(OK, Body(new { status = "Shipped" }))], ct);
@@ -295,7 +295,7 @@ public Task AfterCheckingOut_TheOrderIsShipped() =>
 <a id='snippet-RabbitMQPublishSetup'></a>
 ```cs
 [Fact]
-public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
+public Task ViewingAnOrderAfterItWasPublished_ShowsItShipped() =>
     shop.Given(Publish(new OrderPlaced(cartId)))
         .When(GetOrder(cartId))
         .Then([
@@ -303,7 +303,7 @@ public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
         ], ct);
 
 [Fact]
-public Task PublishingAnOrder_ProducesTheShippingCommand() =>
+public Task PublishingAnOrderPlaced_SendsShipOrder() =>
     shop.Given()
         .When(Publish(new OrderPlaced(cartId)))
         .Then([
@@ -349,7 +349,7 @@ To report progress in the deadline message, write the catch-up as a class: an `I
 <a id='snippet-RabbitMQPublisherOverride'></a>
 ```cs
 [Fact]
-public async Task CustomPublisher_UsesTheAppsExchangeAndShippingStillCatchesUp()
+public async Task ViewingAnOrderPublishedByTheAppsPublisher_ShowsItShipped()
 {
     var id = Guid.NewGuid();
     await using var api = broker.App.With(spec => spec
@@ -413,7 +413,7 @@ Some apps give no way to know they're done, such as a read model that a schedule
 <a id='snippet-WolverineEventually'></a>
 ```cs
 [Fact]
-public Task PlacedOrder_EventuallyShowsAsPlaced() =>
+public Task ReadingACheckedOutOrder_EventuallyShowsItPlaced() =>
     api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
         .When(Eventually(GetOrder(cartId)))
         .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);

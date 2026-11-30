@@ -24,7 +24,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
         ExpectCausation(PublishedIn(recorded.Items, new OrderPlaced(cartId), SentIn(recorded.Items, new ShipOrder(cartId))));
 
     [Fact]
-    public async Task ExpectCausation_PassesForAMessageCausedByAnotherWithTheSameCorrelation()
+    public async Task ExpectingWhichMessageCausedAnother_Passes()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -32,7 +32,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_FailsNamingExpectedAndActualCausation()
+    public async Task ExpectingAnotherCause_FailsNamingTheExpectedAndActualCause()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -45,7 +45,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_FailsNamingExpectedCorrelation()
+    public async Task ExpectingCausationAcrossCorrelations_FailsNamingTheExpectedCorrelation()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -57,7 +57,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WhenReadReturnsNoIds_FailsSayingItNeedsIds()
+    public async Task ExpectingCausationOfMessagesReadWithoutIds_FailsSayingItNeedsIds()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -72,7 +72,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WhenALeafHasNoMessageId_Passes()
+    public async Task ExpectingCausationOfALeafWithoutAMessageId_Passes()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -86,7 +86,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WhenAChildHasNoCausationId_FailsSayingItNeedsIds()
+    public async Task ExpectingCausationOfAChildWithoutACausationId_FailsSayingItNeedsIds()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -105,7 +105,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WhenTheRootWasNotPublished_FailsListingWhatWasPublishedWithIds()
+    public async Task ExpectingCausationFromAnUnpublishedMessage_FailsListingThePublishedOnesWithIds()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -120,7 +120,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WhenTheCausedMessageWasNotPublished_FailsNamingIt()
+    public async Task ExpectingAnUnpublishedMessageAsCaused_FailsNamingIt()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -134,7 +134,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WithAnAppendedNode_UsesTheWordAppended()
+    public async Task ExpectingAnAppendedEventAsCaused_FailsSayingAppended()
     {
         await using var spec = recorded.AppendingSpec(withCatchUp: true);
 
@@ -148,7 +148,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WithAThreeLevelTree_ChecksEachParentChildPair()
+    public async Task ExpectingCausationThreeLevelsDeep_FailsOnTheFirstPairThatDiffers()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -170,7 +170,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WithAThreeLevelTree_PassesWhenEveryPairMatches()
+    public async Task ExpectingCausationThreeLevelsDeep_Passes()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -188,7 +188,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WithTwoRoots_ChecksBoth()
+    public async Task ExpectingCausationFromTwoRoots_ChecksBoth()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -204,7 +204,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_IgnoresMessagesOfGivenSteps()
+    public async Task ExpectingCausationAfterGivenStepsPublished_LeavesTheirMessagesOut()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -217,7 +217,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WithoutCatchUp_PassesOnceTheCausedMessageArrives()
+    public async Task ExpectingCausationWithoutCatchUp_PassesOnceTheCausedMessageArrives()
     {
         await using var spec = recorded.Spec();
         await spec.Given()
@@ -228,7 +228,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WithoutCatchUp_FailsAtTheDeadlineWhenTheCausedMessageNeverArrives()
+    public async Task ExpectingCausationOfAMessageThatNeverArrives_FailsAtTheDeadline()
     {
         await using var spec = recorded.Spec(deadline: TimeSpan.FromSeconds(2));
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
@@ -241,7 +241,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_AcrossTwoRecorders_WaitsWhenOneHasNoCatchUp()
+    public async Task ExpectingCausationAcrossTwoRecorders_WaitsForTheOneWithoutCatchUp()
     {
         var events = new RecordedMessages(api);
         await using var spec = api.With(setup => setup
@@ -258,7 +258,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_OnARecorderThatIsNotRegistered_FailsSayingSo()
+    public async Task ExpectingCausationInARecorderThatIsNotRegistered_FailsSayingSo()
     {
         await using var spec = recorded.Spec(withCatchUp: true);
 
@@ -271,7 +271,7 @@ public class CausationTests(ApiSpecification<Program> api): IClassFixture<ApiSpe
     }
 
     [Fact]
-    public async Task ExpectCausation_WhenCancelledWhileWaiting_NamesTheWait()
+    public async Task CancellingWhileWaitingForCausation_NamesTheWait()
     {
         await using var spec = recorded.Spec();
         using var cancelling = CancellationTokenSource.CreateLinkedTokenSource(ct);
