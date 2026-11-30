@@ -77,7 +77,7 @@ public class ShoppingCartTests
             .Then(new ProductAdded(cartId, "socks", 7.5m, now));
 
     [Fact]
-    public void RemovingAProduct_RemovesIt() =>
+    public void RemovingOneOfTwoProducts_RemovesIt() =>
         Spec.Given(
                 new ProductAdded(cartId, "socks", 7.5m, now),
                 new ProductAdded(cartId, "shoes", 49.9m, now))
@@ -85,7 +85,7 @@ public class ShoppingCartTests
             .Then(new ProductRemoved(cartId, "socks", now));
 
     [Fact]
-    public void ConfirmingACart_ConfirmsIt() =>
+    public void ConfirmingACartWithAProduct_ConfirmsIt() =>
         Spec.Given(new ProductAdded(cartId, "socks", 7.5m, now))
             .When(new ConfirmCart(cartId, now))
             .Then(new CartConfirmed(cartId, now));
@@ -100,7 +100,7 @@ public class ShoppingCartTests
                 Assert.Equal("Cart is empty", exception.Message));
 
     [Fact]
-    public void AddingAProduct_ToAConfirmedCart_IsRejected() =>
+    public void AddingAProductToAConfirmedCart_IsRejected() =>
         Spec.Given(
                 new ProductAdded(cartId, "socks", 7.5m, now),
                 new CartConfirmed(cartId, now))
@@ -254,11 +254,11 @@ It fails with:
 Given:
   1. request POST /carts/ab4d5373-9c13-4672-a127-0ab402de1578/products
 When request POST /carts/ab4d5373-9c13-4672-a127-0ab402de1578/checkout: ExpectPublished(...): expected 1 message, but the When step published 2.
-Expected:
-  1. OrderPlaced {"cartId":"ab4d5373-9c13-4672-a127-0ab402de1578","total":7.5,"products":["socks"]}
-Published by the When step:
-  1. CartConfirmed {"cartId":"ab4d5373-9c13-4672-a127-0ab402de1578","confirmedAt":"2026-11-30T10:00:00+00:00"}
-  2. OrderPlaced {"cartId":"ab4d5373-9c13-4672-a127-0ab402de1578","total":7.5,"products":["socks"]}
+  Expected:
+    1. OrderPlaced {"cartId":"ab4d5373-9c13-4672-a127-0ab402de1578","total":7.5,"products":["socks"]}
+  Published by the When step:
+    1. CartConfirmed {"cartId":"ab4d5373-9c13-4672-a127-0ab402de1578","confirmedAt":"2026-11-30T10:00:00+00:00"}
+    2. OrderPlaced {"cartId":"ab4d5373-9c13-4672-a127-0ab402de1578","total":7.5,"products":["socks"]}
 ```
 
 The message starts with the scenario, the Given steps and then the When step, names the expectation, and lists both sides. You see that checking out also confirmed the cart, and decide whether the app or the test is wrong.

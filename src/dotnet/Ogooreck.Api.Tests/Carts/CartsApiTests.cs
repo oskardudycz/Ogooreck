@@ -31,7 +31,7 @@ public class CartsApiTests(ApiSpecification<Program> api)
     #region ApiCreatedId
 
     [Fact]
-    public Task CreatedCart_CanBeReadByItsId() =>
+    public Task ReadingACreatedCartByItsId_ShowsItOpen() =>
         api.Given(CreateCart())
             .When(Request((client, ctx) =>
                 client.GetAsync($"/carts/{ctx.CreatedId()}", ct)))
@@ -42,13 +42,13 @@ public class CartsApiTests(ApiSpecification<Program> api)
     #region ApiIfMatch
 
     [Fact]
-    public Task CheckingOut_WithTheCartsVersion_PlacesTheOrder() =>
+    public Task CheckingOutWithTheCartsVersion_PlacesTheOrder() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId, version: 1))
             .Then([ExpectResponse(Created)], ct);
 
     [Fact]
-    public Task CheckingOut_WithAnOutdatedVersion_IsRejected() =>
+    public Task CheckingOutWithAnOutdatedVersion_IsRejected() =>
         api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
             .When(CheckOut(cartId, version: 1))
             .Then([ExpectError(PreconditionFailed)], ct);
@@ -58,7 +58,7 @@ public class CartsApiTests(ApiSpecification<Program> api)
     #region ApiDelete
 
     [Fact]
-    public Task RemovingAProduct_TakesItOutOfTheCart() =>
+    public Task RemovingOneOfTwoProducts_TakesItOutOfTheCart() =>
         api.Given(
                 AddProduct(cartId, "socks"),
                 AddProduct(cartId, "shoes"),
@@ -86,7 +86,7 @@ public class CartsApiTests(ApiSpecification<Program> api)
     #region ApiErrors
 
     [Fact]
-    public Task GettingAnUnknownCart_IsNotFound() =>
+    public Task ViewingACartThatDoesNotExist_IsNotFound() =>
         api.Given()
             .When(GetCart(cartId))
             .Then([ExpectError(NotFound, new { title = "Cart not found" })], ct);
@@ -96,13 +96,13 @@ public class CartsApiTests(ApiSpecification<Program> api)
     #region ApiRedirectsAndHtml
 
     [Fact]
-    public Task CartSummary_RedirectsToTheCart() =>
+    public Task ViewingACartSummary_RedirectsToTheCart() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(GetCartSummary(cartId))
             .Then([ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))], ct);
 
     [Fact]
-    public Task OrderPage_ShowsThatTheOrderWasPlaced() =>
+    public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
         api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(GetOrderPage(cartId))
             .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);

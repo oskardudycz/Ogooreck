@@ -20,7 +20,7 @@ public class ProductTests
     }
 
     [Test, Explicit]
-    public async Task WaitingForAResponseThatNeverComes(CancellationToken ct)
+    public async Task WaitingForAResponseThatNeverComes_Hangs(CancellationToken ct)
     {
         await using var api = For<Program>();
 
@@ -34,7 +34,7 @@ public class ProductTests
     }
 
     [Test]
-    public async Task ExpectingTheWrongStatus_FailsWithOgooreckMessageAsAPlainException(CancellationToken ct)
+    public async Task ExpectingTheWrongStatus_FailsWithOgooreckMessage(CancellationToken ct)
     {
         await using var api = For<Program>();
 

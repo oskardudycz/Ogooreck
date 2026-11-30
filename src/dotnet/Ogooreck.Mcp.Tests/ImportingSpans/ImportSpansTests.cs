@@ -8,7 +8,7 @@ namespace Ogooreck.Mcp.Tests.ImportingSpans;
 public class ImportSpansTests(McpServer server, CollectedFile collected): IClassFixture<McpServer>, IClassFixture<CollectedFile>
 {
     [Fact]
-    public async Task ImportSpans_FromTheFileOfACollector_GivesTheOtherToolsTheSpansOfThatRun()
+    public async Task ImportingACollectorsFile_GivesTheOtherToolsTheSpansOfThatRun()
     {
         var file = collected.Path;
 
@@ -23,7 +23,7 @@ public class ImportSpansTests(McpServer server, CollectedFile collected): IClass
     }
 
     [Fact]
-    public async Task ImportSpans_KeepArrayAttributes()
+    public async Task ImportingSpansWithArrayAttributes_KeepsThem()
     {
         await server.Call("ogooreck_import_spans", new() { ["path"] = collected.Path });
 
@@ -33,7 +33,7 @@ public class ImportSpansTests(McpServer server, CollectedFile collected): IClass
     }
 
     [Fact]
-    public async Task ImportSpans_SkipAttributesWhoseTypeTheyCannotShow_AndKeepTheRest()
+    public async Task ImportingAttributesOfTypesItCannotShow_SkipsThemAndKeepsTheRest()
     {
         await server.Call("ogooreck_import_spans", new() { ["path"] = collected.Path });
 
@@ -44,7 +44,7 @@ public class ImportSpansTests(McpServer server, CollectedFile collected): IClass
     }
 
     [Fact]
-    public async Task ImportSpans_FromAnExport_RestoresTheSpansOfThatRun()
+    public async Task ImportingAnExport_RestoresTheSpansOfThatRun()
     {
         await server.Call("ogooreck_import_spans", new() { ["path"] = collected.Path });
         var exported = await server.TestRunSpans();
@@ -62,7 +62,7 @@ public class ImportSpansTests(McpServer server, CollectedFile collected): IClass
     }
 
     [Fact]
-    public async Task ImportSpans_FromAJsonFileThatNoExportWrote_IsAnError()
+    public async Task ImportingAJsonFileThatNoExportWrote_IsAnError()
     {
         var file = server.FileIn("not-an-export.json");
         await File.WriteAllTextAsync(file, "{ \"spans\": 1 }", TestContext.Current.CancellationToken);
@@ -74,7 +74,7 @@ public class ImportSpansTests(McpServer server, CollectedFile collected): IClass
     }
 
     [Fact]
-    public async Task ImportSpans_ReplaceTheSpansOfTheLastTestRun()
+    public async Task ImportingSpans_ReplacesTheSpansOfTheLastTestRun()
     {
         await server.TestRun(Fixture);
         var file = server.FileIn("empty.pb");
@@ -89,7 +89,7 @@ public class ImportSpansTests(McpServer server, CollectedFile collected): IClass
     [Theory]
     [InlineData("text", new byte[] { (byte)'n', (byte)'o', (byte)'t', (byte)' ', (byte)'s', (byte)'p', (byte)'a', (byte)'n', (byte)'s' })]
     [InlineData("broken message", new byte[] { 0, 0, 0, 1, 0xFF })]
-    public async Task ImportSpans_OfAFileThatIsNotFromACollector_IsAnError(string name, byte[] content)
+    public async Task ImportingAFileThatIsNotFromACollector_IsAnError(string name, byte[] content)
     {
         var file = server.FileIn($"{name}.pb");
         await File.WriteAllBytesAsync(file, content, TestContext.Current.CancellationToken);
@@ -101,7 +101,7 @@ public class ImportSpansTests(McpServer server, CollectedFile collected): IClass
     }
 
     [Fact]
-    public async Task ImportSpans_OfAMissingFile_IsAnError()
+    public async Task ImportingAMissingFile_IsAnError()
     {
         var file = server.FileIn("missing.pb");
 

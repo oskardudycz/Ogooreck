@@ -13,7 +13,7 @@ public class ShippingTests(KafkaBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ExactCheckPasses_AfterTheConsumerShipsTheOrder()
+    public async Task CheckingOut_PublishesTheShipmentBeforeTheExactCheck()
     {
         await broker.App.Given()
             .When(CheckOut(cartId))
@@ -21,7 +21,7 @@ public class ShippingTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task TheNextStep_SeesTheOrderShipped_WithoutEventually()
+    public async Task ViewingACheckedOutCart_ShowsItShippedWithoutEventually()
     {
         await broker.App.Given(CheckOut(cartId))
             .When(GetCart(cartId))
@@ -29,7 +29,7 @@ public class ShippingTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task RetryInsideTheLoop_ExactCheckStillPasses()
+    public async Task CheckingOutWhileShippingFailsOnce_ShipsTheOrderOnRetry()
     {
         broker.Faults.FailFirstTryOf(cartId);
 
@@ -39,7 +39,7 @@ public class ShippingTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task RetryInsideTheLoop_TheNextStepSeesTheOrderShipped()
+    public async Task ViewingACartWhoseShippingFailedOnce_ShowsItShipped()
     {
         broker.Faults.FailFirstTryOf(cartId);
 
@@ -49,7 +49,7 @@ public class ShippingTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task SlowHandlerWithQueuedMessages_ExactCheckStillPasses()
+    public async Task CheckingOutTwoCartsWhileShippingIsSlow_ShipsBoth()
     {
         var otherCartId = Guid.NewGuid();
         broker.Faults.HoldShippingOf(cartId);

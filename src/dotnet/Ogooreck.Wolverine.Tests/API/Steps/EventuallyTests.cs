@@ -21,7 +21,7 @@ public class EventuallyTests(AppApi api)
     private TestStep[] PlacedOrder => [AddProduct(orderId, "socks"), CheckOut(orderId)];
 
     [Fact]
-    public async Task Eventually_ResendsUntilTheReadModelShowsPlaced()
+    public async Task ReadingAPlacedOrderEventually_ResendsUntilItShowsPlaced()
     {
         await api.Given(PlacedOrder)
             .When(Eventually(CountedGetOrder()))
@@ -31,7 +31,7 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public async Task Eventually_AtTheDeadline_FailsWithTheLastResponseStatusAndBody()
+    public async Task ReadingEventuallyPastTheDeadline_FailsWithTheLastResponse()
     {
         var clock = new FakeTimeProvider();
         await using var spec = api.With(setup => setup.Clock(clock).Deadline(TimeSpan.FromSeconds(2)));
@@ -53,7 +53,7 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public async Task NoEventually_SendsOnceAndFails()
+    public async Task ReadingWithoutEventually_SendsOnceAndFails()
     {
         await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(PlacedOrder)
@@ -64,7 +64,7 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public async Task EventuallyAsAGivenStep_FailsSayingItIsAllowedOnlyAsTheWhenStep()
+    public async Task UsingEventuallyInGiven_FailsSayingItBelongsInWhen()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(orderId, "socks"), Eventually(GetOrder(orderId)))
@@ -77,7 +77,7 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public void Eventually_OfAStepOtherThanARequest_ThrowsSayingItTakesARequest()
+    public void UsingEventuallyOnAnAction_FailsSayingItTakesARequest()
     {
         TestStep[] steps =
         [
@@ -97,7 +97,7 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public async Task Eventually_CountsOnlyTheFinalAttemptsMessages_AndChecksThemOnce()
+    public async Task ReadingEventually_CountsOnlyTheLastAttemptsMessages()
     {
         await api.Given(PlacedOrder)
             .When(Eventually(CountedGetOrder()))
@@ -108,7 +108,7 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public Task Eventually_CountsEveryAttemptsMeasurements() =>
+    public Task ReadingEventually_CountsTheMeasurementsOfEveryAttempt() =>
         api.Given(PlacedOrder)
             .When(Eventually(CountedGetOrder()))
             .Then([
@@ -117,7 +117,7 @@ public class EventuallyTests(AppApi api)
             ], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task Eventually_WithAnExpectErrorExpectation_ResendsUntilTheErrorStatusAppears()
+    public async Task ReadingEventuallyExpectingAnError_ResendsUntilTheErrorArrives()
     {
         var holds = 0;
 
@@ -133,7 +133,7 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public async Task Eventually_WithNoResponseExpectations_SendsOnce()
+    public async Task ReadingEventuallyWithoutResponseExpectations_SendsOnce()
     {
         await api.Given(PlacedOrder)
             .When(Eventually(CountedGetOrder()))
@@ -143,7 +143,7 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public async Task Eventually_RequestsEachCarryTheirOwnTraceparent()
+    public async Task ReadingEventually_GivesEachAttemptItsOwnTraceparent()
     {
         await api.Given(PlacedOrder)
             .When(Eventually(CountedGetOrder()))
@@ -153,7 +153,7 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public async Task Eventually_CancelledThroughTheToken_EndsWithOperationCanceledException()
+    public async Task CancellingWhileReadingEventually_EndsWithOperationCanceledException()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var cancelledAfterTheFirstAttempt = Request(async client =>
@@ -173,7 +173,7 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public async Task Eventually_SpansOfEveryAttemptCount_ForExpectTrace()
+    public async Task ReadingEventually_CountsTheSpansOfEveryAttemptInTheTrace()
     {
         await api.Given(PlacedOrder)
             .When(Eventually(Request(async client =>

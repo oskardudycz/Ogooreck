@@ -25,7 +25,7 @@ public class ShoppingCartTests
             });
 
     [Fact]
-    public void ConfirmingACart_ConfirmsIt()
+    public void ConfirmingACartWithAProduct_ConfirmsIt()
     {
         var cartWithSocks = ShoppingCart.Create(cartId);
         cartWithSocks.AddProduct("socks", 7.5m);

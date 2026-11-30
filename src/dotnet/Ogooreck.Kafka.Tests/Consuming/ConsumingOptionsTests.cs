@@ -22,7 +22,7 @@ public class ConsumingOptionsTests(KafkaBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Consuming_ReadsWithTheOptionsOfThePlugin()
+    public async Task ConsumingTheTopic_ReadsWithThePluginsOptions()
     {
         await using var kafka = KafkaPlugin.Consuming(() => Task.FromResult(broker.BootstrapServers), [KafkaOptions.DefaultTopic])
             .MessageTypes(name => new[] { typeof(CartConfirmed), typeof(OrderPlaced) }.FirstOrDefault(type => type.FullName == name))
@@ -36,7 +36,7 @@ public class ConsumingOptionsTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Consuming_WithAReadFunction_ReadsWithIt()
+    public async Task ConsumingWithAReadFunction_ReadsWithIt()
     {
         await using var kafka = KafkaPlugin.Consuming(() => Task.FromResult(broker.BootstrapServers), [KafkaOptions.DefaultTopic])
             .Read(recorded => new Observed(new OrderPlaced(Guid.TryParse(recorded.Message.Key, out var id) ? id : Guid.Empty),
@@ -49,7 +49,7 @@ public class ConsumingOptionsTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Consuming_DisposedByTheCaller_StopsItsConsumer()
+    public async Task DisposingTheConsumingPlugin_StopsItsConsumer()
     {
         var topic = await broker.NewTopic();
         var kafka = KafkaPlugin.Consuming(() => Task.FromResult(broker.BootstrapServers), [topic]);

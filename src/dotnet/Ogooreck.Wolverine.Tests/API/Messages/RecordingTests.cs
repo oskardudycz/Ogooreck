@@ -18,7 +18,7 @@ public class RecordingTests(AppApi api, BareApp app)
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public async Task ItemWithoutTraceparent_DoesNotCount()
+    public async Task RecordingAnItemWithoutATraceparent_LeavesItOut()
     {
         var extra = new Envelope(new OrderPlaced(cartId));
 
@@ -38,7 +38,7 @@ public class RecordingTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task ItemWithMalformedTraceparent_IsIgnored()
+    public async Task RecordingAnItemWithAMalformedTraceparent_LeavesItOut()
     {
         var messages = new Recorded<Observed>();
         await using var spec = app.With(setup => setup.Recording(messages, observed => observed, NoWait));
@@ -54,7 +54,7 @@ public class RecordingTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task Recording_IsRepeatable_AndEachRecorderIsCheckedSeparately()
+    public async Task RecordingIntoTwoRecorders_ChecksEachSeparately()
     {
         var first = new Recorded<Observed>();
         var second = new Recorded<Observed>();
@@ -96,7 +96,7 @@ public class RecordingTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task AddingTenThousandItems_NeverBlocksOrThrows()
+    public async Task RecordingTenThousandItems_NeverBlocksOrThrows()
     {
         var unread = new Recorded<int>();
         await using var spec = app.With(setup => setup.Recording(unread, item => new Observed(item, null)));
@@ -112,7 +112,7 @@ public class RecordingTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task RecordedAdd_AfterTheSpecificationIsDisposed_DoesNotThrow()
+    public async Task RecordingAfterTheSpecificationIsDisposed_DoesNotThrow()
     {
         var messages = new Recorded<Observed>();
         var spec = app.With(setup => setup.Recording(messages, observed => observed, NoWait));
@@ -124,7 +124,7 @@ public class RecordingTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task ExpectNothingPublished_WithoutCatchUp_FailsAtOnceSayingItNeedsACatchUpFunction()
+    public async Task ExpectingNothingPublishedWithoutACatchUp_FailsAtOnceSayingItNeedsOne()
     {
         var messages = new Recorded<Observed>();
         await using var spec = app.With(setup => setup.Recording(messages, observed => observed));
@@ -140,7 +140,7 @@ public class RecordingTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task ExpectPublished_OnARecorderThatIsNotRegistered_FailsSayingSo()
+    public async Task ExpectingMessagesInARecorderThatIsNotRegistered_FailsSayingSo()
     {
         var unregistered = new Recorded<Observed>();
         var spec = app;
@@ -156,6 +156,6 @@ public class RecordingTests(AppApi api, BareApp app)
     }
 
     [Fact]
-    public async Task GivenStep_UsesTheOneAssemblyHost() =>
+    public async Task RunningAStep_UsesTheAssemblysSharedHost() =>
         await AssemblyHost.Record(api);
 }

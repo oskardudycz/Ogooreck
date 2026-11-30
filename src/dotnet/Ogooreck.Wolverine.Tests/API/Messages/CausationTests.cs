@@ -11,7 +11,7 @@ public class CausationTests(AppApi api)
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public async Task ExpectCausation_PassesForAMessageCausedByAnotherWithTheSameCorrelation()
+    public async Task ExpectingWhichMessageCausedAnother_Passes()
     {
         ShipOnOrderPlaced.ShipsOrdersOf(cartId);
 

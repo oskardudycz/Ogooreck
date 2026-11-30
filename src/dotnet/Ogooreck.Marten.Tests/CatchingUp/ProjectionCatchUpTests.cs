@@ -53,7 +53,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     }
 
     [Fact]
-    public async Task AProjectionBehindPastTheDeadline_FailsSayingHowFarItGot()
+    public async Task ProjectionStillBehindAtTheDeadline_FailsSayingHowFarItGot()
     {
         await using var app = WithHeldProjection();
         await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(2)).CatchUp(_ =>
@@ -71,7 +71,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     }
 
     [Fact]
-    public async Task AProjectionThatFails_WithMartensSkippingOff_FailsTheStepAtOnce()
+    public async Task ProjectionFailingWithSkippingOff_FailsTheStepAtOnce()
     {
         await using var app = WithFailingProjection(skipApplyErrors: false);
         await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
@@ -85,7 +85,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     }
 
     [Fact]
-    public async Task ExpectProjectionFailure_OnTheEventTheProjectionFailedOn_Passes()
+    public async Task ExpectingTheProjectionToFailOnTheEventItFailedOn_Passes()
     {
         await using var app = WithFailingProjection(skipApplyErrors: false);
         await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
@@ -98,7 +98,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     }
 
     [Fact]
-    public async Task WaitingOnlyFor_RunsTheNextStepWithoutWaitingForAnotherProjection()
+    public async Task WaitingOnlyForTheCartProjection_RunsTheNextStepWhileAnotherIsBehind()
     {
         await using var app = WithHeldProjection(EventStore.Marten.WaitingOnlyFor<CartView>());
         await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
@@ -110,7 +110,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     }
 
     [Fact]
-    public async Task AnEventMartenSkips_LetsTheNextStepRun_AndIsListedOnTheCatchUpSpan()
+    public async Task EventMartenSkips_LetsTheNextStepRunAndIsListedOnTheCatchUpSpan()
     {
         ListenToSpans();
         await using var app = WithFailingProjection(skipApplyErrors: true);
@@ -127,7 +127,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     }
 
     [Fact]
-    public async Task ExpectProjectionSkipped_OnTheEventMartenSkipped_Passes()
+    public async Task ExpectingTheProjectionToSkipTheEventMartenSkipped_Passes()
     {
         await using var app = WithFailingProjection(skipApplyErrors: true);
         await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
@@ -139,7 +139,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     }
 
     [Fact]
-    public async Task AnAppWithAsyncProjectionsAndNoDaemon_ReturnsAtOnce_SayingTheDaemonIsNotRunning()
+    public async Task AppWithAsyncProjectionsAndNoDaemon_ReturnsAtOnceSayingTheDaemonIsNotRunning()
     {
         ListenToSpans();
         await using var app = MartenApi.WithoutDaemon(database);

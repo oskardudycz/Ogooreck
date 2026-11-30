@@ -63,7 +63,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     ];
 
     [Fact]
-    public async Task CatchUp_WithAClockThatNeverMoves_EndsOnceTheConsumerHandledTheMessage()
+    public async Task CatchingUpWithAClockThatNeverMoves_EndsOnceTheConsumerHandledTheMessage()
     {
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -74,7 +74,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task AMessageNackedWithRequeueEveryTime_FailsTheStepOnItsFourthDelivery()
+    public async Task MessageNackedWithRequeueEveryTime_FailsTheStepOnItsFourthDelivery()
     {
         await using var app = App(Messaging.RabbitMQ.ConsumerFailsAfter(attempts: 3));
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -87,7 +87,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task AHandlerThatThrowsOnEveryDelivery_FailsTheStepWithItsLastException()
+    public async Task HandlerThatThrowsOnEveryDelivery_FailsTheStepWithItsLastException()
     {
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -112,7 +112,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task TheDefault_FailsOnTheFourthDelivery()
+    public async Task MessageRedeliveredWithDefaultSettings_FailsTheStepOnItsFourthDelivery()
     {
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -125,7 +125,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task AMessageDeliveredThreeTimesThenHandled_IsNotAFailure()
+    public async Task MessageDeliveredThreeTimesThenHandled_IsNotAFailure()
     {
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -135,7 +135,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task ExpectQueueConsumerFailure_OnTheRedeliveredMessage_Passes()
+    public async Task ExpectingTheQueueConsumerToFailOnTheRedeliveredMessage_Passes()
     {
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -147,7 +147,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_OnTheRedeliveredMessage_Passes()
+    public async Task ExpectingAConsumerFailureOnTheRedeliveredMessage_Passes()
     {
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -159,7 +159,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task ExpectQueueConsumerFailure_ForAnotherQueue_DoesNotCount()
+    public async Task ExpectingAFailureOfAnotherQueue_DoesNotCount()
     {
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -174,7 +174,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task AMessageRejectedWithoutRequeue_CountsAsCaughtUpAndSkipped()
+    public async Task MessageRejectedWithoutRequeue_CountsAsCaughtUpAndSkipped()
     {
         ListenToSpans();
         await using var app = App();
@@ -187,7 +187,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task AMessageNackedWithoutRequeue_CountsAsCaughtUpAndSkipped()
+    public async Task MessageNackedWithoutRequeue_CountsAsCaughtUpAndSkipped()
     {
         ListenToSpans();
         await using var app = App();
@@ -200,7 +200,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task ExpectQueueConsumerRejected_OnTheRejectedMessage_Passes()
+    public async Task ExpectingTheQueueConsumerToRejectTheRejectedMessage_Passes()
     {
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -212,7 +212,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerSkip_OnTheRejectedMessage_Passes()
+    public async Task ExpectingAConsumerSkipOfTheRejectedMessage_Passes()
     {
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -224,7 +224,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task ExpectQueueConsumerRejected_ForAnotherQueue_DoesNotCount()
+    public async Task ExpectingARejectionByAnotherQueue_DoesNotCount()
     {
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
@@ -241,7 +241,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task WaitingOnlyFor_RunsTheNextStepWithoutWaitingForAnotherQueue()
+    public async Task WaitingOnlyForTheShippingQueue_RunsTheNextStepWhileAnotherQueueIsBehind()
     {
         var settings = AppSettings.Own() with { Deadline = TimeSpan.FromSeconds(30) };
         await using var app = new RabbitMQApi(broker, settings, Messaging.RabbitMQ.WaitingOnlyFor(settings.Queues.ShippingQueue));
@@ -261,7 +261,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task WaitingOnlyFor_AQueueTheAppDoesNotConsume_FailsTheFirstStep()
+    public async Task WaitingOnlyForAQueueTheAppDoesNotConsume_FailsTheFirstStep()
     {
         var settings = AppSettings.Own();
         await using var shop = new RabbitMQApi(broker, settings, Messaging.RabbitMQ.WaitingOnlyFor("billing"));
@@ -275,7 +275,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task TwoQueues_CountTheirHandlersApart()
+    public async Task ConsumingFromTwoQueues_CountsTheirHandlersApart()
     {
         var deadline = TimeSpan.FromSeconds(2);
         await using var app = new RabbitMQApi(broker, AppSettings.Own() with { Deadline = deadline });
@@ -311,7 +311,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task CatchingUpWith_AnICatchUp_ReplacesTheQueueCatchUp()
+    public async Task CatchingUpWithYourOwnCatchUp_ReplacesTheQueueCatchUp()
     {
         var settings = AppSettings.Own() with { ConsumeShippingOutsideTheContainer = true };
         await using var shop = new RabbitMQApi(broker, settings,

@@ -8,7 +8,7 @@ internal static class Sources
     public const string TestingPlatformProject = "Ogooreck.Mcp.TestingPlatformFixture";
     public const string TestingPlatformSolution = "Ogooreck.Mcp.Tests/Fixtures/Ogooreck.Mcp.TestingPlatformFixture.slnx";
     public const string FailingTest = "Ogooreck.Mcp.Fixture.ProductTests.RegisteringAProduct_RespondsWithOk";
-    public const string HangingTest = "Ogooreck.Mcp.Fixture.ProductTests.WaitingForAResponseThatNeverComes";
+    public const string HangingTest = "Ogooreck.Mcp.Fixture.ProductTests.WaitingForAResponseThatNeverComes_Hangs";
     public const string FailingWhen = "src/dotnet/Ogooreck.Mcp.Fixture/ProductTests.cs:28";
 
     public static readonly string Configuration =

@@ -10,7 +10,7 @@ namespace Ogooreck.Aspire.Tests;
 public class WaitingAspireApiTests(WaitingAspireApi api)
 {
     [Fact]
-    public async Task WaitForMetricsExport_MakesTheBaselineIncludeTheGivenStepsIncrement()
+    public async Task WaitingForMetricsExports_CountsOnlyTheIncreaseOfTheWhenStep()
     {
         var cartId = Guid.NewGuid();
         var tags = new Dictionary<string, string> { ["cart.id"] = cartId.ToString() };

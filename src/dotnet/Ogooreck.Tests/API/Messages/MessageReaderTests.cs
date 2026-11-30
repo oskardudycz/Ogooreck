@@ -50,7 +50,7 @@ public class MessageReaderTests
         });
 
     [Fact]
-    public void recommendedHeaders_giveTheMessageItsTraceparentAndIds()
+    public void ReadingTheRecommendedHeaders_GivesTheMessageItsTraceparentAndIds()
     {
         var reader = new MessageReader().MessageTypes(typeof(OrderPlaced));
 
@@ -63,7 +63,7 @@ public class MessageReaderTests
     }
 
     [Fact]
-    public void appsOwnHeaderNames_giveTheSameResult()
+    public void ReadingTheAppsOwnHeaderNames_GivesTheSameResult()
     {
         var reader = new MessageReader().MessageTypes(typeof(OrderPlaced)).Headers(new MessageHeaders
         {
@@ -90,7 +90,7 @@ public class MessageReaderTests
     }
 
     [Fact]
-    public void jsonOptions_readTheBody()
+    public void ReadingWithOwnJsonOptions_ReadsTheBodyWithThem()
     {
         var reader = new MessageReader().MessageTypes(typeof(OrderPlaced))
             .Json(new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
@@ -101,7 +101,7 @@ public class MessageReaderTests
     }
 
     [Fact]
-    public void ownLookup_replacesTheListedTypes()
+    public void ReadingWithOwnTypeLookup_ReplacesTheListedTypes()
     {
         var reader = new MessageReader().MessageTypes(name => name == "placed" ? typeof(OrderPlaced) : null);
 
@@ -115,7 +115,7 @@ public class MessageReaderTests
     }
 
     [Fact]
-    public void messageReader_matchesFullNameBeforeName()
+    public void ReadingATypeListedByNameAndFullName_MatchesTheFullNameFirst()
     {
         var reader = new MessageReader().MessageTypes(typeof(OrderPlaced), typeof(Other.OrderPlaced));
 
@@ -127,7 +127,7 @@ public class MessageReaderTests
     }
 
     [Fact]
-    public void missingOrUnlistedType_becomesAnUnknownMessageStillCarryingTheIds()
+    public void ReadingAMissingOrUnlistedType_GivesAnUnknownMessageWithItsIds()
     {
         var reader = new MessageReader().MessageTypes(typeof(OrderPlaced), typeof(ShipOrder));
         var withoutType = Recommended("x");
@@ -146,7 +146,7 @@ public class MessageReaderTests
     }
 
     [Fact]
-    public async Task messageReader_unknownMessageType_failsNamingTheValueAndTheListedTypes()
+    public async Task ExpectingAMessageOfAnUnknownType_FailsNamingTheTypeAndTheListedOnes()
     {
         var recorded = new Recorded<Raw>();
         await using var api = Api(recorded, new MessageReader().MessageTypes(typeof(OrderPlaced), typeof(ShipOrder)));
@@ -160,7 +160,7 @@ public class MessageReaderTests
     }
 
     [Fact]
-    public async Task messageReader_unknownMessageTypeWithoutAnyListedType_namesTheMissingHeaderAndNoTypes()
+    public async Task ExpectingAMessageWithoutATypeHeaderOrListedTypes_FailsNamingTheHeader()
     {
         var recorded = new Recorded<Raw>();
         await using var api = Api(recorded, new MessageReader().Headers(new MessageHeaders { MessageType = "kind" }));
@@ -174,7 +174,7 @@ public class MessageReaderTests
     }
 
     [Fact]
-    public async Task messageReader_unknownTypeOfAGivenStepsMessage_isIgnored_andOfTheWhenStepsMessage_fails()
+    public async Task UnknownTypeInGivenAndInWhen_IsLeftOutInGivenAndFailsInWhen()
     {
         var recorded = new Recorded<Raw>();
         await using var api = Api(recorded, new MessageReader().MessageTypes(typeof(OrderPlaced)));
@@ -189,7 +189,7 @@ public class MessageReaderTests
     }
 
     [Fact]
-    public async Task causationOnAnUnknownMessage_failsTheSameWay()
+    public async Task ExpectingCausationOfAnUnknownMessage_FailsNamingItsType()
     {
         var recorded = new Recorded<Raw>();
         await using var api = Api(recorded, new MessageReader().MessageTypes(typeof(OrderPlaced)));

@@ -19,19 +19,19 @@ public class HandmadeResponseTests
         Respond(() => new HttpResponseMessage(OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
 
     [Fact]
-    public Task Body_MatchesNumbersBeyondTheRangeOfADecimal() =>
+    public Task ExpectingANumberBeyondTheRangeOfADecimal_Passes() =>
         Api().Given().When(RespondWithJson("""{"mass":1e30}""")).Then([ExpectResponse(OK, Body(new { mass = 1e30 }))], Ct);
 
     [Fact]
-    public Task Body_MatchesBooleans() =>
+    public Task ExpectingABoolean_Passes() =>
         Api().Given().When(RespondWithJson("""{"open":true,"closed":false}""")).Then([ExpectResponse(OK, Body(new { open = true, closed = false }))], Ct);
 
     [Fact]
-    public Task Body_MatchesNulls() =>
+    public Task ExpectingANull_Passes() =>
         Api().Given().When(RespondWithJson("""{"name":null}""")).Then([ExpectResponse(OK, Body(new { name = (string?)null }))], Ct);
 
     [Fact]
-    public async Task Body_FailsWhenTheResponseArrayHasMoreItemsThanExpected()
+    public async Task ExpectingFewerListItemsThanTheResponseHas_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             Api().Given().When(RespondWithJson("""{"items":[1,2]}""")).Then([ExpectResponse(OK, Body(new { items = new[] { 1 } }))], Ct));
@@ -40,7 +40,7 @@ public class HandmadeResponseTests
     }
 
     [Fact]
-    public async Task HtmlContaining_FailsWhenTheResponseHasNoContentType()
+    public async Task ExpectingHtmlFromAResponseWithoutAContentType_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             Api().Given()
@@ -51,7 +51,7 @@ public class HandmadeResponseTests
     }
 
     [Fact]
-    public async Task CreatedId_FailsNamingAResponseThatHasNoRequest()
+    public async Task ReadingTheCreatedIdOfAResponseWithoutARequest_FailsNamingIt()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             Api().Given(Respond(() => new HttpResponseMessage(Created)))
@@ -62,7 +62,7 @@ public class HandmadeResponseTests
     }
 
     [Fact]
-    public async Task CreatedId_FailsNamingAResponseWhoseRequestHasNoAddress()
+    public async Task ReadingTheCreatedIdOfAResponseWhoseRequestHasNoAddress_FailsNamingIt()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             Api().Given(Respond(() => new HttpResponseMessage(Created) { RequestMessage = new HttpRequestMessage() }))
@@ -73,7 +73,7 @@ public class HandmadeResponseTests
     }
 
     [Fact]
-    public async Task Given_ANamedScenarioAndMoreSteps_RunsThemInOrder()
+    public async Task GivingANamedScenarioAndMoreSteps_RunsThemInOrder()
     {
         var order = new List<string>();
         TestStep Step(string name) => Action(_ =>
@@ -88,7 +88,7 @@ public class HandmadeResponseTests
     }
 
     [Fact]
-    public async Task Then_WithoutACancellationToken_ChecksTheExpectations()
+    public async Task RunningWithoutACancellationToken_ChecksTheExpectations()
     {
         Func<Expectation[], Task> then = Api().Given().When(Respond(() => new HttpResponseMessage(OK))).Then;
 
@@ -96,7 +96,7 @@ public class HandmadeResponseTests
     }
 
     [Fact]
-    public async Task InProcessTelemetry_CollectedBeforeItIsAttached_DoesNothing()
+    public async Task CollectingTelemetryBeforeItIsAttached_DoesNothing()
     {
         await using var source = TelemetrySources.InProcess();
 
@@ -107,7 +107,7 @@ public class HandmadeResponseTests
     [InlineData("items/7", 7)]
     [InlineData("/items/7/", 7)]
     [InlineData("https://example.com/items/7", 7)]
-    public void TryGetCreatedId_ReadsTheLastSegmentOfAnyKindOfLocation(string location, int expected)
+    public void ReadingTheCreatedIdOfAnyLocation_TakesItsLastSegment(string location, int expected)
     {
         using var response = new HttpResponseMessage { Headers = { Location = new Uri(location, UriKind.RelativeOrAbsolute) } };
 
@@ -118,7 +118,7 @@ public class HandmadeResponseTests
     [Theory]
     [InlineData(null)]
     [InlineData("/")]
-    public void TryGetCreatedId_ReturnsFalseWhenThereIsNoIdInTheLocation(string? location)
+    public void ReadingTheCreatedIdOfALocationWithoutAnId_FindsNone(string? location)
     {
         using var response = new HttpResponseMessage();
         if (location is not null)
@@ -128,7 +128,7 @@ public class HandmadeResponseTests
     }
 
     [Fact]
-    public void GetCreatedId_WithoutALocation_Throws()
+    public void ReadingTheCreatedIdWithoutALocation_Fails()
     {
         using var response = new HttpResponseMessage();
 
@@ -136,7 +136,7 @@ public class HandmadeResponseTests
     }
 
     [Fact]
-    public void GetCreatedId_ReadsTheIdAsAStringByDefault()
+    public void ReadingTheCreatedIdWithoutAType_GivesAString()
     {
         using var response = new HttpResponseMessage { Headers = { Location = new Uri("/carts/abc", UriKind.Relative) } };
 

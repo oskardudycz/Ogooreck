@@ -117,13 +117,13 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
     }
 
     [Fact]
-    public Task CheckingOut_PlacesTheOrder() =>
+    public Task CheckingOutACartWithProducts_PlacesTheOrder() =>
         api.Given(cartWithTwoProducts)
             .When(CheckOut(cartId, version: 2))
             .Then([ExpectResponse(Created)], ct);
 
     [Fact]
-    public Task RemovingAProduct_LeavesTheOtherProduct() =>
+    public Task RemovingOneOfTwoProducts_LeavesTheOther() =>
         api.Given(cartWithTwoProducts,
                 RemoveProduct(cartId, "socks", version: 2))
             .When(GetCart(cartId))
@@ -131,7 +131,7 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
                 Body(new { products = new[] { "shoes" } }))], ct);
 
     [Fact]
-    public Task CheckingOut_ACheckedOutCart_IsAConflict() =>
+    public Task CheckingOutACheckedOutCart_IsAConflict() =>
         api.Given(checkedOutCart)
             .When(CheckOut(cartId))
             .Then([ExpectError(Conflict,
@@ -185,13 +185,13 @@ A request with a stale `If-Match` version gets a different answer than one with 
 <a id='snippet-ApiIfMatch'></a>
 ```cs
 [Fact]
-public Task CheckingOut_WithTheCartsVersion_PlacesTheOrder() =>
+public Task CheckingOutWithTheCartsVersion_PlacesTheOrder() =>
     api.Given(AddProduct(cartId, "socks"))
         .When(CheckOut(cartId, version: 1))
         .Then([ExpectResponse(Created)], ct);
 
 [Fact]
-public Task CheckingOut_WithAnOutdatedVersion_IsRejected() =>
+public Task CheckingOutWithAnOutdatedVersion_IsRejected() =>
     api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
         .When(CheckOut(cartId, version: 1))
         .Then([ExpectError(PreconditionFailed)], ct);
@@ -205,13 +205,13 @@ Ogooreck doesn't follow redirects and keeps no cookies, so the test sees what th
 <a id='snippet-ApiRedirectsAndHtml'></a>
 ```cs
 [Fact]
-public Task CartSummary_RedirectsToTheCart() =>
+public Task ViewingACartSummary_RedirectsToTheCart() =>
     api.Given(AddProduct(cartId, "socks"))
         .When(GetCartSummary(cartId))
         .Then([ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))], ct);
 
 [Fact]
-public Task OrderPage_ShowsThatTheOrderWasPlaced() =>
+public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
     api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
         .When(GetOrderPage(cartId))
         .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
@@ -229,7 +229,7 @@ For any other check, `Satisfying(response => ...)` runs your own assertion on th
 <a id='snippet-ApiErrors'></a>
 ```cs
 [Fact]
-public Task GettingAnUnknownCart_IsNotFound() =>
+public Task ViewingACartThatDoesNotExist_IsNotFound() =>
     api.Given()
         .When(GetCart(cartId))
         .Then([ExpectError(NotFound, new { title = "Cart not found" })], ct);
@@ -247,7 +247,7 @@ A step that needs an id the server generated takes a second argument, the step c
 <a id='snippet-ApiCreatedId'></a>
 ```cs
 [Fact]
-public Task CreatedCart_CanBeReadByItsId() =>
+public Task ReadingACreatedCartByItsId_ShowsItOpen() =>
     api.Given(CreateCart())
         .When(Request((client, ctx) =>
             client.GetAsync($"/carts/{ctx.CreatedId()}", ct)))
@@ -266,7 +266,7 @@ A Given step can also append events, publish a message or run an action. With Ma
 <a id='snippet-MartenAppendSetup'></a>
 ```cs
 [Fact]
-public Task AppendedProducts_AppearInTheCartProjection() =>
+public Task AppendingProductsInGiven_ShowsThemInTheCartProjection() =>
     shop.Given(AppendToStream(cartId,
             new ProductAdded(cartId, "socks"),
             new ProductAdded(cartId, "shoes")))
@@ -277,7 +277,7 @@ public Task AppendedProducts_AppearInTheCartProjection() =>
         ], ct);
 
 [Fact]
-public Task CheckingOut_AfterAppendingProducts_AppendsOnlyItsOwnEvents() =>
+public Task CheckingOutAfterAppendingAProduct_AppendsOnlyItsOwnEvents() =>
     shop.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
         .When(CheckOut(cartId))
         .Then([
@@ -293,7 +293,7 @@ With Wolverine, publish the events as another module would; the handlers finish 
 <a id='snippet-WolverinePublishSetup'></a>
 ```cs
 [Fact]
-public Task PublishedProducts_AppearInTheCartView() =>
+public Task PublishingAddedProductsInGiven_ShowsThemInTheCart() =>
     api.Given(Publish(
             new ProductAdded(cartId, "socks", 7.5m, now),
             new ProductAdded(cartId, "shoes", 49.9m, now)))
@@ -312,7 +312,7 @@ public Task PublishedProducts_AppearInTheCartView() =>
 <a id='snippet-WolverineAction'></a>
 ```cs
 [Fact]
-public async Task AnAbandonedCart_ExpiresAfterADay()
+public async Task LeavingACartForADay_ExpiresIt()
 {
     await using var shop = new ShopApi();
 
@@ -340,7 +340,7 @@ From F#, open `Ogooreck.API.ApiSpecification` as a type:
 <a id='snippet-FSharpApiTest'></a>
 ```fs
 [<Fact>]
-let ``checking out confirms the cart and places the order`` () =
+let ``checking out, confirms the cart and places the order`` () =
     task {
         use shop = new Shop()
         let cartId = Guid.NewGuid()

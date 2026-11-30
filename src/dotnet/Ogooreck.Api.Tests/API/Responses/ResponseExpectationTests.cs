@@ -13,7 +13,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     private readonly Guid cartId = Guid.NewGuid();
 
     [Fact]
-    public async Task ExpectResponse_WithWrongStatus_FailsWithExpectedActualAndBody()
+    public async Task ExpectingAnotherStatus_FailsShowingBothStatusesAndTheBody()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -26,19 +26,19 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public Task Body_AllowsExtraResponseFields() =>
+    public Task ExpectingSomeOfTheBodysFields_Passes() =>
         api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"), CheckOut(cartId))
             .When(GetOrder(cartId))
             .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public Task Body_MatchesATopLevelArrayInOrder() =>
+    public Task ExpectingATopLevelListInItsOrder_Passes() =>
         api.Given(AddProduct(cartId, "a"), AddProduct(cartId, "b"))
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK, Body(new { products = new[] { "a", "b" } }))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task Body_FailsWhenTopLevelArrayOrderDiffers()
+    public async Task ExpectingATopLevelListInAnotherOrder_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "a"), AddProduct(cartId, "b"))
@@ -50,14 +50,14 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public Task Body_MatchesANestedArrayInOrder() =>
+    public Task ExpectingANestedListInItsOrder_Passes() =>
         api.Given(AddProduct(cartId, "a"), AddProduct(cartId, "b"), CheckOut(cartId))
             .When(GetOrder(cartId))
             .Then([ExpectResponse(OK,
                 Body(new { cart = new { lines = new[] { new { product = "a" }, new { product = "b" } } } }))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task Body_FailsWhenNestedArrayOrderDiffers()
+    public async Task ExpectingANestedListInAnotherOrder_Fails()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "a"), AddProduct(cartId, "b"), CheckOut(cartId))
@@ -69,7 +69,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task Body_WithAnEmptyResponseBody_FailsNamingTheEmptyBody()
+    public async Task ExpectingABodyFromAnEmptyResponse_FailsSayingItIsEmpty()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -80,19 +80,19 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public Task ETag_MatchesAWeakETag() =>
+    public Task ExpectingTheCartsWeakETag_Passes() =>
         api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK, ETag(WeakETag(2)))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public Task Location_MatchesTheLocationHeader() =>
+    public Task ExpectingTheOrdersLocation_Passes() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
             .Then([ExpectResponse(Created, Location($"/orders/{cartId}"))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task Body_WithAFieldTheResponseLacks_FailsSayingThereIsNoSuchField()
+    public async Task ExpectingAFieldTheResponseLacks_FailsSayingThereIsNoSuchField()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -103,7 +103,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task Body_OnANonJsonResponse_FailsShowingExpectedAndActual()
+    public async Task ExpectingAJsonBodyFromAnHtmlPage_FailsShowingBoth()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
@@ -115,7 +115,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task ETag_WithDifferentValue_FailsShowingExpectedAndActual()
+    public async Task ExpectingAnotherETag_FailsShowingBoth()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -127,7 +127,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task Location_WithDifferentValue_FailsShowingExpectedAndActual()
+    public async Task ExpectingAnotherLocation_FailsShowingBoth()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -140,7 +140,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task LocationPredicate_NotMatched_FailsShowingTheActualLocation()
+    public async Task ExpectingALocationThatMatchesNoCondition_FailsShowingTheActualOne()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given()
@@ -153,7 +153,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task Headers_WithDifferentValue_FailsNamingHeaderExpectedAndActual()
+    public async Task ExpectingAnotherHeaderValue_FailsNamingTheHeaderAndBothValues()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "a"), AddProduct(cartId, "b"), AddProduct(cartId, "c"))
@@ -166,13 +166,13 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public Task Headers_ChecksContentHeadersToo() =>
+    public Task ExpectingAContentHeader_Passes() =>
         api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(GetOrderPage(cartId))
             .Then([ExpectResponse(OK, Headers(("Content-Type", "text/html")))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task MissingHeaders_FailSayingTheHeaderIsMissing()
+    public async Task ExpectingAMissingHeader_FailsSayingItIsMissing()
     {
         TestStep[] cartWithSocks = [AddProduct(cartId, "socks")];
 
@@ -202,7 +202,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task Satisfying_PropagatesTheAssertionsException()
+    public async Task CheckingTheResponseWithAFailingAssertion_FailsWithItsException()
     {
         var error = await Assert.ThrowsAnyAsync<Exception>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -213,7 +213,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task SatisfyingAsync_FailsWithTheAssertionMessageAfterTheAsyncCheck()
+    public async Task CheckingTheResponseWithAFailingAsyncAssertion_FailsWithItsMessage()
     {
         var checkCompleted = false;
 
@@ -234,7 +234,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task ExpectResponse_AfterAnActionWhenStep_FailsSayingNoResponse()
+    public async Task ExpectingAResponseFromAnAction_FailsSayingThereIsNone()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -247,13 +247,13 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public Task ExpectError_MatchesStatusAndProblemDetailsPartially() =>
+    public Task ExpectingSomeOfTheProblemDetails_Passes() =>
         api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(AddProduct(cartId, "shoes"))
             .Then([ExpectError(Conflict, new { title = "Cart already closed" })], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task ExpectError_WithWrongStatus_FailsWithBothStatuses()
+    public async Task ExpectingAnotherErrorStatus_FailsShowingBoth()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
@@ -265,7 +265,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task ExpectedErrorBodyMismatch_FailsNamingTheDifferentField()
+    public async Task ExpectingOtherProblemDetails_FailsNamingTheDifferingField()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
@@ -276,13 +276,13 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public Task HtmlContaining_ChecksTheHtmlBody() =>
+    public Task ViewingThePageOfAPlacedOrder_ShowsOrderPlaced() =>
         api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(GetOrderPage(cartId))
             .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task HtmlNotContaining_WithAPresentFragment_FailsNamingTheFragment()
+    public async Task ExpectingAPageWithoutTextItHas_FailsNamingTheText()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
@@ -294,7 +294,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task HtmlContaining_WithAMissingFragment_FailsNamingTheFragmentAndShowingTheHtml()
+    public async Task ExpectingAPageWithTextItLacks_FailsNamingTheTextAndShowingThePage()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
@@ -307,7 +307,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task HtmlContaining_OnAJsonResponse_FailsSayingContentTypeIsNotHtml()
+    public async Task ExpectingHtmlFromAJsonResponse_FailsSayingItIsNotHtml()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
@@ -319,13 +319,13 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public Task RedirectsTo_IgnoresPathParametersAndQuery() =>
+    public Task ExpectingARedirect_IgnoresPathParametersAndQuery() =>
         api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(GetCartOrder(cartId))
             .Then([ExpectResponse(SeeOther, RedirectsTo($"/orders/{cartId}"))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task RedirectsTo_WithADifferentPath_FailsShowingTheLocation()
+    public async Task ExpectingARedirectElsewhere_FailsShowingTheLocation()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
@@ -338,7 +338,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public async Task RedirectsTo_WithoutALocation_FailsSayingThereIsNone()
+    public async Task ExpectingARedirectFromAResponseWithoutLocation_FailsSayingThereIsNone()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))

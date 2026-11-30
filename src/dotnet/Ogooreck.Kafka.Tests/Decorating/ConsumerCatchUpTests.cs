@@ -34,7 +34,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
         });
 
     [Fact]
-    public async Task CatchUp_WithAClockThatNeverMoves_EndsOnceTheConsumersAreBackAtTheEndOffsets()
+    public async Task CatchingUpWithAClockThatNeverMoves_EndsOnceTheConsumersReachTheEndOffsets()
     {
         await broker.App.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
         await using var shop = broker.App.With(spec => spec.Clock(new FakeTimeProvider()));
@@ -45,7 +45,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task ARecordReadAgainAndAgain_FailsTheStepOnItsFourthRead()
+    public async Task RecordReadAgainAndAgain_FailsTheStepOnItsFourthRead()
     {
         var app = AppSettings.Own(await broker.NewTopic());
         faults.RereadOf(cartId, 4);
@@ -60,7 +60,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task ARecordReadTwiceThenCommitted_IsNotAFailure()
+    public async Task RecordReadTwiceThenCommitted_IsNotAFailure()
     {
         var app = AppSettings.Own(await broker.NewTopic());
         faults.RereadOf(cartId, 1);
@@ -72,7 +72,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task AConsumerThatReportsTheEndOfAPartition_IsNotFailedForReadingTheNextRecordOnce()
+    public async Task ConsumerReportingTheEndOfAPartition_IsNotFailedForReadingTheNextRecordOnce()
     {
         var app = AppSettings.Own(await broker.NewTopic()) with { PartitionEof = true };
         await using var shop = new KafkaApi(broker, app, Messaging.Kafka.ConsumerFailsAfter(attempts: 1));
@@ -83,7 +83,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerGroupFailure_OnTheRecordReadAgainAndAgain_Passes()
+    public async Task ExpectingTheGroupToFailOnTheRecordReadAgainAndAgain_Passes()
     {
         var app = AppSettings.Own(await broker.NewTopic());
         faults.RereadOf(cartId, 4);
@@ -95,7 +95,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task ExpectConsumerFailure_OnTheRecordReadAgainAndAgain_Passes()
+    public async Task ExpectingAConsumerFailureOnTheRecordReadAgainAndAgain_Passes()
     {
         var app = AppSettings.Own(await broker.NewTopic());
         faults.RereadOf(cartId, 4);
@@ -107,7 +107,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task WaitingOnlyFor_RunsTheNextStepWithoutWaitingForAnotherGroup()
+    public async Task WaitingOnlyForTheShippingGroup_RunsTheNextStepWhileAnotherGroupIsBehind()
     {
         var app = AppSettings.Own(await broker.NewTopic());
         await using var shop = new KafkaApi(broker, app, new BlockedGroup(broker, app.Topic, release.Task),
@@ -119,7 +119,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task WaitingOnlyFor_AGroupNoConsumerIsIn_FailsWhenThePluginStarts()
+    public async Task WaitingOnlyForAGroupNoConsumerIsIn_FailsWhenThePluginStarts()
     {
         var app = AppSettings.Own(await broker.NewTopic());
         await using var shop = new KafkaApi(broker, app, Messaging.Kafka.WaitingOnlyFor("billing"));
@@ -133,7 +133,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task TheConsumingPluginsStart_IsBoundedByTheSpecificationsDeadline()
+    public async Task StartingThePluginPastTheDeadline_FailsTheFirstStep()
     {
         await using var consuming = KafkaPlugin.Consuming(() => Task.FromResult("localhost:1"), ["shop-events"]);
         await using var shop = broker.PublishOnly.With(spec => spec.Deadline(TimeSpan.FromMilliseconds(500)).Use(consuming));
@@ -145,7 +145,7 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task CatchingUpWith_AnICatchUp_ReplacesTheConsumerCatchUp()
+    public async Task CatchingUpWithYourOwnCatchUp_ReplacesTheConsumerCatchUp()
     {
         var waited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var shop = broker.PublishOnly.With(spec => spec.Use(Messaging.Kafka.CatchingUpWith(new Marking(waited))));

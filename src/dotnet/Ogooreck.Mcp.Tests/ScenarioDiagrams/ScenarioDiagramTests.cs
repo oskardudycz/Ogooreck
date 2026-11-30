@@ -10,12 +10,12 @@ namespace Ogooreck.Mcp.Tests.ScenarioDiagrams;
 public class ScenarioDiagramTests(SharedRuns runs)
 {
     [Fact]
-    public async Task ScenarioDiagram_ShowsTheStepsAndTheMessagesTheAppConsumed()
+    public async Task DrawingAScenario_ShowsTheStepsAndTheMessagesTheAppConsumed()
     {
-        var server = (await runs.Built("Ogooreck.Wolverine.Tests", "--filter", "FullyQualifiedName~ActionAdvancingAFakeClock", "--framework", "net11.0")).Server;
+        var server = (await runs.Built("Ogooreck.Wolverine.Tests", "--filter", "FullyQualifiedName~AdvancingTheClockPastADay", "--framework", "net11.0")).Server;
 
         var diagram = Assert.Single(Structured<ScenarioDiagramResult>(await server.Call("ogooreck_scenario_diagram",
-            new() { ["test"] = "ActionAdvancingAFakeClock_ExpiresTheCartAndPublishesCartExpired" })).Diagrams).Split('\n');
+            new() { ["test"] = "AdvancingTheClockPastADay_ExpiresTheCart" })).Diagrams).Split('\n');
 
         Assert.Equal("sequenceDiagram", diagram[0]);
         Assert.Equal("    participant Test", diagram[1]);
@@ -29,12 +29,12 @@ public class ScenarioDiagramTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ScenarioDiagram_OfATestRunOnTwoFrameworks_DrawsEachTestProcessSeparately()
+    public async Task DrawingAScenarioRunOnTwoFrameworks_DrawsEachTestProcessSeparately()
     {
-        var server = (await runs.Built("Ogooreck.Wolverine.Tests", "--filter", "FullyQualifiedName~ActionAdvancingAFakeClock")).Server;
+        var server = (await runs.Built("Ogooreck.Wolverine.Tests", "--filter", "FullyQualifiedName~AdvancingTheClockPastADay")).Server;
 
         var diagrams = Structured<ScenarioDiagramResult>(await server.Call("ogooreck_scenario_diagram",
-            new() { ["test"] = "ActionAdvancingAFakeClock_ExpiresTheCartAndPublishesCartExpired" })).Diagrams;
+            new() { ["test"] = "AdvancingTheClockPastADay_ExpiresTheCart" })).Diagrams;
 
         Assert.Equal(2, diagrams.Length);
         Assert.All(diagrams, diagram => Assert.Equal(
@@ -44,7 +44,7 @@ public class ScenarioDiagramTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ScenarioDiagram_OfAFailedTest_EndsWithTheFailure()
+    public async Task DrawingAFailedScenario_EndsWithTheFailure()
     {
         var server = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithOk")).Server;
 
@@ -57,13 +57,13 @@ public class ScenarioDiagramTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task ScenarioDiagram_OfATestWithoutAnOgooreckRun_IsAnError()
+    public async Task DrawingATestWithoutAnOgooreckRun_IsAnError()
     {
         var server = (await runs.Of(Fixture)).Server;
 
-        var result = await server.Call("ogooreck_scenario_diagram", new() { ["test"] = "RegisteringAProduct_WithoutAName" });
+        var result = await server.Call("ogooreck_scenario_diagram", new() { ["test"] = "RegisteringAProductWithoutAName_IsSkipped" });
 
         Assert.True(result.IsError);
-        Assert.Contains("No Ogooreck run of RegisteringAProduct_WithoutAName in the last ogooreck_test_run.", Text(result));
+        Assert.Contains("No Ogooreck run of RegisteringAProductWithoutAName_IsSkipped in the last ogooreck_test_run.", Text(result));
     }
 }

@@ -24,7 +24,7 @@ public class SpecificationTests
         DecideResult.For(new Counter(counter.Value + command.By), new Incremented(command.By));
 
     [Fact]
-    public void Specification_ForADecider_RunsItsDecideAndEvolveFunctions()
+    public void TestingADecider_RunsItsDecideAndEvolveFunctions()
     {
         var decider = Decider.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, () => new Counter(10));
 
@@ -36,7 +36,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForADecideFunctionReturningAResult_TakesTheStateFromTheResult()
+    public void TestingADecideFunctionReturningAResult_TakesTheStateFromIt()
     {
         Specification.For<Increment, Incremented, Counter>(IncrementedWithState, null, () => new Counter(1))
             .Given()
@@ -45,7 +45,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForADecideFunctionReturningOneEvent_EvolvesTheStateFromTheInitialStateFunction()
+    public void TestingADecideFunctionReturningOneEvent_EvolvesTheStateFromTheInitialStateFunction()
     {
         Specification.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, () => new Counter(5))
             .Given()
@@ -55,7 +55,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForADecideFunctionReturningOneEvent_EvolvesTheStateFromTheInitialState()
+    public void TestingADecideFunctionReturningOneEvent_EvolvesTheStateFromTheInitialState()
     {
         Specification.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, new Counter(5))
             .Given()
@@ -64,7 +64,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForADecideFunctionReturningOneEventWithoutAnInitialState_StartsFromTheDefaultState()
+    public void TestingADecideFunctionReturningOneEventWithoutAnInitialState_StartsFromTheDefaultState()
     {
         Specification.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, (Counter?)null)
             .Given()
@@ -73,7 +73,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForADecideFunctionReturningEvents_EvolvesTheStateFromTheInitialStateFunction()
+    public void TestingADecideFunctionReturningEvents_EvolvesTheStateFromTheInitialStateFunction()
     {
         Specification.For<Increment, Incremented, Counter>(IncrementedTwiceBy, Evolve, () => new Counter(1))
             .Given()
@@ -83,7 +83,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForADecideFunctionReturningEvents_EvolvesTheStateFromTheInitialState()
+    public void TestingADecideFunctionReturningEvents_EvolvesTheStateFromTheInitialState()
     {
         Specification.For<Increment, Incremented, Counter>(IncrementedTwiceBy, Evolve, new Counter(1))
             .Given()
@@ -92,7 +92,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForADecideFunctionReturningEventsWithoutAnInitialState_StartsFromTheDefaultState()
+    public void TestingADecideFunctionReturningEventsWithoutAnInitialState_StartsFromTheDefaultState()
     {
         Specification.For<Increment, Incremented, Counter>(IncrementedTwiceBy, Evolve, (Counter?)null)
             .Given()
@@ -101,7 +101,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForAnUntypedDecideFunctionReturningOneEvent_ComparesTheNewEvent()
+    public void TestingAnUntypedDecideFunctionReturningOneEvent_ComparesTheNewEvent()
     {
         Specification.For<Counter>((command, counter) => new Incremented(((Increment)command).By), EvolveUntyped, () => new Counter(0))
             .Given()
@@ -111,7 +111,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForAnUntypedDecideFunctionReturningEvents_ComparesTheNewEvents()
+    public void TestingAnUntypedDecideFunctionReturningEvents_ComparesTheNewEvents()
     {
         Specification.For<Counter>(
                 (object command, Counter counter) => new object[] { new Incremented(1), new Incremented(2) },
@@ -124,7 +124,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForAnUntypedDecideFunctionReturningAResult_ComparesTheNewState()
+    public void TestingAnUntypedDecideFunctionReturningAResult_ComparesTheNewState()
     {
         Specification.For<Counter>(
                 (object command, Counter counter) =>
@@ -137,7 +137,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void DecideResult_ForUntypedEvents_CarriesTheEventsWithoutAState()
+    public void DecidingUntypedEvents_GivesTheEventsWithoutAState()
     {
         Specification.For<Counter>(
                 (object command, Counter counter) => DecideResult.For<Counter>(new Incremented(2)),
@@ -150,7 +150,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_WithoutAnEvolveFunction_KeepsTheStateWhenEventsAreProduced()
+    public void TestingWithoutAnEvolveFunction_KeepsTheStateWhenEventsAreProduced()
     {
         Specification.For<Increment, Incremented, Counter>(IncrementedBy, null, () => new Counter(5))
             .Given()
@@ -160,7 +160,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Then_ChecksTheEventsWithYourOwnAssertion()
+    public void CheckingTheEventsWithYourOwnAssertion_RunsIt()
     {
         var result = Specification.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, () => new Counter(0))
             .Given()
@@ -173,7 +173,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Then_ChecksTheStateWithYourOwnAssertion()
+    public void CheckingTheStateWithYourOwnAssertion_RunsIt()
     {
         var result = Specification.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, () => new Counter(0))
             .Given()
@@ -186,7 +186,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Then_ChecksTheStateAndTheEventsTogether()
+    public void CheckingTheStateAndTheEventsTogether_RunsTheAssertionOnBoth()
     {
         var result = Specification.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, () => new Counter(0))
             .Given()
@@ -199,7 +199,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Given_Events_EvolvesTheInitialStateFromThem()
+    public void GivingEvents_EvolvesTheInitialStateFromThem()
     {
         Specification.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, () => new Counter(1))
             .Given(new Incremented(2), new Incremented(3))
@@ -208,7 +208,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Given_AState_StartsFromIt()
+    public void GivingAState_StartsFromIt()
     {
         Specification.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, () => new Counter(1))
             .Given(new Counter(20))
@@ -217,7 +217,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Given_AStateFunction_StartsFromWhatItReturnsWhenTheWhenStepRuns()
+    public void GivingAStateFunction_StartsFromWhatItReturnsWhenTheWhenStepRuns()
     {
         var start = 1;
         var result = Specification.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, () => new Counter(0))
@@ -230,7 +230,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void ThenThrows_FailsWhenNothingIsThrown()
+    public void ExpectingAnExceptionWhenNoneIsThrown_Fails()
     {
         var result = Specification.For<Increment, Incremented, Counter>(IncrementedBy, Evolve, () => new Counter(0))
             .Given()
@@ -242,7 +242,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void ThenThrows_PassesTheExceptionToYourAssertion()
+    public void ExpectingAnException_PassesItToYourAssertion()
     {
         var result = Specification.For<Increment, Incremented, Counter>(
                 (Func<Increment, Counter, Incremented>)((command, counter) => throw new InvalidOperationException("closed")), Evolve, () => new Counter(0))
@@ -256,7 +256,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForAHandlerWithADecideFunction_RunsTheHandlerAgainstTheState()
+    public void TestingAHandlerWithADecideFunction_RunsItAgainstTheState()
     {
         Specification.For<Incremented, Counter>(
                 (handler, counter) => handler(counter),
@@ -269,7 +269,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForAHandlerOfUntypedEvents_RunsTheHandlerAgainstTheState()
+    public void TestingAHandlerOfUntypedEvents_RunsItAgainstTheState()
     {
         Specification.For<Counter>(
                 (handler, counter) => handler(counter),
@@ -282,7 +282,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForTypedEventsOnly_EvolvesTheStateFromWhatTheWhenStepReturns()
+    public void TestingWithTypedEventsOnly_EvolvesTheStateFromWhatTheWhenStepReturns()
     {
         Specification.For<Incremented, Counter>(Evolve, () => new Counter(1))
             .Given(new Counter(5))
@@ -291,7 +291,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForUntypedEventsOnly_EvolvesTheStateFromWhatTheWhenStepReturns()
+    public void TestingWithUntypedEventsOnly_EvolvesTheStateFromWhatTheWhenStepReturns()
     {
         Specification.For<Counter>(EvolveUntyped, () => new Counter(1))
             .Given(new Counter(5))
@@ -300,7 +300,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void Specification_ForAStateBasedHandler_TakesTheStateTheWhenStepReturns()
+    public void TestingAStateBasedHandler_TakesTheStateTheWhenStepReturns()
     {
         Specification.For<Counter>()
             .Given(new Counter(5))
@@ -328,11 +328,11 @@ public class SpecificationTests
 
     [Theory]
     [MemberData(nameof(WhenFunctions))]
-    public void When_RunsEachKindOfFunctionAgainstTheGivenState(Func<HandlerSpecification<Incremented, Counter>, object> scenario) =>
+    public void RunningEachKindOfWhenFunction_RunsItAgainstTheGivenState(Func<HandlerSpecification<Incremented, Counter>, object> scenario) =>
         scenario(Specification.For<Incremented, Counter>(Evolve));
 
     [Fact]
-    public void Given_NoEventsAndNoStateFunction_StartsFromTheDefaultOfTheStateType()
+    public void GivingNoEventsAndNoStateFunction_StartsFromTheStateTypesDefault()
     {
         Specification.For<Incremented, Counter>(Evolve)
             .Given()
@@ -341,7 +341,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void InitialState_OfAString_IsEmpty()
+    public void StartingAStringState_StartsEmpty()
     {
         Specification.For<string>(
                 (command, state) => $"{state}{command}",
@@ -353,7 +353,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void InitialState_OfAValueType_IsItsDefault()
+    public void StartingAValueTypeState_StartsFromItsDefault()
     {
         Specification.For<int>(
                 (object command, int state) => DecideResult.For(state + (int)command),
@@ -372,7 +372,7 @@ public class SpecificationTests
     }
 
     [Fact]
-    public void InitialState_OfAClassWithAPrivateConstructor_IsCreatedByIt()
+    public void StartingAClassStateWithAPrivateConstructor_CreatesItThroughIt()
     {
         Specification.For<WithPrivateConstructor>(
                 (command, state) => state.Value,

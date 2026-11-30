@@ -57,7 +57,7 @@ public class CatchUpProgressTests
         Assert.ThrowsAsync<AssertionException>(() => api.Given().When(when ?? Acting()).Then([], Ct));
 
     [Fact]
-    public async Task ACatchUpThatNeverCatchesUp_FailsAtTheDeadline_WithTheLastProgressItReported()
+    public async Task CatchUpThatNeverCatchesUp_FailsAtTheDeadlineWithItsLastProgress()
     {
         await using var api = Api().CatchUp(new CatchUpOf(async context =>
         {
@@ -75,7 +75,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ACatchUpThatCaughtUpOnOneConsumer_FailsNamingOnlyTheConsumerStillBehind()
+    public async Task CatchUpWithOneConsumerStillBehind_FailsNamingOnlyThatConsumer()
     {
         await using var api = Api().CatchUp(new CatchUpOf(async context =>
         {
@@ -92,7 +92,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ACatchUpThatStopsWhenItsTokenIsCancelled_FailsWithItsLastProgress()
+    public async Task CatchUpThatStopsWhenItsTokenIsCancelled_FailsWithItsLastProgress()
     {
         await using var api = Api().CatchUp(new CatchUpOf(async context =>
         {
@@ -110,7 +110,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ACatchUpThatReportsNothing_FailsAtTheDeadline_SayingTheAppDidNotCatchUp()
+    public async Task CatchUpThatReportsNothing_FailsAtTheDeadlineSayingTheAppDidNotCatchUp()
     {
         await using var api = Api().CatchUp(new CatchUpOf(async _ =>
         {
@@ -124,7 +124,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ACatchUpClassThatThrows_NamesItAsTheFailedCatchUp()
+    public async Task CatchUpClassThatThrows_FailsNamingIt()
     {
         await using var api = Api().CatchUp(new CatchUpOf(_ => throw new InvalidOperationException("broker is gone")));
 
@@ -134,7 +134,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ACatchUpClassThatThrowsAfterTheDeadline_AddsWhatItReported()
+    public async Task CatchUpClassThatThrowsAfterTheDeadline_AddsWhatItReported()
     {
         await using var api = Api().CatchUp(new CatchUpOf(context =>
         {
@@ -149,7 +149,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ACatchUpClass_RunsAfterTheStep_OncePerRound()
+    public async Task CatchUpClass_RunsAfterTheStepOncePerRound()
     {
         var events = new List<string>();
         await using var api = Api().CatchUp(new CatchUpOf(_ =>
@@ -170,7 +170,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task AStepTracker_RunsTheStepInsideTrack()
+    public async Task StepTracker_RunsTheStepInsideItsTrack()
     {
         var events = new List<string>();
         await using var api = Api().CatchUp(new TrackerOf(async (step, context) =>
@@ -192,7 +192,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ATrackerThatNeverRunsTheStep_FailsSayingItMustCallTheStepOnce()
+    public async Task TrackerThatNeverRunsTheStep_FailsSayingItMustCallTheStepOnce()
     {
         await using var api = Api().CatchUp(new TrackerOf((_, _) => Task.CompletedTask));
 
@@ -204,7 +204,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ATrackerThatRunsTheStepTwice_FailsSayingItMustCallTheStepOnce()
+    public async Task TrackerThatRunsTheStepTwice_FailsSayingItMustCallTheStepOnce()
     {
         await using var api = Api().CatchUp(new TrackerOf(async (step, context) =>
         {
@@ -220,7 +220,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ATrackerThatNeverEnds_FailsAtTheDeadline_WithTheProgressItReported()
+    public async Task TrackerThatNeverEnds_FailsAtTheDeadlineWithItsProgress()
     {
         await using var api = Api().CatchUp(new TrackerOf(async (step, context) =>
         {
@@ -238,7 +238,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task APluginRecorderWithACatchUpClass_LetsExpectNothingPublishedPassAtOnce()
+    public async Task ExpectingNothingPublishedWithAPluginsCatchUpClass_PassesAtOnce()
     {
         var recorded = new Recorded<Observed>();
         await using var api = Api().Use(new RecordingPlugin(recorded, new CatchUpOf(_ => Task.CompletedTask)));
@@ -247,7 +247,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task APluginAppenderWithACatchUpClass_LetsExpectNothingAppendedPassAtOnce()
+    public async Task ExpectingNothingAppendedWithAPluginsCatchUpClass_PassesAtOnce()
     {
         var recorded = new Recorded<Observed>();
         await using var api = Api().Use(new AppendingPlugin(recorded, new CatchUpOf(_ => Task.CompletedTask)));
@@ -256,7 +256,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task APluginRecorderWithAStepTracker_LetsExpectNothingPublishedPassAtOnce()
+    public async Task ExpectingNothingPublishedWithAPluginsStepTracker_PassesAtOnce()
     {
         var recorded = new Recorded<Observed>();
         await using var api = Api().Use(new TrackingPlugin(recorded, new TrackerOf((step, context) => step(context.Token))));
@@ -265,7 +265,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task APluginRecorderWithACatchUpClass_LetsExpectNothingPublishedFailAtOnce()
+    public async Task ExpectingNothingPublishedWhenAMessageWasWithAPluginsCatchUpClass_FailsAtOnce()
     {
         var recorded = new Recorded<Observed>();
         var cartId = Guid.NewGuid();
@@ -282,7 +282,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ACatchUpThatReportsAConsumerAgainAfterItCaughtUp_ListsItAgain()
+    public async Task CatchUpReportingAConsumerBehindAgainAfterItCaughtUp_ListsItAgain()
     {
         await using var api = Api().CatchUp(new CatchUpOf(async context =>
         {
@@ -299,7 +299,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task TwoCatchUpsThatNeverCatchUp_AreListedInTheOrderOfTheirFirstReport()
+    public async Task TwoCatchUpsThatNeverCatchUp_AreListedInTheOrderTheyFirstReported()
     {
         var secondReported = new TaskCompletionSource();
         await using var api = Api()
@@ -325,7 +325,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ACatchUpThatNeverReturns_DoesNotKeepAnotherFromReporting()
+    public async Task CatchUpThatNeverReturns_LetsAnotherReport()
     {
         await using var api = Api()
             .CatchUp(new CatchUpOf(_ => Forever()))
@@ -342,7 +342,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task ACatchUpThatReturnsWithAConsumerNotCaughtUp_CountsItAsCaughtUp()
+    public async Task CatchUpReturningWithAConsumerStillBehind_CountsItAsCaughtUp()
     {
         await using var api = Api().CatchUp(new CatchUpOf(context =>
         {
@@ -354,7 +354,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task TheCatchUpContext_GivesTheTimeLeftUntilTheDeadline()
+    public async Task CatchingUp_GivesTheTimeLeftUntilTheDeadline()
     {
         var timeLeft = TimeSpan.Zero;
         await using var api = Api().CatchUp(new CatchUpOf(context =>
@@ -370,7 +370,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task TheCatchUpContext_BeforeTheStepEnds_GivesTheWholeDeadline()
+    public async Task CatchingUpBeforeTheStepEnds_GivesTheWholeDeadline()
     {
         var timeLeft = TimeSpan.Zero;
         await using var api = Api().CatchUp(new TrackerOf(async (step, context) =>
@@ -385,7 +385,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task TheCatchUpContext_AfterTheDeadline_GivesNoTimeLeft()
+    public async Task CatchingUpAfterTheDeadline_GivesNoTimeLeft()
     {
         var timeLeft = OneSecond;
         await using var api = Api().CatchUp(new CatchUpOf(async context =>
@@ -402,7 +402,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task AGivenStepThatNeverCatchesUp_NamesTheGivenStep()
+    public async Task GivenStepThatNeverCatchesUp_FailsNamingIt()
     {
         await using var api = Api().CatchUp(new CatchUpOf(async _ =>
         {
@@ -416,7 +416,7 @@ public class CatchUpProgressTests
     }
 
     [Fact]
-    public async Task CancellingThenWhileACatchUpClassWaits_EndsWithOperationCanceled()
+    public async Task CancellingWhileACatchUpClassWaits_EndsWithOperationCanceled()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         await using var api = Api().CatchUp(new CatchUpOf(async context =>

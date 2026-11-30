@@ -13,7 +13,7 @@ public class CriticalPathTests(McpServer server, SharedRuns runs): IClassFixture
     private static readonly DateTimeOffset Started = new(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task CriticalPath_OfTheRun_FollowsTheTestThatEndedLast_DownToItsSteps_AndNamesTheTimeNoSpanCovers()
+    public async Task FollowingTheCriticalPathOfARun_LeadsThroughTheLastTestToItsStepsAndNamesTheUncoveredTime()
     {
         await ImportRunWithParallelTests();
 
@@ -35,7 +35,7 @@ public class CriticalPathTests(McpServer server, SharedRuns runs): IClassFixture
     }
 
     [Fact]
-    public async Task CriticalPath_OfATest_StartsAtTheTest_AndStopsAtTheDepth()
+    public async Task FollowingTheCriticalPathOfATest_StartsAtItAndStopsAtTheDepth()
     {
         await ImportRunWithParallelTests();
 
@@ -51,7 +51,7 @@ public class CriticalPathTests(McpServer server, SharedRuns runs): IClassFixture
     }
 
     [Fact]
-    public async Task CriticalPath_ReturnsOnlyTheLimit_AndCountsAllSegments()
+    public async Task FollowingTheCriticalPathWithALimit_ReturnsUpToItAndCountsAllSegments()
     {
         await ImportRunWithParallelTests();
 
@@ -62,7 +62,7 @@ public class CriticalPathTests(McpServer server, SharedRuns runs): IClassFixture
     }
 
     [Fact]
-    public async Task CriticalPath_WithAFilename_WritesTheSegmentsToTheFileInsteadOfTheResponse()
+    public async Task FollowingTheCriticalPathIntoAFile_WritesTheSegmentsThere()
     {
         await ImportRunWithParallelTests();
         var file = server.FileIn("critical-path.json");
@@ -76,7 +76,7 @@ public class CriticalPathTests(McpServer server, SharedRuns runs): IClassFixture
     }
 
     [Fact]
-    public async Task CriticalPath_OfATestRun_StartsWithTheTimeBeforeTheFirstTest_AndCoversTheWholeRun()
+    public async Task FollowingTheCriticalPathOfATestRun_StartsBeforeTheFirstTestAndCoversTheWholeRun()
     {
         var (shared, _) = await runs.Of(Fixture);
 
@@ -89,7 +89,7 @@ public class CriticalPathTests(McpServer server, SharedRuns runs): IClassFixture
     }
 
     [Fact]
-    public async Task CriticalPath_OfAPatternThatMatchesNoSpan_IsAnError()
+    public async Task FollowingTheCriticalPathOfASpanThatDoesNotExist_IsAnError()
     {
         await ImportRunWithParallelTests();
 
@@ -100,7 +100,7 @@ public class CriticalPathTests(McpServer server, SharedRuns runs): IClassFixture
     }
 
     [Fact]
-    public async Task CriticalPath_BeforeAnyTestRun_IsAnError()
+    public async Task FollowingTheCriticalPathBeforeAnyTestRun_IsAnError()
     {
         await using var fresh = new McpServer();
         await fresh.InitializeAsync();

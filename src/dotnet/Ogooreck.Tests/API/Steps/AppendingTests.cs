@@ -13,7 +13,7 @@ public class AppendingTests
     private static ApiSpecification Api() => For(() => Task.FromResult(new Uri("http://localhost")));
 
     [Fact]
-    public async Task AppendWithoutAnAppendFunction_ExplainsHowToConfigureIt()
+    public async Task AppendingWithoutAnAppendFunction_FailsSayingHowToConfigureIt()
     {
         await using var api = Api();
 
@@ -28,7 +28,7 @@ public class AppendingTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Append_PassesTheStreamEventsAndStepTraceToTheStore(bool stringId)
+    public async Task AppendingEvents_PassesTheStreamEventsAndTraceToTheStore(bool stringId)
     {
         AppendToStreamRequest? appended = null;
         string? traceparent = null;
@@ -50,7 +50,7 @@ public class AppendingTests
     }
 
     [Fact]
-    public async Task GivenAndWhenAppends_RunInOrderWithSeparateTraces()
+    public async Task AppendingInGivenAndWhen_RunsInOrderWithSeparateTraces()
     {
         var requests = new List<AppendToStreamRequest>();
         await using var api = Api().AppendingToStream((request, _) =>
@@ -70,7 +70,7 @@ public class AppendingTests
     }
 
     [Fact]
-    public async Task AnAppendFailure_StopsTheScenario()
+    public async Task AppendThatFails_StopsTheScenario()
     {
         var whenRan = false;
         await using var api = Api().AppendingToStream((_, _) => throw new InvalidOperationException("store unavailable"));
@@ -89,7 +89,7 @@ public class AppendingTests
     }
 
     [Fact]
-    public async Task ASecondAppendFunction_IsRejected()
+    public async Task SettingASecondAppendFunction_Fails()
     {
         await using var api = Api().AppendingToStream((_, _) => Task.CompletedTask);
 
@@ -99,7 +99,7 @@ public class AppendingTests
     }
 
     [Fact]
-    public async Task AppendingAfterTheFirstStep_IsRejected()
+    public async Task SettingTheAppendFunctionAfterTheFirstStep_Fails()
     {
         await using var api = Api();
         await api.Given().When(Action(_ => Task.CompletedTask)).Then([], ct);

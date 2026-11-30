@@ -20,7 +20,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     private readonly OgooreckSpans spans = new();
 
     [Fact]
-    public async Task Run_IsTracedAsGivenWhenThen_WithEachCatchUpUnderItsStep()
+    public async Task RunningATest_TracesGivenWhenThenWithEachCatchUpUnderItsStep()
     {
         await using var app = For<Program>();
         await app.Given().When(GetCart(Guid.NewGuid())).Then([ExpectError(NotFound)], TestContext.Current.CancellationToken);
@@ -40,7 +40,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
-    public async Task FirstRunOnAnApp_StartsItInBefore()
+    public async Task RunningTheFirstTestOnAnApp_TracesItsStartInBefore()
     {
         await using var app = For<Program>().Use(new TracingPlugin());
 
@@ -52,7 +52,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
-    public async Task FailedRun_IsMarkedAsAnErrorWithTheFailure()
+    public async Task TestThatFails_MarksItsRunAsAnErrorWithTheFailure()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
@@ -63,30 +63,30 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
-    public async Task Run_NamesTheTestThatCalledWhen()
+    public async Task RunningATest_NamesItOnTheRun()
     {
         var whenLine = CurrentLine() + 1;
         await api.Given().When(GetCart(cartId)).Then([ExpectError(NotFound)], TestContext.Current.CancellationToken);
 
         var run = RunOf($"When request GET /carts/{cartId}");
-        Assert.Equal($"{typeof(DiagnosticsTests).FullName}.{nameof(Run_NamesTheTestThatCalledWhen)}", run.GetTagItem("code.function.name"));
+        Assert.Equal($"{typeof(DiagnosticsTests).FullName}.{nameof(RunningATest_NamesItOnTheRun)}", run.GetTagItem("code.function.name"));
         Assert.Equal(CurrentFile(), run.GetTagItem("code.file.path"));
         Assert.Equal(whenLine, run.GetTagItem("code.line.number"));
     }
 
     [Fact]
-    public async Task EverySpanOfARun_NamesTheTest_SoASpanWhoseRunNeverEndedStillDoes()
+    public async Task RunningATest_NamesItOnEverySpanOfTheRun()
     {
         await api.Given(AddProduct(cartId, "socks")).When(GetCart(cartId)).Then([ExpectResponse(OK)], TestContext.Current.CancellationToken);
 
         var run = RunOf($"When request GET /carts/{cartId}");
-        var test = $"{typeof(DiagnosticsTests).FullName}.{nameof(EverySpanOfARun_NamesTheTest_SoASpanWhoseRunNeverEndedStillDoes)}";
+        var test = $"{typeof(DiagnosticsTests).FullName}.{nameof(RunningATest_NamesItOnEverySpanOfTheRun)}";
         Assert.All(spans.Stopped.Where(span => span.TraceId == run.TraceId),
             span => Assert.Equal(test, span.GetTagItem("test.case.name")));
     }
 
     [Fact]
-    public async Task Run_NestsUnderTheSpanOfTheTest()
+    public async Task RunningATestInsideItsOwnSpan_NestsTheRunUnderIt()
     {
         using var testSpans = new ActivityListener
         {
@@ -94,7 +94,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded
         };
         ActivitySource.AddActivityListener(testSpans);
-        using var test = TestSource.StartActivity(nameof(Run_NestsUnderTheSpanOfTheTest))!;
+        using var test = TestSource.StartActivity(nameof(RunningATestInsideItsOwnSpan_NestsTheRunUnderIt))!;
 
         await api.Given().When(GetCart(cartId)).Then([ExpectError(NotFound)], TestContext.Current.CancellationToken);
 
@@ -104,7 +104,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
-    public async Task Run_WithoutASpanOfTheTest_StartsItsOwnTrace()
+    public async Task RunningATestWithoutItsOwnSpan_StartsANewTrace()
     {
         await api.Given().When(GetCart(cartId)).Then([ExpectError(NotFound)], TestContext.Current.CancellationToken);
 
@@ -112,7 +112,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
-    public async Task FailedRun_RecordsTheFailureAsAnExceptionEvent()
+    public async Task TestThatFails_RecordsTheFailureAsAnExceptionEvent()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
@@ -126,7 +126,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
-    public async Task RunFailingInTheCatchUpAfterTheWhenStep_IsMarkedAsAnError()
+    public async Task CatchUpAfterTheWhenStepThatFails_MarksTheRunAsAnError()
     {
         await using var spec = api.With(setup => setup.CatchUp(_ => throw new InvalidOperationException("stuck")));
 
@@ -137,7 +137,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
-    public async Task CatchUpThatFails_IsMarkedAsAnErrorWithItsFailure()
+    public async Task CatchUpThatFails_MarksItsSpanAsAnErrorWithTheFailure()
     {
         await using var spec = api.With(setup => setup.CatchUp(_ => throw new InvalidOperationException("stuck")));
 
@@ -150,7 +150,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
-    public async Task HostThatDoesNotStartWithinTheStartTimeout_FailsTheRunAndItsStartSpan()
+    public async Task HostThatDoesNotStartInTime_FailsTheRunAndItsStartSpan()
     {
         await using var app = For(() => new TaskCompletionSource<Uri>().Task)
             .StartTimeout(TimeSpan.FromMilliseconds(50));
@@ -166,7 +166,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
-    public async Task SpansOfAPlugin_NestUnderItsStartAndItsCatchUp()
+    public async Task PluginsOwnSpans_NestUnderItsStartAndItsCatchUp()
     {
         await using var app = For<Program>().Use(new TracingPlugin());
 
@@ -178,7 +178,7 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
-    public void Durations_ArePublishedAsHistogramsOfOgooreck()
+    public void RunningATest_PublishesItsDurationsAsHistograms()
     {
         var instruments = new ConcurrentBag<string>();
         using var meters = new MeterListener

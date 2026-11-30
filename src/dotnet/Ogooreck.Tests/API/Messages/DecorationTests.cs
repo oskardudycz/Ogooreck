@@ -86,7 +86,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public void decorate_decoratesTheUnkeyedRegistration_andLeavesKeyedOnesAlone()
+    public void DecoratingAService_WrapsTheUnkeyedRegistrationAndLeavesKeyedOnes()
     {
         var services = new ServiceCollection()
             .AddSingleton<IGreeter, Greeter>()
@@ -101,7 +101,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public void decorate_wrapsAnInstanceAFactoryAndATypeRegistration_keepingTheLifetime()
+    public void DecoratingInstanceFactoryAndTypeRegistrations_KeepsTheirLifetime()
     {
         var instance = new ServiceCollection().AddSingleton<IGreeter>(new Greeter());
         var factory = new ServiceCollection().AddScoped<IGreeter>(_ => new Greeter());
@@ -118,7 +118,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public void decorate_scopedService_staysScoped()
+    public void DecoratingAScopedService_KeepsItScoped()
     {
         var services = new ServiceCollection().AddScoped<IGreeter, Greeter>();
         services.Decorate<IGreeter>(inner => new Loud(inner));
@@ -132,7 +132,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public void decorate_resolvesTheOriginalsDependenciesThroughTheContainer_andPassesTheProviderToTheDecorator()
+    public void DecoratingAService_ResolvesTheOriginalsDependenciesAndPassesTheProvider()
     {
         var services = new ServiceCollection().AddSingleton(new Prefix("Hi")).AddSingleton<IGreeter, GreeterWithDependency>();
         services.Decorate<IGreeter>((inner, provider) => provider.GetRequiredService<Prefix>().Value == "Hi" ? new Loud(inner) : inner);
@@ -141,7 +141,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public void decorate_replacesTheLastRegistration_andLeavesKeyedOnesAlone()
+    public void DecoratingAServiceRegisteredTwice_WrapsTheLastRegistration()
     {
         var services = new ServiceCollection()
             .AddSingleton<IGreeter, Greeter>()
@@ -156,7 +156,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public void decorate_withoutARegistration_failsNamingTheType()
+    public void DecoratingAServiceThatIsNotRegistered_FailsNamingIt()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
             new ServiceCollection().Decorate<IGreeter>(inner => inner));
@@ -167,7 +167,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public async Task callRecorder_recordsSuccessfulCallsOnly_andRethrowsTheOriginalException()
+    public async Task RecordingCalls_RecordsOnlySuccessfulOnesAndRethrowsTheOriginalException()
     {
         var recorded = new List<string>();
         var shop = CallRecorder.Wrap<IShop>(new Shop(), nameof(IShop.BreakAsync), args => recorded.Add((string)args[0]!));
@@ -184,7 +184,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public async Task callRecorder_recordsTheArgumentsOfTaskMethodsOnceWhenTheyComplete()
+    public async Task RecordingCallsOfTaskMethods_RecordsTheirArgumentsOnceWhenTheyComplete()
     {
         var recorded = new List<object?[]>();
         var shop = CallRecorder.Wrap<IShop>(new Shop(), nameof(IShop.OpenAsync), recorded.Add);
@@ -197,7 +197,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public async Task callRecorder_valueTaskMethods_recordOnSuccessAndAwaitOnce()
+    public async Task RecordingCallsOfValueTaskMethods_RecordsOnSuccessAndAwaitsOnce()
     {
         var recorded = new List<object?[]>();
 
@@ -209,7 +209,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public void callRecorder_otherMethods_areForwardedUnrecorded_andSynchronousOnesRecordOnReturn()
+    public void RecordingCallsOfOtherMethods_ForwardsThemAndRecordsSynchronousOnesOnReturn()
     {
         var recorded = new List<object?[]>();
         var shop = CallRecorder.Wrap<IShop>(new Shop(), nameof(IShop.Count), recorded.Add);
@@ -221,7 +221,7 @@ public class DecorationTests
     }
 
     [Fact]
-    public void callRecorder_genericNonTaskReturn_isRecordedAsASynchronousCall()
+    public void RecordingACallReturningAGenericNonTask_RecordsItAsSynchronous()
     {
         var recorded = new List<object?[]>();
         var shop = CallRecorder.Wrap<IShop>(new Shop(), nameof(IShop.Names), recorded.Add);

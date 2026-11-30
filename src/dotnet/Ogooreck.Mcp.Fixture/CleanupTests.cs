@@ -10,5 +10,5 @@ public sealed class FailingCleanup: IAsyncDisposable
 public class CleanupTests(FailingCleanup cleanup): IClassFixture<FailingCleanup>
 {
     [Fact(Explicit = true)]
-    public void PassingBeforeACleanupThatFails() => Assert.NotNull(cleanup);
+    public void RunningBeforeACleanupThatFails_Passes() => Assert.NotNull(cleanup);
 }

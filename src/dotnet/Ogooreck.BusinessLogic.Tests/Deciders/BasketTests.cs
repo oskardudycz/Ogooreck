@@ -12,7 +12,7 @@ public class BasketTests
         });
 
     [Fact]
-    public void DeciderThen_StillComparesNestedCollectionsWithoutOrder() =>
+    public void AddingToABasket_MatchesItsItemsInAnyOrder() =>
         Spec.Given(new Basket(["socks"]))
             .When(new AddToBasket("shoes"))
             .Then(new Basket(["shoes", "socks"]));

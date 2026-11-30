@@ -15,7 +15,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ExpectAppended_PassesWhenTheWhenStepAppendedTheEvent()
+    public async Task ExpectingTheEventsTheWhenStepAppended_Passes()
     {
         await shop.Given()
             .When(CheckOut(cartId))
@@ -23,7 +23,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     }
 
     [Fact]
-    public async Task ExpectNothingAppended_PassesWhenTheWhenStepAppendedNothing()
+    public async Task ExpectingNothingAppendedWhenNothingWas_Passes()
     {
         await shop.Given()
             .When(GetCart(cartId))
@@ -31,7 +31,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     }
 
     [Fact]
-    public async Task ExpectAppended_WithADifferentEvent_FailsListingAppendedEventsNumbered()
+    public async Task ExpectingFewerEventsThanTheAppAppended_FailsListingAllOfThem()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             shop.Given()
@@ -43,7 +43,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     }
 
     [Fact]
-    public async Task ExpectNothingAppended_WhenAnEventWasAppended_FailsListingIt()
+    public async Task ExpectingNothingAppendedWhenEventsWere_FailsListingThem()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             shop.Given().When(CheckOut(cartId)).Then([ExpectNothingAppended()], ct));
@@ -53,7 +53,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     }
 
     [Fact]
-    public async Task ExpectAppended_IgnoresEventsAppendedByAGivenStep()
+    public async Task ExpectingEventsAfterAGivenStepAppendedSome_LeavesTheGivenStepsEventsOut()
     {
         await shop.Given(AddProduct(cartId, "socks"))
             .When(CheckOut(cartId))
@@ -61,7 +61,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     }
 
     [Fact]
-    public async Task ExpectAppended_IgnoresEventsAppendedWithoutATraceparent()
+    public async Task ExpectingEventsWhenSomeHaveNoTraceparent_LeavesThoseOut()
     {
         await shop.Given()
             .When(Request(async client =>
@@ -74,7 +74,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     }
 
     [Fact]
-    public async Task ExpectNothingAppended_OnAnEmptyEventStore_Passes()
+    public async Task ExpectingNothingAppendedOnAnEmptyEventStore_Passes()
     {
         await using var empty = new MartenApi(database);
 
@@ -82,7 +82,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     }
 
     [Fact]
-    public async Task ProjectionCatchUp_MakesAReadOfAnAsyncProjectionSeeTheGivenStepsEvent()
+    public async Task ReadingAnAsyncProjectionAfterAGivenStep_SeesItsEventOnTheFirstRead()
     {
         var reads = 0;
 
@@ -98,7 +98,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
     }
 
     [Fact]
-    public async Task ExpectCausation_WithAnAppendedNodeOnAMartenRecorder_Passes()
+    public async Task ExpectingWhichAppendedEventCausedAnother_Passes()
     {
         await shop.Given()
             .When(CheckOutAndShip(cartId))

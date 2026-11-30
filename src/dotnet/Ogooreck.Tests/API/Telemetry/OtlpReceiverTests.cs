@@ -35,7 +35,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task ForwardTo_SendsWhatTheReceiverRecordsToAnotherOtlpEndpoint()
+    public async Task ForwardingFromTheReceiver_SendsWhatItRecordsToAnotherEndpoint()
     {
         await using var collector = OtlpReceiver.Start();
         var (forwardedSpans, forwardedMeasurements) = Attached(collector);
@@ -51,7 +51,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task ForwardTo_AnEndpointThatIsGone_StillRecordsAndAcceptsTheExport()
+    public async Task ForwardingToAnEndpointThatIsGone_StillRecordsAndAcceptsTheExport()
     {
         var gone = OtlpReceiver.Start();
         await gone.DisposeAsync();
@@ -66,7 +66,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Decoder_ReadsSpanIdsNameAndStringIntDoubleBoolAttributes()
+    public async Task DecodingASpan_ReadsItsIdsNameAndAttributesOfEachType()
     {
         await using var receiver = OtlpReceiver.Start();
         var (spans, _) = Attached(receiver);
@@ -109,7 +109,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Decoder_SkipsUnknownFieldsOfAnAttributeAndReadsAFalseBool()
+    public async Task DecodingAnAttributeWithUnknownFields_SkipsThemAndReadsAFalseBool()
     {
         await using var receiver = OtlpReceiver.Start();
         var (spans, _) = Attached(receiver);
@@ -136,7 +136,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Decoder_ReadsSumGaugeAndHistogramPointsWithTemporality()
+    public async Task DecodingMetrics_ReadsSumGaugeAndHistogramPointsWithTemporality()
     {
         await using var receiver = OtlpReceiver.Start();
         var (_, measurements) = Attached(receiver);
@@ -163,7 +163,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Decoder_SkipsFieldsItDoesNotRead()
+    public async Task DecodingFieldsItDoesNotRead_SkipsThem()
     {
         await using var receiver = OtlpReceiver.Start();
         var (spans, measurements) = Attached(receiver);
@@ -178,7 +178,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Receiver_RejectsNonProtobufContentType()
+    public async Task ExportingWithAnotherContentType_IsRejected()
     {
         await using var receiver = OtlpReceiver.Start();
         var (spans, _) = Attached(receiver);
@@ -191,7 +191,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Receiver_RejectsARequestWithoutAContentType()
+    public async Task ExportingWithoutAContentType_IsRejected()
     {
         await using var receiver = OtlpReceiver.Start();
         using var client = new HttpClient();
@@ -203,7 +203,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Receiver_RejectsABodyThatIsNotProtobuf()
+    public async Task ExportingABodyThatIsNotProtobuf_IsRejected()
     {
         await using var receiver = OtlpReceiver.Start();
 
@@ -214,7 +214,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Receiver_ListensOnItsOwnLocalPort()
+    public async Task StartingAReceiver_ListensOnItsOwnLocalPort()
     {
         await using var first = OtlpReceiver.Start();
         await using var second = OtlpReceiver.Start();
@@ -225,7 +225,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Receiver_FeedsEverySpecificationItIsAttachedTo()
+    public async Task AttachingAReceiverToSeveralSpecifications_FeedsEachOfThem()
     {
         await using var receiver = OtlpReceiver.Start();
         var (firstSpans, _) = Attached(receiver);
@@ -238,7 +238,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Receiver_StopsAcceptingExportsWhenDisposed()
+    public async Task DisposingAReceiver_StopsItAcceptingExports()
     {
         var receiver = OtlpReceiver.Start();
         await receiver.DisposeAsync();
@@ -248,7 +248,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Collect_DoesNothingByDefault()
+    public async Task CollectingByDefault_DoesNothing()
     {
         await using var receiver = OtlpReceiver.Start();
 
@@ -259,7 +259,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Collect_WithWaitForMetricsExport_WaitsForTheNextTwoMetricsExports_NotForTraces()
+    public async Task CollectingWhileWaitingForMetricsExports_WaitsForTheNextTwoButNotForTraces()
     {
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
         Attached(receiver);
@@ -288,7 +288,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Collect_WithWaitForMetricsExport_WaitsForTwoExportsFromEachSenderThatIsExporting()
+    public async Task CollectingWhileWaitingForMetricsExports_WaitsForTwoFromEachSender()
     {
         var clock = new FakeTimeProvider();
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true }, clock);
@@ -306,7 +306,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Collect_WithWaitForMetricsExport_StopsWaitingForASenderSilentForTwiceItsInterval()
+    public async Task CollectingWhileWaitingForMetricsExports_StopsWaitingForASenderSilentForTwiceItsInterval()
     {
         var clock = new FakeTimeProvider();
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true }, clock);
@@ -323,7 +323,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Collect_WithWaitForMetricsExportOfAService_WaitsOnlyForThatServicesExports()
+    public async Task CollectingWhileWaitingForOneServicesExports_WaitsOnlyForThatService()
     {
         await using var receiver = OtlpReceiver.Start(
             new OtlpReceiverOptions { WaitForMetricsExport = true, ServiceName = "api" });
@@ -340,7 +340,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Collect_WithWaitForMetricsExport_EndsWhenCancelled()
+    public async Task CancellingWhileWaitingForMetricsExports_EndsTheWait()
     {
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
@@ -352,7 +352,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task Collect_WithWaitForMetricsExport_FailsAtTheDeadlineWhenNoExportArrivesBeforeTheBaseline()
+    public async Task WaitingForAMetricsExportThatNeverArrivesBeforeTheBaseline_FailsAtTheDeadline()
     {
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
@@ -369,7 +369,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task AMetricsExportThatNeverComes_FailsAtTheDeadline_NamingTheService()
+    public async Task MetricsExportThatNeverComes_FailsAtTheDeadlineNamingTheService()
     {
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
         var clock = new FakeTimeProvider();
@@ -401,7 +401,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task AStepWithoutExpectMetric_DoesNotWaitForAMetricsExport()
+    public async Task StepWithoutAMetricExpectation_DoesNotWaitForAMetricsExport()
     {
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
@@ -423,7 +423,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task ExpectMetric_WithWaitForMetricsExport_ChecksOnceAfterTheExport()
+    public async Task ExpectingAMetricWhileWaitingForMetricsExports_ChecksOnceAfterTheExport()
     {
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
@@ -443,7 +443,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task ExpectMetric_OverOtlp_PassesWhenTheMeasurementArrivesAfterACheck()
+    public async Task ExpectingAMetricOverOtlp_PassesWhenTheMeasurementArrivesAfterACheck()
     {
         await using var receiver = OtlpReceiver.Start();
         var checking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -462,7 +462,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task ExpectTrace_OnAnOtlpReceiver_StillWaitsForAMatch()
+    public async Task ExpectingATraceOverOtlp_WaitsForAMatch()
     {
         await using var receiver = OtlpReceiver.Start();
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
@@ -483,7 +483,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task CancellingThen_WhileTheBaselineWaitsForAMetricsExport_EndsWithOperationCanceledException()
+    public async Task CancellingWhileTheBaselineWaitsForAMetricsExport_EndsWithOperationCanceledException()
     {
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
         await using var api = For(() => Task.FromResult(new Uri("http://localhost"))).Telemetry(receiver);
@@ -496,7 +496,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task ExpectMetric_OverOtlp_SumsDeltasAndSubtractsTheCumulativeBaseline()
+    public async Task ExpectingAMetricOverOtlp_SumsDeltasAndSubtractsTheCumulativeBaseline()
     {
         await using var receiver = OtlpReceiver.Start();
         await using var api = For(() => Task.FromResult(new Uri("http://localhost"))).Telemetry(receiver);
@@ -521,7 +521,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task ExpectTrace_OverOtlp_SeesTheSpansOfTheStepsTrace()
+    public async Task ExpectingATraceOverOtlp_SeesTheSpansOfTheStepsTrace()
     {
         await using var receiver = OtlpReceiver.Start();
         await using var api = For(() => Task.FromResult(new Uri("http://localhost"))).Telemetry(receiver);
@@ -541,7 +541,7 @@ public class OtlpReceiverTests
     }
 
     [Fact]
-    public async Task ExpectTrace_WhenNoExportArrivesBeforeTheDeadline_FailsSayingNoMatchingSpansWereReceived()
+    public async Task ExpectingATraceWhenNoExportArrives_FailsAtTheDeadlineSayingNoSpansMatched()
     {
         await using var receiver = OtlpReceiver.Start();
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))

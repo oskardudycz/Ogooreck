@@ -17,7 +17,7 @@ let socksAdded cartId now =
           AddedAt = now }
 
 [<Property>]
-let ``adding a product adds it at its current price`` cartId now =
+let ``adding a product, adds it at its current price`` cartId now =
     spec
         .Given()
         .When(
@@ -31,7 +31,7 @@ let ``adding a product adds it at its current price`` cartId now =
     |> ignore
 
 [<Property>]
-let ``confirming a cart confirms it`` cartId now =
+let ``confirming a cart with a product, confirms it`` cartId now =
     spec
         .Given(socksAdded cartId now)
         .When(ConfirmCart { CartId = cartId; Now = now })
@@ -39,7 +39,7 @@ let ``confirming a cart confirms it`` cartId now =
     |> ignore
 
 [<Property>]
-let ``adding a product to a confirmed cart is rejected`` cartId now =
+let ``adding a product to a confirmed cart, is rejected`` cartId now =
     spec
         .Given(
             socksAdded cartId now,

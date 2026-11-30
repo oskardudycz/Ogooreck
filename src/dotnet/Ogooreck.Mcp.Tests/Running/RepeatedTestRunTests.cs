@@ -10,7 +10,7 @@ namespace Ogooreck.Mcp.Tests.Running;
 public class RepeatedTestRunTests(McpServer server): IClassFixture<McpServer>
 {
     [Fact]
-    public async Task TestRun_Repeated_StopsAtTheFirstRunWithAFailedTest()
+    public async Task RepeatingTests_StopsAtTheFirstRunWithAFailure()
     {
         var run = await server.TestRun(Fixture, repeat: 3);
 
@@ -21,7 +21,7 @@ public class RepeatedTestRunTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
-    public async Task TestRun_Repeated_RunsAgainWhileTheTestsPass()
+    public async Task RepeatingTests_RunsThemAgainWhileTheyPass()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~RespondsWithCreated"], repeat: 2);
 
@@ -32,7 +32,7 @@ public class RepeatedTestRunTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
-    public async Task TestRun_RepeatedFor_RunsAgainWhileTheTestsPassAndTimeIsLeft()
+    public async Task RepeatingTestsForAWhile_RunsThemAgainWhileTheyPassAndTimeIsLeft()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~RespondsWithCreated"], repeat: 2,
             repeatFor: 600);
@@ -41,7 +41,7 @@ public class RepeatedTestRunTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
-    public async Task TestRun_RepeatedFor_StopsOnceTheTimeHasPassed()
+    public async Task RepeatingTestsForAWhile_StopsOnceTheTimeHasPassed()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~RespondsWithCreated"], repeatFor: 0.05);
 
@@ -50,7 +50,7 @@ public class RepeatedTestRunTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
-    public async Task TestRun_RepeatedFor_StopsAtTheFirstRunWithAFailedTest()
+    public async Task RepeatingTestsForAWhile_StopsAtTheFirstRunWithAFailure()
     {
         var run = await server.TestRun(Fixture, repeatFor: 600);
 
@@ -59,7 +59,7 @@ public class RepeatedTestRunTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
-    public async Task TestRun_RepeatedUntil_StopsAtTheFirstFailureThatMatches()
+    public async Task RepeatingTestsUntilAFailure_StopsAtTheFirstOneThatMatches()
     {
         var run = await server.TestRun(Fixture, repeat: 3, repeatUntil: "RespondsWithOk");
 
@@ -67,7 +67,7 @@ public class RepeatedTestRunTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
-    public async Task TestRun_RepeatedUntil_RunsAgainAfterAFailureThatDoesNotMatch()
+    public async Task RepeatingTestsUntilAFailure_RunsAgainAfterOneThatDoesNotMatch()
     {
         var run = await server.TestRun(Fixture, repeat: 2, repeatUntil: "a failure that never happens");
 

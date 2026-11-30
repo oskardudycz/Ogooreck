@@ -9,7 +9,7 @@ namespace Ogooreck.Mcp.Tests.TestSpans;
 public class TestSpansTests(SharedRuns runs)
 {
     [Fact]
-    public async Task TestSpans_ShowTheRunOfTheTest_WithTheAppSpansOfItsRequestUnderTheStep()
+    public async Task ShowingATestsSpans_PutsTheAppsSpansOfARequestUnderItsStep()
     {
         var server = (await runs.Of(Fixture)).Server;
 
@@ -29,7 +29,7 @@ public class TestSpansTests(SharedRuns runs)
     }
 
     [Fact]
-    public async Task TestSpans_WithAFilename_WriteTheRunsToTheFileInsteadOfTheResponse()
+    public async Task ShowingATestsSpansIntoAFile_WritesThemThere()
     {
         var server = (await runs.Of(Fixture)).Server;
         var file = server.FileIn("test-spans.json");

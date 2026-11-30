@@ -158,6 +158,7 @@ Load the `ogooreck-tests` skill before you change a file in a `*.Tests` project 
 - Given builds all the state the When needs. An empty `Given()` is only for the initial state, never for a run that relies on an earlier run.
 - The test has one When, and it's a scenario the app allows.
 - Then checks exactly what the When caused.
+- The name follows the skill's `Scenario_Outcome` rule. In the sample tests, the reader knows the shop: `CheckingOutACheckedOutCart_IsAConflict`. In the library tests, the reader is a developer writing tests with Ogooreck: `ExpectingFewerMessagesThanTheAppPublished_FailsListingAllOfThem`.
 
 ## Verification
 

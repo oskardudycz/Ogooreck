@@ -99,7 +99,7 @@ Telemetry is an output too: when alerts, dashboards or an investigation need a s
 
 ### Rules
 
-1. Name the test after the business behavior, as the reader sees it: `CheckingOut_ShipsTheOrder`, `CheckingOut_WithAnOutdatedVersion_IsRejected`. Not after Ogooreck or the method it calls.
+1. Name the test `Scenario_Outcome`, in the words of its reader, so the scenario and the outcome stand apart. The scenario is the action, and the state it starts from when that matters: `CheckingOutACheckedOutCart`, or `AddingTheFirstProduct` for the initial state. The outcome is what the reader can observe, stated as a fact in the present tense: `IsAConflict`, `PlacesTheOrder`. Start with the action or the subject itself, without an article: `ConsumerFailure_FailsTheStep`, not `AConsumerFailure_FailsTheStep`. Leave out the method or API under test, test data such as product names or prices, and filler words such as "Should", "Test" and "When". For example: `CheckingOutACheckedOutCart_IsAConflict`, `CheckingOutWithAnOutdatedVersion_IsRejected`.
 2. Write each request once, as a step function in one class per module, and reuse it in Given and When.
 3. Give each test new ids (`Guid.NewGuid()`), so tests share one app and one database and run in parallel. Never rely on another test's data.
 4. Pass `TestContext.Current.CancellationToken` (xUnit v3) to `Then` and to each request.

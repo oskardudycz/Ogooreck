@@ -23,7 +23,7 @@ public class OrdersApiTests(ShopApi shop): IClassFixture<ShopApi>
             ], ct);
 
     [Fact]
-    public Task CheckingOutAndShipping_AppendsOrderShipped_CausedByOrderPlaced() =>
+    public Task CheckingOutAndShipping_AppendsOrderShippedCausedByOrderPlaced() =>
         shop.Given()
             .When(CheckOutAndShip(cartId))
             .Then([

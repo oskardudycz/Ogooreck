@@ -24,7 +24,7 @@ public class StuckRebalanceTests(KafkaBroker broker): IAsyncDisposable
     }
 
     [Fact]
-    public async Task AMemberThatDoesNotPoll_LeavesAnotherMemberOfTheGroupWithoutAnAssignment_FailingItsFirstStep()
+    public async Task GroupMemberThatDoesNotPoll_FailsAnotherMembersFirstStepForLackOfAnAssignment()
     {
         var stopped = new ConcurrentQueue<Activity>();
         using var listener = new ActivityListener

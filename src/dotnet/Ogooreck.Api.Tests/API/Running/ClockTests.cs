@@ -17,7 +17,7 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ExpectationThatNeverHolds_FailsAtTheDeadlineOfTheClock()
+    public async Task ExpectationThatNeverHolds_FailsAtTheClocksDeadline()
     {
         var recorded = new Recorded<Observed>();
         await using var spec = api.With(setup => setup.Clock(new PassingClock()).Deadline(OneMinute).Recording(recorded, observed => observed));
@@ -29,7 +29,7 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task CatchUpThatNeverEnds_FailsAtTheDeadlineOfTheClock()
+    public async Task CatchUpThatNeverEnds_FailsAtTheClocksDeadline()
     {
         await using var spec = api.With(setup => setup
             .Clock(new PassingClock())
@@ -44,7 +44,7 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task EventuallyThatNeverHolds_FailsAtTheDeadlineOfTheClock()
+    public async Task ReadingEventuallyWhatNeverHolds_FailsAtTheClocksDeadline()
     {
         var clock = new PassingClock();
         await using var spec = api.With(setup => setup.Clock(clock).Deadline(OneMinute));
@@ -62,7 +62,7 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task TelemetrySourceThatNeverFinishesCollecting_FailsAtTheDeadlineOfTheClock()
+    public async Task TelemetrySourceThatNeverFinishesCollecting_FailsAtTheClocksDeadline()
     {
         await using var telemetry = new NeverCollecting();
         await using var spec = api.With(setup => setup.Clock(new PassingClock()).Deadline(OneMinute).Telemetry(telemetry));
@@ -75,7 +75,7 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task Plugin_ReadsTheClockOfTheSpecification()
+    public async Task PluginReadingTheClock_GetsTheSpecificationsClock()
     {
         var clock = new PassingClock();
         var plugin = new ClockReadingPlugin();
@@ -87,7 +87,7 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task PluginOfTheSharedApp_ReadsTheClockAndDeadlineOfTheVariantInItsCatchUp()
+    public async Task PluginOfASharedAppCatchingUpForAVariant_ReadsTheVariantsClockAndDeadline()
     {
         var clock = new PassingClock();
         var plugin = new CatchUpReadingPlugin();
@@ -101,7 +101,7 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task Plugin_ReadWhileAnotherSpecificationRuns_KeepsTheDeadlineOfItsOwnSpecification()
+    public async Task PluginReadingWhileAnotherSpecificationRuns_GetsItsOwnDeadline()
     {
         var plugin = new RegistrationKeepingPlugin();
         await using var own = api.With(setup => setup.Deadline(TimeSpan.FromSeconds(5)).Use(plugin));
@@ -118,7 +118,7 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
-    public async Task Plugin_ReadOutsideOfARun_HasTheDeadlineOfItsSpecification()
+    public async Task PluginReadingOutsideOfARun_GetsItsSpecificationsDeadline()
     {
         var plugin = new RegistrationKeepingPlugin();
         await using var spec = api.With(setup => setup.Deadline(TimeSpan.FromSeconds(5)).Use(plugin));

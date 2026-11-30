@@ -8,7 +8,7 @@ public class FrameworkIndependenceTests
     private static readonly string[] TestFrameworks = ["xunit", "nunit", "mstest", "tunit"];
 
     [Fact]
-    public void OgooreckAssembly_ReferencesNoTestFrameworkAssembly()
+    public void BuildingOgooreck_ReferencesNoTestFrameworkAssembly()
     {
         var referenced = typeof(ApiSpecification).Assembly.GetReferencedAssemblies()
             .Select(assembly => assembly.Name!);
@@ -18,7 +18,7 @@ public class FrameworkIndependenceTests
     }
 
     [Fact]
-    public void OgooreckProject_ListsNoTestFrameworkPackageReference()
+    public void BuildingOgooreck_ListsNoTestFrameworkPackage()
     {
         var project = Path.Combine(SolutionDirectory(), "Ogooreck", "Ogooreck.csproj");
 

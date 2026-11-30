@@ -49,7 +49,7 @@ public class ShoppingCartTests
             .Then(new ProductAdded(cartId, "socks", 7.5m, now));
 
     [Fact]
-    public void RemovingAProduct_RemovesIt() =>
+    public void RemovingOneOfTwoProducts_RemovesIt() =>
         Spec.Given(
                 new ProductAdded(cartId, "socks", 7.5m, now),
                 new ProductAdded(cartId, "shoes", 49.9m, now))
@@ -57,7 +57,7 @@ public class ShoppingCartTests
             .Then(new ProductRemoved(cartId, "socks", now));
 
     [Fact]
-    public void ConfirmingACart_ConfirmsIt() =>
+    public void ConfirmingACartWithAProduct_ConfirmsIt() =>
         Spec.Given(new ProductAdded(cartId, "socks", 7.5m, now))
             .When(new ConfirmCart(cartId, now))
             .Then(new CartConfirmed(cartId, now));
@@ -72,7 +72,7 @@ public class ShoppingCartTests
                 Assert.Equal("Cart is empty", exception.Message));
 
     [Fact]
-    public void AddingAProduct_ToAConfirmedCart_IsRejected() =>
+    public void AddingAProductToAConfirmedCart_IsRejected() =>
         Spec.Given(
                 new ProductAdded(cartId, "socks", 7.5m, now),
                 new CartConfirmed(cartId, now))
@@ -109,7 +109,7 @@ let socksAdded cartId now =
           AddedAt = now }
 
 [<Property>]
-let ``adding a product adds it at its current price`` cartId now =
+let ``adding a product, adds it at its current price`` cartId now =
     spec
         .Given()
         .When(
@@ -123,7 +123,7 @@ let ``adding a product adds it at its current price`` cartId now =
     |> ignore
 
 [<Property>]
-let ``confirming a cart confirms it`` cartId now =
+let ``confirming a cart with a product, confirms it`` cartId now =
     spec
         .Given(socksAdded cartId now)
         .When(ConfirmCart { CartId = cartId; Now = now })
@@ -131,7 +131,7 @@ let ``confirming a cart confirms it`` cartId now =
     |> ignore
 
 [<Property>]
-let ``adding a product to a confirmed cart is rejected`` cartId now =
+let ``adding a product to a confirmed cart, is rejected`` cartId now =
     spec
         .Given(
             socksAdded cartId now,
@@ -184,7 +184,7 @@ public class ShoppingCartTests
             .Then(new ProductAdded(cartId, "socks", 7.5m, now));
 
     [Fact]
-    public void ConfirmingACart_ConfirmsIt() =>
+    public void ConfirmingACartWithAProduct_ConfirmsIt() =>
         Spec.Given(new ProductAdded(cartId, "socks", 7.5m, now))
             .When(cart => Handle(new ConfirmCart(cartId, now), cart))
             .Then(new CartConfirmed(cartId, now));
@@ -226,7 +226,7 @@ public class ShoppingCartTests
             });
 
     [Fact]
-    public void ConfirmingACart_ConfirmsIt()
+    public void ConfirmingACartWithAProduct_ConfirmsIt()
     {
         var cartWithSocks = ShoppingCart.Empty(cartId) with
         {
@@ -277,7 +277,7 @@ public class ShoppingCartTests
             .Then(new ProductAdded(cartId, "socks", 7.5m, now));
 
     [Fact]
-    public void ConfirmingACart_ConfirmsIt() =>
+    public void ConfirmingACartWithAProduct_ConfirmsIt() =>
         Spec.Given(new ProductAdded(cartId, "socks", 7.5m, now))
             .When(cart => cart.Confirm(now))
             .Then(new CartConfirmed(cartId, now));
@@ -329,7 +329,7 @@ public class ShoppingCartTests
             });
 
     [Fact]
-    public void ConfirmingACart_ConfirmsIt()
+    public void ConfirmingACartWithAProduct_ConfirmsIt()
     {
         var cartWithSocks = ShoppingCart.Create(cartId);
         cartWithSocks.AddProduct("socks", 7.5m);

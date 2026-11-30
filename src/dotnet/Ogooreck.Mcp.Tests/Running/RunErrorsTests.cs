@@ -7,7 +7,7 @@ namespace Ogooreck.Mcp.Tests.Running;
 public class RunErrorsTests(McpServer server): IClassFixture<McpServer>
 {
     [Fact]
-    public async Task TestRun_WithACleanupThatFailsAfterThePassingTests_IsFailed_WithTheRunError()
+    public async Task RunningTestsWhoseCleanupFails_FailsWithTheRunError()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~CleanupTests", "--", "xUnit.Explicit=on"]);
 
@@ -18,7 +18,7 @@ public class RunErrorsTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
-    public async Task TestRun_InWhichNoTestRan_IsFailed_SayingSo()
+    public async Task RunningNoTests_FailsSayingSo()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~NoSuchTest"]);
 

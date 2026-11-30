@@ -91,7 +91,7 @@ public class WolverinePluginTests
     }
 
     [Fact]
-    public async Task PublishStep_WithAMessagePublisherRegisteredInTheApp_PublishesThroughIt_AndStillRecords()
+    public async Task PublishingWithTheAppsOwnMessagePublisher_PublishesThroughItAndStillRecords()
     {
         var orderId = Guid.NewGuid();
         var published = new List<PublishRequest>();
@@ -118,7 +118,7 @@ public class WolverinePluginTests
     }
 
     [Fact]
-    public async Task wolverinePluginAndAUserClockPlugin_compose_cartExpiresAfterTheClockAdvances()
+    public async Task AdvancingAClockFromAnotherPlugin_ExpiresTheCart()
     {
         var clock = new FakeClock(ShopApi.Now);
         await using var spec = For<Program>().Use(Messaging.Wolverine).Use(clock);
@@ -133,7 +133,7 @@ public class WolverinePluginTests
     }
 
     [Fact]
-    public async Task userPlugin_registrationCalls_behaveLikeDirectConfigurationCalls()
+    public async Task ConfiguringThroughAPlugin_WorksLikeConfiguringDirectly()
     {
         var plugin = new TimeAndRecordingPlugin();
         var orderId = Guid.NewGuid();
@@ -159,7 +159,7 @@ public class WolverinePluginTests
     }
 
     [Fact]
-    public async Task appServices_afterTheHostStarted_isTheHostsProvider_andBeforeItThrows()
+    public async Task ReadingTheAppsServices_GivesTheHostsProviderOnlyOnceItStarted()
     {
         var probe = new AppServicesProbe();
         await using var spec = For<Program>().Use(probe);
@@ -173,7 +173,7 @@ public class WolverinePluginTests
     }
 
     [Fact]
-    public async Task decorate_withoutARegistration_failsTheHostStartNamingTheType()
+    public async Task DecoratingAServiceThatIsNotRegistered_FailsTheHostStartNamingIt()
     {
         await using var spec = For<Program>().Use(new UndecoratedServicePlugin());
 
@@ -186,7 +186,7 @@ public class WolverinePluginTests
     }
 
     [Fact]
-    public async Task useOfAPluginMadeFromAnother_replacesIt_recordingOnce()
+    public async Task UsingAPluginMadeFromAnother_ReplacesItAndRecordsOnce()
     {
         var plain = new WolverinePlugin();
         await using var spec = For<Program>().Use(plain).Use(plain.MessageTypes(typeof(OrderPlaced)));
@@ -197,7 +197,7 @@ public class WolverinePluginTests
     }
 
     [Fact]
-    public async Task wolverinePluginWithoutOptions_recordsEveryMessageTheAppPublishes()
+    public async Task UsingThePluginWithoutOptions_RecordsEveryMessageTheAppPublishes()
     {
         var plain = new WolverinePlugin();
         await using var spec = For<Program>().Use(plain).Use(new FakeClock(ShopApi.Now));
@@ -211,7 +211,7 @@ public class WolverinePluginTests
     }
 
     [Fact]
-    public async Task envelopeWithoutAConversationId_hasNoCausationId_soExpectCausationNamesIt()
+    public async Task ExpectingCausationOfAMessageWithoutAConversationId_FailsNamingIt()
     {
         await using var spec = For<Program>().Use(Messaging.Wolverine);
 
@@ -230,7 +230,7 @@ public class WolverinePluginTests
     }
 
     [Fact]
-    public async Task messageReader_customRead_replacesTheReader()
+    public async Task ReadingMessagesWithACustomReader_ReplacesTheDefaultOne()
     {
         var reading = new ReadingPlugin();
         var custom = new ReadingPlugin(raw => new Observed(new OrderPlaced(cartId), raw.Headers["traceparent"]));

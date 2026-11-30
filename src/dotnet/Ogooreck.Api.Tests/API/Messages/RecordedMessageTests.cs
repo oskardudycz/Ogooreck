@@ -15,7 +15,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_MatchesASubsequenceWithGapsBetweenMessages()
+    public async Task ExpectingSomeOfTheMessagesWithoutCatchUp_MatchesThemWithGapsBetween()
     {
         await using var spec = recorded.Spec();
 
@@ -25,7 +25,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_WaitsForAMessageThatArrivesLater()
+    public async Task ExpectingAMessageThatArrivesLaterWithoutCatchUp_WaitsForIt()
     {
         await using var spec = recorded.Spec();
         await spec.Given()
@@ -34,7 +34,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_WithAClockThatNeverMoves_PassesWhenTheMessageArrives()
+    public async Task ExpectingAMessageWithAClockThatNeverMoves_PassesOnceItArrives()
     {
         await using var spec = api.With(setup => setup.Clock(new FakeTimeProvider()).Recording(recorded.Items, recorded.Read));
 
@@ -44,7 +44,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_FailsAtTheDeadline_WhenTheOrderDiffers()
+    public async Task ExpectingMessagesInAnotherOrderWithoutCatchUp_FailsAtTheDeadline()
     {
         await using var spec = recorded.Spec(deadline: TimeSpan.FromSeconds(2));
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
@@ -59,7 +59,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_WhenNothingWasPublished_FailsAtTheDeadlineListingNone()
+    public async Task ExpectingAMessageWhenNoneWasPublishedWithoutCatchUp_FailsAtTheDeadlineListingNone()
     {
         await using var spec = recorded.Spec(deadline: TimeSpan.FromSeconds(2));
 
@@ -71,7 +71,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_IgnoresMessagesWithAnotherTraceId()
+    public async Task ExpectingMessagesWithoutCatchUp_LeavesOutMessagesWithAnotherTraceId()
     {
         await using var spec = recorded.Spec(deadline: TimeSpan.FromSeconds(2));
         var foreign = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
@@ -82,7 +82,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_WhenCancelled_EndsWithOperationCanceledExceptionNamingTheWait()
+    public async Task CancellingWhileWaitingForMessages_EndsWithOperationCanceledExceptionNamingTheWait()
     {
         await using var spec = recorded.Spec();
         using var cancelling = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -94,7 +94,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectPublished_OnARecorderThatIsNotRegistered_FailsSayingSo()
+    public async Task ExpectingMessagesInARecorderThatIsNotRegistered_FailsSayingSo()
     {
         await using var spec = recorded.Spec();
 
@@ -105,7 +105,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectAppended_PassesWhenTheWhenStepAppendedTheEvents()
+    public async Task ExpectingTheEventsTheWhenStepAppended_Passes()
     {
         await using var spec = recorded.AppendingSpec(withCatchUp: true);
 
@@ -115,7 +115,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectAppended_WithADifferentEvent_FailsListingAppendedEventsNumbered()
+    public async Task ExpectingAnotherEvent_FailsListingTheAppendedEventsNumbered()
     {
         await using var spec = recorded.AppendingSpec(withCatchUp: true);
 
@@ -129,7 +129,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectAppended_WithMoreEventsThanAppended_CountsTheExpectedEventsInThePlural()
+    public async Task ExpectingMoreEventsThanTheAppAppended_CountsThemInThePlural()
     {
         await using var spec = recorded.AppendingSpec(withCatchUp: true);
 
@@ -142,7 +142,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectAppended_WithAnotherEventTypeInTheSamePlace_FailsNamingBothEventTypes()
+    public async Task ExpectingAnotherEventTypeInTheSamePlace_FailsNamingBothTypes()
     {
         await using var spec = recorded.AppendingSpec(withCatchUp: true);
 
@@ -155,7 +155,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectNothingAppended_PassesWhenTheWhenStepAppendedNothing()
+    public async Task ExpectingNothingAppendedWhenNothingWas_Passes()
     {
         await using var spec = recorded.AppendingSpec(withCatchUp: true);
 
@@ -163,7 +163,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectNothingAppended_WhenAnEventWasAppended_FailsListingIt()
+    public async Task ExpectingNothingAppendedWhenAnEventWas_FailsListingIt()
     {
         await using var spec = recorded.AppendingSpec(withCatchUp: true);
 
@@ -177,7 +177,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectNothingAppended_WithoutCatchUp_FailsAtOnceSayingItNeedsACatchUpFunction()
+    public async Task ExpectingNothingAppendedWithoutACatchUp_FailsAtOnceSayingItNeedsOne()
     {
         await using var spec = recorded.AppendingSpec();
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
@@ -187,7 +187,7 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
-    public async Task ExpectAppended_IgnoresEventsAppendedByAGivenStep()
+    public async Task ExpectingEventsAfterAGivenStepAppendedSome_LeavesTheGivenStepsEventsOut()
     {
         await using var spec = recorded.AppendingSpec(withCatchUp: true);
 

@@ -11,7 +11,7 @@ public class AppServicesTests
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task PluginReadingAppServicesBeforeTheFirstStep_FailsSayingWhereToReadThem()
+    public async Task PluginReadingTheAppsServicesBeforeTheFirstStep_FailsSayingWhereToReadThem()
     {
         await using var api = new ApiSpecification<Program>();
 
@@ -21,7 +21,7 @@ public class AppServicesTests
     }
 
     [Fact]
-    public async Task PluginReadingAppServicesInItsCatchUp_GetsTheRunningAppsServices()
+    public async Task PluginReadingTheAppsServicesInItsCatchUp_GetsTheRunningAppsServices()
     {
         var readByRoot = new List<IServiceProvider>();
         var readByVariant = new List<IServiceProvider>();

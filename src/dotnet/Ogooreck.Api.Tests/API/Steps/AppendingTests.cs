@@ -9,7 +9,7 @@ public class AppendingTests
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task With_InheritsTheAppendFunctionAndCanReplaceItForTheVariantOnly()
+    public async Task AppendingInAVariant_UsesTheAppsFunctionUnlessTheVariantReplacesIt()
     {
         var appended = new List<string>();
         await using var api = For<Program>().AppendingToStream((_, _) =>
@@ -32,7 +32,7 @@ public class AppendingTests
     }
 
     [Fact]
-    public async Task WithNewApp_KeepsTheAppendFunction()
+    public async Task AppendingInANewApp_KeepsTheAppendFunction()
     {
         var appended = new List<object>();
         await using var api = For<Program>().AppendingToStream((request, _) =>

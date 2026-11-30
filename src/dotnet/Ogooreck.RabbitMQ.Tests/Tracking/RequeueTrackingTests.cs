@@ -18,7 +18,7 @@ public class RequeueTrackingTests(RabbitMQBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task NackOfSeveralDeliveriesWithRequeue_CountsEachOfThemPending()
+    public async Task NackingSeveralDeliveriesWithRequeue_CountsEachPending()
     {
         var clock = new FakeTimeProvider();
         var deadline = TimeSpan.FromSeconds(2);
@@ -38,7 +38,7 @@ public class RequeueTrackingTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task FailedNackWithRequeue_LeavesNoRequeuePending()
+    public async Task NackWithRequeueThatFails_LeavesNoRequeuePending()
     {
         await using var shop = new RabbitMQApi(broker, AppSettings.Own());
 

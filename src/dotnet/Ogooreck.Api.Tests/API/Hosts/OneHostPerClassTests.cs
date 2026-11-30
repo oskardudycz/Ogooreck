@@ -12,10 +12,10 @@ public class OneHostPerClassTests(ApiSpecification<Program> api): IClassFixture<
     private static readonly ConcurrentBag<string> HostInstances = [];
 
     [Fact]
-    public Task GetCartAfterAddingProduct_ReturnsTheProduct() => GetCartAfterAddingProduct_UsesTheClassHost();
+    public Task ViewingACartWithAProduct_ShowsIt() => GetCartAfterAddingProduct_UsesTheClassHost();
 
     [Fact]
-    public Task GetCartAfterAddingProduct_ReturnsTheProduct_WithTheSameHost() =>
+    public Task ViewingACartWithAProductInTheSameClass_UsesTheSameHost() =>
         GetCartAfterAddingProduct_UsesTheClassHost();
 
     private async Task GetCartAfterAddingProduct_UsesTheClassHost()

@@ -9,7 +9,7 @@ namespace Ogooreck.Wolverine.Tests.API.Hosts;
 public class FirstClassSharingAppApiTests(AppApi api): IClassFixture<AppApi>
 {
     [Fact]
-    public async Task TwoTestClasses_ShareTheRecordingConfiguredInAppApi()
+    public async Task AddingAProductFromOneOfTwoTestClasses_RecordsThroughTheSharedConfiguration()
     {
         var cartId = Guid.NewGuid();
 

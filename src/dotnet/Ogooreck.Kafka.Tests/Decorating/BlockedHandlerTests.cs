@@ -15,7 +15,7 @@ public class BlockedHandlerTests(KafkaBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task BlockedHandler_FailsCatchUpAtTheDeadline_NamingTopicPartitionPositionAndEndOffset()
+    public async Task BlockedHandler_FailsTheCatchUpAtTheDeadlineNamingTopicPartitionPositionAndEndOffset()
     {
         var app = AppSettings.Own(await broker.NewTopic());
         await using (var warmUp = new KafkaApi(broker, app, Messaging.Kafka))

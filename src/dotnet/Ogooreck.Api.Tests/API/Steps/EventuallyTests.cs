@@ -14,7 +14,7 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Eventually_ResendsTheRequestUntilTheReadModelShowsTheChange()
+    public async Task ReadingEventually_ResendsUntilTheReadModelShowsTheChange()
     {
         var attempts = 0;
 
@@ -27,7 +27,7 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     }
 
     [Fact]
-    public async Task Eventually_StillFailingAtTheDeadline_SaysHowManyAttemptsAndTheLastResponse()
+    public async Task ReadingEventuallyPastTheDeadline_FailsWithTheAttemptsAndTheLastResponse()
     {
         await using var spec = api.With(setup => setup.Deadline(TimeSpan.FromMilliseconds(200)));
 
@@ -38,7 +38,7 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     }
 
     [Fact]
-    public async Task Eventually_OfAnAction_IsAnArgumentError()
+    public async Task UsingEventuallyOnAnAction_IsAnArgumentError()
     {
         var error = Assert.Throws<ArgumentException>(() => Eventually(Action(_ => Task.CompletedTask)));
 
@@ -46,7 +46,7 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     }
 
     [Fact]
-    public async Task Eventually_InGiven_FailsSayingItBelongsInWhen()
+    public async Task UsingEventuallyInGiven_FailsSayingItBelongsInWhen()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(Eventually(GetCart(cartId))).When(GetCart(cartId)).Then([ExpectResponse(NotFound)], ct));
@@ -55,7 +55,7 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     }
 
     [Fact]
-    public async Task Eventually_WithOnlyMessageExpectations_SendsOnce()
+    public async Task ReadingEventuallyWithOnlyMessageExpectations_SendsOnce()
     {
         var attempts = 0;
         var published = new Recorded<Observed>();
@@ -69,7 +69,7 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     }
 
     [Fact]
-    public async Task Publish_WithoutAPublishFunction_FailsSayingHowToConfigureIt()
+    public async Task PublishingWithoutAPublishFunction_FailsSayingHowToConfigureIt()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given().When(Publish(new OrderPlaced(cartId))).Then([], ct));
@@ -78,7 +78,7 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     }
 
     [Fact]
-    public async Task Eventually_CancelledWhenTheResponseArrives_StopsBeforeCheckingTheResponse()
+    public async Task CancellingAsTheEventualResponseArrives_StopsBeforeCheckingIt()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var responseChecked = false;
@@ -103,7 +103,7 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     }
 
     [Fact]
-    public async Task Eventually_CancelledWhenAMismatchedResponseArrives_ReportsOnlyCancellation()
+    public async Task CancellingAsAMismatchedEventualResponseArrives_ReportsOnlyTheCancellation()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var cancelledRequest = Request(async client =>
@@ -123,7 +123,7 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     }
 
     [Fact]
-    public async Task Then_CancelledWhileCatchingUp_SaysItWasWaitingForCatchUp()
+    public async Task CancellingWhileCatchingUp_SaysItWasWaitingForTheCatchUp()
     {
         using var cancellation = new CancellationTokenSource();
         await using var spec = api.With(setup => setup.CatchUp(token => Task.Delay(Timeout.Infinite, token)));

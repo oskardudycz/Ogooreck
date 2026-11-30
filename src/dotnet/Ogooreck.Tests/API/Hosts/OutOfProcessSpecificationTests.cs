@@ -20,7 +20,7 @@ public class OutOfProcessSpecificationTests
         JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.Clone();
 
     [Fact]
-    public async Task AddressFunction_RunsOnceOnTheFirstStep_AndRequestsGoToThatAddress()
+    public async Task PointingAtAnAddressFunction_CallsItOnceAndSendsRequestsThere()
     {
         await using var server = EchoServer.Start();
         var calls = 0;
@@ -40,7 +40,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task EveryRequestToAnOutOfProcessHost_CarriesAUniqueTraceparentPerStep()
+    public async Task SendingARequestInEachOfTwoSteps_GivesEachStepItsOwnTraceparent()
     {
         await using var server = EchoServer.Start();
         await using var api = For(() => Task.FromResult(server.Address));
@@ -57,7 +57,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task HandlerFactory_IsUsedForRequests_AndTheTraceparentIsStillSet()
+    public async Task SendingThroughYourOwnHandler_StillSetsTheTraceparent()
     {
         await using var server = EchoServer.Start();
         var handler = new CountingHandler { InnerHandler = new SocketsHttpHandler() };
@@ -86,7 +86,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task SubclassPassingTheAddressToTheBaseConstructor_BehavesLikeFor()
+    public async Task SubclassPassingTheAddressToItsBase_SendsRequestsThere()
     {
         await using var server = EchoServer.Start();
         await using var api = new AddressApi(server.Address);
@@ -95,7 +95,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task SubclassPassingTheAddressAndAHandlerToTheBaseConstructor_UsesTheHandler()
+    public async Task SubclassPassingAHandlerToItsBase_SendsThroughIt()
     {
         await using var server = EchoServer.Start();
         var handler = new CountingHandler { InnerHandler = new SocketsHttpHandler() };
@@ -107,7 +107,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task SubclassCallingHost_BehavesLikeFor()
+    public async Task SubclassNamingTheHost_SendsRequestsToIt()
     {
         await using var server = EchoServer.Start();
         await using var api = new HostCallingApi(server.Address);
@@ -116,7 +116,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task HostCalledWithAHandler_UsesTheHandler()
+    public async Task NamingTheHostWithAHandler_SendsThroughIt()
     {
         await using var server = EchoServer.Start();
         var handler = new CountingHandler { InnerHandler = new SocketsHttpHandler() };
@@ -128,7 +128,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task HostCalledTwice_ReplacesTheFirstAddress()
+    public async Task NamingTheHostTwice_SendsToTheSecondAddress()
     {
         await using var first = EchoServer.Start();
         await using var second = EchoServer.Start();
@@ -150,7 +150,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task SubclassWithoutAHost_FailsOnTheFirstStepSayingAHostIsRequired()
+    public async Task SubclassWithoutAHost_FailsTheFirstStepSayingItNeedsOne()
     {
         await using var api = new HostlessApi();
 
@@ -177,7 +177,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task ConfigurationAfterTheFirstStep_Throws()
+    public async Task ConfiguringAfterTheFirstStep_Fails()
     {
         await using var server = EchoServer.Start();
         await using var api = For(() => Task.FromResult(server.Address));
@@ -218,7 +218,7 @@ public class OutOfProcessSpecificationTests
 
     [Theory]
     [MemberData(nameof(AppendingOverloads))]
-    public async Task Appending_RegistersTheRecorderOfAppendedEvents(string overload)
+    public async Task AppendingThroughAPlugin_RegistersItsRecorderOfEvents(string overload)
     {
         await using var server = EchoServer.Start();
         var appended = new Recorded<string>();
@@ -238,7 +238,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task Defaults_UseWebJsonAndTelemetryOff()
+    public async Task RunningWithTheDefaults_UsesWebJsonAndNoTelemetry()
     {
         await using var server = EchoServer.Start();
         await using var api = For(() => Task.FromResult(server.Address));
@@ -251,7 +251,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task ConfiguredDeadlineAndJson_AreUsedByTheNonGenericSpecification()
+    public async Task SettingTheDeadlineAndJson_AppliesThemToTheSpecification()
     {
         await using var server = EchoServer.Start();
         await using var api = For(() => Task.FromResult(server.Address))
@@ -271,7 +271,7 @@ public class OutOfProcessSpecificationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Dispose_StopsTheHandler_AndLeavesAPassedInOtlpReceiverRunning(bool asynchronous)
+    public async Task DisposingTheSpecification_StopsTheHandlerAndLeavesAPassedInReceiverRunning(bool asynchronous)
     {
         await using var server = EchoServer.Start();
         await using var receiver = OtlpReceiver.Start();
@@ -293,7 +293,7 @@ public class OutOfProcessSpecificationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Dispose_LeavesAPassedInInProcessSourceListening(bool asynchronous)
+    public async Task DisposingTheSpecification_LeavesAPassedInSourceListening(bool asynchronous)
     {
         await using var server = EchoServer.Start();
         using var activities = new System.Diagnostics.ActivitySource($"test-{Guid.NewGuid()}");
@@ -313,7 +313,7 @@ public class OutOfProcessSpecificationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Dispose_BeforeTheFirstStep_LeavesAPassedInOtlpReceiverRunningWithoutStartingTheHost(bool asynchronous)
+    public async Task DisposingBeforeTheFirstStep_LeavesAPassedInReceiverRunningWithoutStartingTheHost(bool asynchronous)
     {
         await using var receiver = OtlpReceiver.Start();
         var starts = 0;
@@ -334,7 +334,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task OneOtlpReceiver_CanBeSharedBySpecifications_ThatAreDisposedOneAfterAnother()
+    public async Task SharingOneReceiverBetweenSpecificationsDisposedInTurn_KeepsItWorking()
     {
         await using var server = EchoServer.Start();
         await using var receiver = OtlpReceiver.Start();
@@ -348,7 +348,7 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
-    public async Task Collect_OfACustomSourceThatRunsPastTheDeadline_FailsWithoutMentioningWaitForMetricsExport()
+    public async Task CustomSourceCollectingPastTheDeadline_FailsWithoutMentioningMetricsExports()
     {
         await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
             .Telemetry(new NeverCollectingSource())

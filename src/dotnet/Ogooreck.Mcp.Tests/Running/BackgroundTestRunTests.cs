@@ -11,7 +11,7 @@ namespace Ogooreck.Mcp.Tests.Running;
 public class BackgroundTestRunTests(McpServer server): IClassFixture<McpServer>
 {
     [Fact]
-    public async Task TestRun_AsATask_RunsInTheBackground_AndReturnsTheRunWhenItEnds()
+    public async Task RunningTestsAsATask_RunsInTheBackgroundAndReturnsTheRunWhenItEnds()
     {
         var call = new CallToolRequestParams
         {

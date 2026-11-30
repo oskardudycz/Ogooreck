@@ -14,17 +14,17 @@ public class EquivalenceTests
         Assert.Throws<AssertionException>(() => AssertEquivalent(actual, expected)).Message;
 
     [Fact]
-    public void Equivalent_FailsWhenAnObjectIsComparedWithANonGenericDictionary() =>
+    public void ComparingAnObjectWithANonGenericDictionary_Fails() =>
         Assert.Contains("expected <System.Collections.Hashtable>",
             FailureOf<object>(new object(), new Hashtable { ["a"] = 1 }));
 
     [Fact]
-    public void Equivalent_FailsWhenNonGenericDictionariesHaveDifferentCounts() =>
+    public void ComparingNonGenericDictionariesOfOtherSizes_Fails() =>
         Assert.Contains("$: expected 2 items, but found 1",
             FailureOf<object>(new Hashtable { ["a"] = 1 }, new Hashtable { ["a"] = 1, ["b"] = 2 }));
 
     [Fact]
-    public void Equivalent_FailsWhenANonGenericDictionaryValueDiffers() =>
+    public void ComparingNonGenericDictionariesWithAnotherValue_Fails() =>
         Assert.Contains("$[a]: expected <2>, but found <1>",
             FailureOf<object>(new Hashtable { ["a"] = 1 }, new Hashtable { ["a"] = 2 }));
 
@@ -38,7 +38,7 @@ public class EquivalenceTests
     }
 
     [Fact]
-    public void Equivalent_FailsForACollectionWithMoreThanOneElementType() =>
+    public void ComparingAListOfMixedItemTypes_Fails() =>
         Assert.Contains("expected collection has ambiguous element types",
             FailureOf<object>(new Mixed(), new Mixed()));
 
@@ -50,32 +50,32 @@ public class EquivalenceTests
     }
 
     [Fact]
-    public void Equivalent_FailsForACollectionOfObjectsWithoutMembers() =>
+    public void ComparingAListOfObjectsWithoutMembers_Fails() =>
         Assert.Contains("$[0]: no members were found for comparison",
             FailureOf<Empty[]>([new Empty()], [new Empty()]));
 
     [Fact]
-    public void Equivalent_PassesForAMemberWithoutMembersBelowACollectionItem() =>
+    public void ComparingAMemberWithoutMembersBelowAListItem_Passes() =>
         AssertEquivalent<Holder[]>([new Holder()], [new Holder()]);
 
     [Fact]
-    public void Equivalent_PassesForACollectionNestedInACollectionOfObjectsWithoutMembers() =>
+    public void ComparingAListNestedInAListOfObjectsWithoutMembers_Passes() =>
         AssertEquivalent<Empty[][]>([[new Empty()]], [[new Empty()]]);
 
     [Fact]
-    public void Equivalent_FailsWhenKeyValuePairsHaveAnotherKeyType() =>
+    public void ComparingKeyValuePairsWithAnotherKeyType_Fails() =>
         Assert.Contains("expected <System.Collections.Generic.Dictionary",
             FailureOf<object>(
                 new List<KeyValuePair<int, int>> { new(1, 1) },
                 new Dictionary<string, int> { ["1"] = 1 }));
 
     [Fact]
-    public void Equivalent_FailsWhenASequenceIsComparedWithADictionary() =>
+    public void ComparingAListWithADictionary_Fails() =>
         Assert.Contains("expected <System.Collections.Generic.Dictionary",
             FailureOf<object>(new List<int> { 1 }, new Dictionary<string, int> { ["1"] = 1 }));
 
     [Fact]
-    public void Equivalent_FailsWhenASequenceOfGenericItemsIsComparedWithADictionary() =>
+    public void ComparingAListOfGenericItemsWithADictionary_Fails() =>
         Assert.Contains("expected <System.Collections.Generic.Dictionary",
             FailureOf<object>(new List<List<int>> { new() { 1 } }, new Dictionary<string, int> { ["1"] = 1 }));
 
@@ -86,7 +86,7 @@ public class EquivalenceTests
 
     [Theory]
     [MemberData(nameof(NumbersEqualToOne))]
-    public void Equivalent_TreatsNumbersOfAnyWidthWithTheSameValueAsEqual(object number)
+    public void ComparingNumbersOfDifferentWidthsWithTheSameValue_Passes(object number)
     {
         AssertEquivalent<object>(number, 1.0m);
         AssertEquivalent<object>(1.0m, number);
@@ -104,7 +104,7 @@ public class EquivalenceTests
     }
 
     [Fact]
-    public void Equivalent_UsesTheEqualsOfAGenericType() =>
+    public void ComparingAGenericTypeWithItsOwnEquals_UsesIt() =>
         AssertEquivalent(new CustomEquality<string>(1) { Detail = 1 }, new CustomEquality<string>(1) { Detail = 2 });
 
     private sealed class WithUnreadableProperties
@@ -124,6 +124,6 @@ public class EquivalenceTests
     }
 
     [Fact]
-    public void Equivalent_IgnoresPropertiesThatCannotBePubliclyRead() =>
+    public void ComparingObjectsWithPropertiesThatAreNotPubliclyReadable_IgnoresThem() =>
         AssertEquivalent(new WithUnreadableProperties { Id = 1 }, new WithUnreadableProperties { Id = 1 });
 }

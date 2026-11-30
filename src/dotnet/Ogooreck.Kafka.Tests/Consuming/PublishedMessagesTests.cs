@@ -20,7 +20,7 @@ public class PublishedMessagesTests(KafkaBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_PassesAsSoonAsTheExpectedMessageArrives_WhileALaterOneIsHeld()
+    public async Task ExpectingMessagesWithoutCatchUp_PassesOnceTheyArriveWhileALaterOneIsHeld()
     {
         var shop = broker.PublishOnly;
 
@@ -32,7 +32,7 @@ public class PublishedMessagesTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_MatchesASubsequenceWithGapsBetweenMessages()
+    public async Task ExpectingSomeOfTheMessagesWithoutCatchUp_MatchesThemWithGapsBetween()
     {
         var shop = broker.PublishOnly;
 
@@ -42,7 +42,7 @@ public class PublishedMessagesTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_FailsAtTheDeadline_WhenTheOrderDiffers()
+    public async Task ExpectingMessagesInAnotherOrderWithoutCatchUp_FailsAtTheDeadline()
     {
         var clock = new PassingLaterClock();
         await using var shop = broker.PublishOnly.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(2)));
@@ -60,7 +60,7 @@ public class PublishedMessagesTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_FailsAtTheDeadlineListingTheSeenMessages()
+    public async Task ExpectingAMessageThatNeverArrivesWithoutCatchUp_FailsAtTheDeadlineListingTheSeenOnes()
     {
         var clock = new PassingLaterClock();
         await using var shop = broker.PublishOnly.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(2)));
@@ -79,7 +79,7 @@ public class PublishedMessagesTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_WhenNothingWasPublished_FailsAtTheDeadlineListingNone()
+    public async Task ExpectingAMessageWhenNoneWasPublishedWithoutCatchUp_FailsAtTheDeadlineListingNone()
     {
         await using var shop = broker.PublishOnly.With(spec => spec.Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(2)));
 
@@ -92,7 +92,7 @@ public class PublishedMessagesTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_IgnoresAnotherTestsMessageOnTheSameTopic()
+    public async Task ExpectingMessagesWithoutCatchUp_LeavesOutAnotherTestsMessageOnTheSameTopic()
     {
         var testA = broker.PublishOnly;
         await using var testB = broker.PublishOnly.With(spec => spec.Clock(new PassingClock()).Deadline(TimeSpan.FromSeconds(2)));
@@ -110,7 +110,7 @@ public class PublishedMessagesTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task ExpectPublished_WithoutCatchUp_IgnoresMessagesWithAnotherTraceId()
+    public async Task ExpectingMessagesWithoutCatchUp_LeavesOutMessagesWithAnotherTraceId()
     {
         var clock = new PassingLaterClock();
         await using var shop = broker.PublishOnly.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(2)));
@@ -130,7 +130,7 @@ public class PublishedMessagesTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Then_Cancelled_EndsWithOperationCanceledException()
+    public async Task CancellingWhileWaitingForMessages_EndsWithOperationCanceledException()
     {
         var shop = broker.PublishOnly;
         using var cancelling = CancellationTokenSource.CreateLinkedTokenSource(ct);

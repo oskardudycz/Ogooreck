@@ -28,7 +28,7 @@ public class OwnAppTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task ConcurrencyFour_AllTwentyOrdersAreShipped_WhenCatchUpEnds()
+    public async Task CheckingOutTwentyCartsWithFourHandlersAtOnce_ShipsAllBeforeTheCatchUpEnds()
     {
         var cartIds = Enumerable.Range(0, 20).Select(_ => Guid.NewGuid()).ToList();
         await using var app = new RabbitMQApi(broker, AppSettings.Own() with { DispatchConcurrency = 4 });
@@ -49,7 +49,7 @@ public class OwnAppTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task Probe_NeverReachesTheAppsHandler()
+    public async Task CatchingUp_KeepsItsProbeAwayFromTheAppsHandler()
     {
         var cartIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToList();
         await using var shop = new RabbitMQApi(broker, AppSettings.Own());
@@ -62,7 +62,7 @@ public class OwnAppTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task BlockedHandler_FailsCatchUpAtTheDeadline_NamingTheQueue()
+    public async Task BlockedHandler_FailsTheCatchUpAtTheDeadlineNamingTheQueue()
     {
         var clock = new FakeTimeProvider();
         var deadline = TimeSpan.FromSeconds(2);
@@ -88,7 +88,7 @@ public class OwnAppTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task AppThatOnlyPublishes_RecordsTheMessage_AndCatchUpReturnsAtOnce()
+    public async Task AppThatOnlyPublishes_RecordsTheMessageAndCatchesUpAtOnce()
     {
         await using var shop = new RabbitMQApi(broker,
             AppSettings.Own() with { ShipOrders = false, Deadline = TimeSpan.FromSeconds(2) });
@@ -99,7 +99,7 @@ public class OwnAppTests(RabbitMQBroker broker)
     }
 
     [Fact]
-    public async Task ConsumerWithAutoAck_ExactCheckStillPasses()
+    public async Task CheckingOutWithAnAutoAckConsumer_ShipsTheOrderBeforeTheExactCheck()
     {
         await using var shop = new RabbitMQApi(broker, AppSettings.Own() with { AutoAck = true });
 

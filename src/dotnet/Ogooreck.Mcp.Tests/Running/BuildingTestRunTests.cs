@@ -10,7 +10,7 @@ namespace Ogooreck.Mcp.Tests.Running;
 public class BuildingTestRunTests(McpServer server): IClassFixture<McpServer>
 {
     [Fact]
-    public async Task TestRun_OfABuiltUnchangedProject_CompilesNothing()
+    public async Task RunningTestsOfABuiltUnchangedProject_CompilesNothing()
     {
         var artifacts = Directory.CreateTempSubdirectory("ogooreck-mcp-artifacts-");
         try
@@ -33,7 +33,7 @@ public class BuildingTestRunTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
-    public async Task TestRun_OfADeterministicBuild_MapsTheSourcePathsToTheRepository()
+    public async Task RunningTestsOfADeterministicBuild_MapsTheSourcePathsToTheRepository()
     {
         var artifacts = Directory.CreateTempSubdirectory("ogooreck-mcp-artifacts-");
         try
@@ -52,7 +52,7 @@ public class BuildingTestRunTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
-    public async Task TestRun_OfAProjectThatDoesNotCompile_ReturnsEachBuildErrorOnce()
+    public async Task RunningTestsOfAProjectThatDoesNotCompile_ReturnsEachBuildErrorOnce()
     {
         var project = Directory.CreateTempSubdirectory("ogooreck-mcp-broken-");
         try

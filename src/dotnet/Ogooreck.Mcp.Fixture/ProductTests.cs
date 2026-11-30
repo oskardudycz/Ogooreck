@@ -30,7 +30,7 @@ public class ProductTests
     }
 
     [Fact(Explicit = true)]
-    public async Task WaitingForAResponseThatNeverComes()
+    public async Task WaitingForAResponseThatNeverComes_Hangs()
     {
         await using var api = For<Program>();
 
@@ -40,10 +40,10 @@ public class ProductTests
     }
 
     [Fact(Skip = "Shows how a skipped test is counted.")]
-    public void RegisteringAProduct_WithoutAName() { }
+    public void RegisteringAProductWithoutAName_IsSkipped() { }
 
     [Fact]
-    public void WritingSpansOfItsOwn()
+    public void WritingSpansOfItsOwn_ExportsThem()
     {
         using var activity = OwnSpans.StartActivity("own work");
         activity?.SetTag("own.done", true).SetTag("own.retried", false).SetTag("own.ratio", 0.5).SetTag("own.unknown", double.NaN)

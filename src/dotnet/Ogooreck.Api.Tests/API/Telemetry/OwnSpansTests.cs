@@ -12,7 +12,7 @@ namespace Ogooreck.Api.Tests.API.Telemetry;
 public class OwnSpansTests
 {
     [Fact]
-    public async Task WithTelemetryOff_CatchUpStillRunsInsideOgoorecksCatchUpSpan()
+    public async Task CatchingUpWithTelemetryOff_StillTracesTheCatchUp()
     {
         string? current = null;
         await using var app = For<Program>().Telemetry(TelemetrySources.Off).CatchUp(_ =>

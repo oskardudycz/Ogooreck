@@ -16,7 +16,7 @@ public class PublishingTests(KafkaBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task CustomPublisher_UsesTheAppsTopicAndShippingStillCatchesUp()
+    public async Task ViewingACartWhoseOrderTheAppsPublisherPublished_ShowsItShipped()
     {
         var id = Guid.NewGuid();
         await using var api = broker.App.With(spec => spec
@@ -36,7 +36,7 @@ public class PublishingTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task PublishStep_WithAMessagePublisherRegisteredInTheApp_PublishesThroughIt_AndStillRecords()
+    public async Task PublishingWithTheAppsOwnMessagePublisher_PublishesThroughItAndStillRecords()
     {
         var id = Guid.NewGuid();
         var published = new List<PublishRequest>();
@@ -51,7 +51,7 @@ public class PublishingTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task PublishToTopic_ProducesToTheTopicItNames()
+    public async Task PublishingToANamedTopic_ProducesToIt()
     {
         var plugin = KafkaPlugin.Decorating()
             .PublishingTo(AppSettings.SharedTopic)
@@ -74,7 +74,7 @@ public class PublishingTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Publishing_WritesTheHeadersAndJsonThePluginReads()
+    public async Task PublishingAMessage_WritesTheHeadersAndJsonThePluginReads()
     {
         var id = Guid.NewGuid();
         var names = new MessageHeaders
@@ -96,7 +96,7 @@ public class PublishingTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Publishing_EncodesJsonBytesWithThePluginsOptions()
+    public async Task PublishingByteArrayValues_EncodesJsonWithThePluginsOptions()
     {
         var id = Guid.NewGuid();
         var json = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
@@ -112,7 +112,7 @@ public class PublishingTests(KafkaBroker broker)
     }
 
     [Fact]
-    public async Task Publishing_CanUseTheAppsOwnValueFormat()
+    public async Task PublishingInTheAppsOwnValueFormat_ProducesIt()
     {
         var plugin = KafkaPlugin.Decorating<string, int>()
             .PublishingTo(KafkaOptions.DefaultTopic, _ => "cart", message => ((string)message).Length)

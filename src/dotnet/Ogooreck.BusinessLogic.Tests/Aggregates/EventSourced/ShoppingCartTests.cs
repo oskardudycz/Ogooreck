@@ -26,7 +26,7 @@ public class ShoppingCartTests
             .Then(new ProductAdded(cartId, "socks", 7.5m, now));
 
     [Fact]
-    public void ConfirmingACart_ConfirmsIt() =>
+    public void ConfirmingACartWithAProduct_ConfirmsIt() =>
         Spec.Given(new ProductAdded(cartId, "socks", 7.5m, now))
             .When(cart => cart.Confirm(now))
             .Then(new CartConfirmed(cartId, now));

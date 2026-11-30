@@ -26,7 +26,7 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
             ], ct);
 
     [Fact]
-    public Task AfterCheckingOut_TheOrderIsShipped() =>
+    public Task ViewingACheckedOutOrder_ShowsItShipped() =>
         shop.Given(CheckOut(cartId))
             .When(GetOrder(cartId))
             .Then([ExpectResponse(OK, Body(new { status = "Shipped" }))], ct);
@@ -36,7 +36,7 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
     #region RabbitMQPublishSetup
 
     [Fact]
-    public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
+    public Task ViewingAnOrderAfterItWasPublished_ShowsItShipped() =>
         shop.Given(Publish(new OrderPlaced(cartId)))
             .When(GetOrder(cartId))
             .Then([
@@ -44,7 +44,7 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
             ], ct);
 
     [Fact]
-    public Task PublishingAnOrder_ProducesTheShippingCommand() =>
+    public Task PublishingAnOrderPlaced_SendsShipOrder() =>
         shop.Given()
             .When(Publish(new OrderPlaced(cartId)))
             .Then([
@@ -55,7 +55,7 @@ public class ShippingApiTests(ShopApi shop): IClassFixture<ShopApi>
     #endregion
 
     [Fact]
-    public Task MessagesPublishedInGiven_DoNotCountAsTheWhenStepsMessages() =>
+    public Task PublishingMessagesInGiven_LeavesThemOutOfTheWhenStepsMessages() =>
         shop.Given(Publish(new OrderPlaced(cartId)))
             .When(GetOrder(cartId))
             .Then([ExpectNothingPublished()], ct);

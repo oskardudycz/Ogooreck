@@ -10,7 +10,7 @@ public class OtlpExportTests
     private readonly ActivitySource source = new($"Ogooreck.Tests.{Guid.NewGuid():N}");
 
     [Fact]
-    public async Task Start_WithAnOtlpEndpoint_ExportsEverySpanAndOgooreckMetrics_WhenTheProcessExits()
+    public async Task RunningWithAnOtlpEndpoint_ExportsEverySpanAndOgooreckMetricsOnExit()
     {
         await using var collector = OtlpReceiver.Start(new OtlpReceiverOptions { ForwardTo = null });
         var (spans, measurements) = Attached(collector);
@@ -24,7 +24,7 @@ public class OtlpExportTests
     }
 
     [Fact]
-    public async Task Start_WithOnlyTheTracesAndMetricsEndpoints_ExportsEverySpanAndOgooreckMetrics_WhenTheProcessExits()
+    public async Task RunningWithOnlyTracesAndMetricsEndpoints_ExportsEverySpanAndOgooreckMetricsOnExit()
     {
         await using var collector = OtlpReceiver.Start(new OtlpReceiverOptions { ForwardTo = null });
         var (spans, measurements) = Attached(collector);
@@ -40,46 +40,46 @@ public class OtlpExportTests
     }
 
     [Fact]
-    public void Start_WithoutAnOtlpEndpoint_ExportsNothing() =>
+    public void RunningWithoutAnOtlpEndpoint_ExportsNothing() =>
         Assert.Null(Started());
 
     [Fact]
-    public void Start_TurnedOff_ExportsNothing() =>
+    public void RunningWithExportTurnedOff_ExportsNothing() =>
         Assert.Null(Started(("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318"), ("OGOORECK_OTLP_EXPORT", "false")));
 
     [Fact]
-    public void AppSdkDisabled_WhileOgooreckExports_TurnsTheAppsOwnExportOff() =>
+    public void ExportingThroughOgooreck_TurnsTheAppsOwnExportOff() =>
         Assert.Equal("true", OtlpExport.AppSdkDisabled(Configuration(("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318"))));
 
     [Fact]
-    public void AppSdkDisabled_WithoutOgooreckExport_KeepsTheAppsOwnSetting() =>
+    public void RunningWithoutOgooreckExport_KeepsTheAppsOwnExportSetting() =>
         Assert.Equal("true", OtlpExport.AppSdkDisabled(Configuration(("OTEL_SDK_DISABLED", "true"))));
 
     [Fact]
-    public void AppSdkDisabled_WithoutOgooreckExportOrAnAppSetting_LeavesTheAppsExportOn() =>
+    public void RunningWithoutOgooreckExportOrAnAppSetting_LeavesTheAppsExportOn() =>
         Assert.Equal("false", OtlpExport.AppSdkDisabled(Configuration()));
 
     [Fact]
-    public void ForwardTo_WhileOgooreckExportsOverHttp_IsTheEndpointTheTestsExportTo() =>
+    public void ExportingOverHttp_ForwardsToTheTestsEndpoint() =>
         Assert.Equal(new Uri("http://127.0.0.1:4318"), OtlpExport.ForwardTo(Configuration(
             ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318"), ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"))));
 
     [Fact]
-    public void ForwardTo_AnEndpointOverGrpc_IsNothing() =>
+    public void ExportingOverGrpc_ForwardsNowhere() =>
         Assert.Null(OtlpExport.ForwardTo(Configuration(("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4317"))));
 
     [Fact]
-    public void ForwardTo_WithOnlyTheTracesEndpoint_IsNothing() =>
+    public void ExportingToOnlyATracesEndpoint_ForwardsNowhere() =>
         Assert.Null(OtlpExport.ForwardTo(Configuration(
             ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://127.0.0.1:4318/v1/traces"), ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"))));
 
     [Fact]
-    public void ForwardTo_WithAnEmptyEndpointBesideTheTracesEndpoint_IsNothing() =>
+    public void ExportingWithAnEmptyEndpointBesideATracesEndpoint_ForwardsNowhere() =>
         Assert.Null(OtlpExport.ForwardTo(Configuration(("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
             ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://127.0.0.1:4318/v1/traces"), ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"))));
 
     [Fact]
-    public void ForwardTo_WithOgooreckExportTurnedOff_IsNothing() =>
+    public void RunningWithExportTurnedOff_ForwardsNowhere() =>
         Assert.Null(OtlpExport.ForwardTo(Configuration(("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318"),
             ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"), ("OGOORECK_OTLP_EXPORT", "false"))));
 

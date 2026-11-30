@@ -13,7 +13,7 @@ public class DefaultTelemetryDisposalTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Disposing_ASpecification_StopsItsDefaultInProcessListeners(bool asynchronous)
+    public async Task DisposingASpecification_StopsItsInProcessListeners(bool asynchronous)
     {
         using var source = new ActivitySource($"test-{Guid.NewGuid()}");
         bool listenedToBefore;
@@ -36,7 +36,7 @@ public class DefaultTelemetryDisposalTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Disposing_ASpecificationBeforeItsFirstStep_DoesNotStartTheHost(bool asynchronous)
+    public async Task DisposingASpecificationBeforeItsFirstStep_DoesNotStartTheHost(bool asynchronous)
     {
         var spec = For<Program>();
 

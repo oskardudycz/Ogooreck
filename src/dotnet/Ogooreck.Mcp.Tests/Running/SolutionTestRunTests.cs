@@ -8,7 +8,7 @@ namespace Ogooreck.Mcp.Tests.Running;
 public class SolutionTestRunTests(McpServer server): IClassFixture<McpServer>
 {
     [Fact]
-    public async Task TestRun_OfASolution_RunsItsTestProjectsInOneDotnetTest()
+    public async Task RunningTheTestsOfASolution_RunsItsProjectsInOneDotnetTest()
     {
         var run = await server.TestRun(TestingPlatformSolution, ["--framework", "net11.0"]);
 
@@ -23,7 +23,7 @@ public class SolutionTestRunTests(McpServer server): IClassFixture<McpServer>
     [InlineData("{}")]
     [InlineData("""{ "test": {} }""")]
     [InlineData("""{ "test": { "runner": "VSTest" } }""")]
-    public async Task TestRun_OfASolutionOutsideTheTestingPlatformMode_IsAnError(string? globalJson)
+    public async Task RunningTheTestsOfASolutionOutsideTheTestingPlatformMode_IsAnError(string? globalJson)
     {
         var folder = Directory.CreateTempSubdirectory("ogooreck-mcp-solution-");
         try

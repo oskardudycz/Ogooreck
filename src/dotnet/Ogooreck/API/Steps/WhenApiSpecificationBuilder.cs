@@ -93,9 +93,12 @@ public sealed class WhenApiSpecificationBuilder
         {
             await WhenThen(expectations, run, started, responses, telemetry, ct);
         }
-        catch (AssertionException failure) when (scenario.Count > 0)
+        catch (AssertionException failure) when (scenario.Count > 0 || failure.Message.Contains('\n'))
         {
-            var message = string.Join(Environment.NewLine, ["Given:", .. scenario, failure.Message]);
+            var lines = failure.Message.ReplaceLineEndings().Split(Environment.NewLine);
+            var details = lines.Skip(1).Select(line => line.Length == 0 ? line : $"  {line}");
+            string[] given = scenario.Count > 0 ? ["Given:", .. scenario] : [];
+            var message = string.Join(Environment.NewLine, [.. given, lines[0], .. details]);
             throw failure.InnerException is { } cause ? new AssertionException(message, cause) : new AssertionException(message);
         }
     }

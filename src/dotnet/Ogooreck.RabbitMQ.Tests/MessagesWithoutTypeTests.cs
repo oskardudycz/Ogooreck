@@ -12,7 +12,7 @@ public class MessagesWithoutTypeTests(RabbitMQBroker broker)
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task MessageWithoutHeaders_IsRejectedByTheApp_AndCatchUpEnds()
+    public async Task PublishingAMessageWithoutHeaders_EndsTheCatchUpOnceTheAppRejectsIt()
     {
         await broker.App.Given(PublishToTheDefaultExchange(broker.App, broker.App.Queues.ShippingQueue))
             .When(GetOrder(cartId))
