@@ -138,7 +138,7 @@ public static class DecideResult
     /// </summary>
     /// <example>
     /// <code>
-    /// DecideResult.For&lt;Incident&gt;(new IncidentLogged(incidentId, customerId, contact, description, loggedBy, now))
+    /// DecideResult.For&lt;ShoppingCart&gt;(new ProductAdded(cartId, "socks", 7.5m, now))
     /// </code>
     /// </example>
     public static DecideResult<object, TState> For<TState>(params object[] newEvents) => new(newEvents);
@@ -148,7 +148,7 @@ public static class DecideResult
     /// </summary>
     /// <example>
     /// <code>
-    /// DecideResult.For(Handle(() => now, logIncident))
+    /// DecideResult.For(Handle(new ConfirmCart(cartId, now), cart))
     /// </code>
     /// </example>
     public static DecideResult<object, TState> For<TState>(TState currentState) =>

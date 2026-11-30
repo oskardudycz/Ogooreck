@@ -38,7 +38,7 @@ public class MartenPluginTests(PostgresDatabase database, MartenApi shop): IClas
                 .When(ShipOrder(cartId))
                 .Then([ExpectAppended(new OrderPlaced(cartId))], ct));
 
-        Assert.Contains("ExpectAppended(...): expected 1 events, but the When step appended 2.", error.Message);
+        Assert.Contains("ExpectAppended(...): expected 1 event, but the When step appended 2.", error.Message);
         Assert.Matches(@"Expected:\s+1\. OrderPlaced \{[^\n]*\}\s+Appended by the When step:\s+1\. OrderPlaced \{[^\n]*\}\s+2\. OrderShipped \{", error.Message);
     }
 

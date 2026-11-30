@@ -1,0 +1,152 @@
+# Testing messaging and event stores
+
+[Ogooreck](../README.md) · [Business logic](business-logic.md) · [API](api-testing.md) · **Messaging** · [Telemetry](telemetry.md) · [Given / When / Then](given-when-then.md) · [Agents](coding-agents.md) · [Reference](reference.md)
+
+Much of what an app does happens after the request returns: a handler reacts to an event, a projection updates a view, a consumer reads from a topic. A plugin lets Ogooreck see that work. It records what the app publishes or appends, and after each step it waits until the app's consumers have processed what the step caused. Then the next step starts, and the expectations check the complete result.
+
+You add a plugin with `Use(plugin)` in the specification. It wraps the services the app already registers, such as its Kafka producer or its Marten store, so the app itself doesn't change. Each plugin comes in its own package, so you add only the ones for the tools your app uses.
+
+## Wolverine
+
+```shell
+dotnet add package Ogooreck.Wolverine
+```
+
+The plugin needs to know which types are your messages:
+
+snippet: WolverinePlugin
+
+The specification uses it, with a [fake clock plugin](#write-a-plugin) for the tests that move time:
+
+snippet: WolverineShopApi
+
+A message from another system is a step too. Here the payment provider confirms a payment, and the test checks the app's reaction:
+
+snippet: WolverinePublish
+
+After each step, the plugin waits until Wolverine has handled, dead-lettered or forwarded every message the step caused. The [getting started](../README.md#getting-started) shows more Wolverine tests.
+
+## Marten
+
+```shell
+dotnet add package Ogooreck.Marten
+```
+
+snippet: MartenPlugin
+
+The specification points the app at the test database. Each copy of the app gets its own schema, so copies don't see each other's data:
+
+snippet: MartenShopApi
+
+`ExpectAppended` checks the events the When step appended, and `ExpectCausation` which event caused which:
+
+snippet: MartenExpectAppended
+
+After each step, the plugin waits until the async projections have processed the events the step appended, so a read right after a write sees it:
+
+snippet: MartenProjectionCatchUp
+
+`AppendToStream(streamId, events...)` appends events directly, as a Given step or as the When step; the [API page](api-testing.md#set-up-the-state-with-events-messages-and-time) shows it. It supports Guid and string stream ids, as the app's Marten configuration sets them.
+
+## Kafka
+
+```shell
+dotnet add package Ogooreck.Kafka
+```
+
+`Decorating()` wraps the app's `IProducer` and `IConsumer` registrations:
+
+snippet: KafkaPlugin
+
+The specification points the sample app at the test broker through the app's own settings. Point yours at the broker the way your app reads its settings. A low `fetch.wait.max.ms` on the app's consumers is worth copying: after each step, Ogooreck waits until each consumer polls again, and a poll can wait that long for new data.
+
+snippet: KafkaShopApi
+
+Placing an order publishes `OrderPlaced`. The app's shipping consumer reads it and publishes `ShipOrder`. The plugin waits until that consumer has read up to the end of the topic, so the test sees both messages, and the next step sees the order shipped:
+
+snippet: KafkaCatchUp
+
+`PublishingTo(topic)` in the specification lets a step publish a message as another system would. In Given it builds the state that the next request reads; in When the test checks how the app reacts:
+
+snippet: KafkaPublishSetup
+
+`Publish(...)` produces through the app's own producer, as JSON, with the step's trace context and the [recommended headers](#message-headers). Use `PublishingTo(topic, key)` when your app needs a Kafka key. The topic must exist: Ogooreck creates no topics.
+
+## RabbitMQ
+
+```shell
+dotnet add package Ogooreck.RabbitMQ
+```
+
+`Decorating()` wraps the app's `IConnection`:
+
+snippet: RabbitMQPlugin
+
+snippet: RabbitMQShopApi
+
+After each step, the plugin sends a probe through each queue the app consumes, and waits until the probe comes back and no handler is running:
+
+snippet: RabbitMQCatchUp
+
+`PublishingTo(exchange)` lets a step publish to that exchange, with publisher confirms. The routing key is the message type's name unless you pass one:
+
+snippet: RabbitMQPublishSetup
+
+The exchange, the queues and their bindings must exist: Ogooreck creates none.
+
+## When a consumer fails on a message
+
+A consumer can fail on a message in two ways, and Ogooreck treats them differently:
+
+- **The tool keeps retrying it**, such as a Kafka record read again and again, or a RabbitMQ message redelivered. After `ConsumerFailsAfter(attempts)` tries, 3 by default, the step fails at once with the consumer, the message and the error, instead of waiting for the deadline. When that failure is the behaviour you test, expect it with `ExpectConsumerFailure(message)`.
+- **The tool moves past it**, such as Wolverine moving it to the dead letter queue, Marten skipping an event its projection failed on, or a RabbitMQ consumer rejecting it. The step goes on and lists the skip on its `catch-up` span. Expect it with `ExpectConsumerSkip(message)`.
+
+Each plugin also has expectations named after its tool, such as `ExpectDeadLettered(message)` for Wolverine or `ExpectProjectionFailure<TView>(event)` for Marten. The [reference](reference.md#what-each-plugin-waits-for) lists them.
+
+When the deadline passes before the app catches up, the step fails with how far each consumer got, for example:
+
+```text
+When action: the app didn't catch up within 00:00:01. OrderStatus projection: processed up to event 118 of 120.
+```
+
+## When the tests start the app more than once
+
+Each specification starts its own copy of the app, so a class fixture used by three test classes starts three copies, each with its own consumers. If two copies read the same Kafka consumer group or the same RabbitMQ queue, the broker gives each message to one of them, and a test can wait for a message that the other copy handled. Give each copy its own group or queue name through the app's settings, for example `.UseSetting("Kafka:ShippingGroupId", $"shop-shipping-{Guid.NewGuid():N}")`, as the Marten specification above does with the schema.
+
+## Your own consumer
+
+A consumer that no plugin knows, such as a background loop that hands work to other tasks, needs a catch-up of your own: `CatchUp(ct => ...)` runs after each step, and the next step waits for it. For one test, add it with `api.With(spec => spec.CatchUp(...))`, which keeps the same running app.
+
+To report progress in the deadline message, write the catch-up as a class: an `ICatchUp` runs after each step, and an `IStepTracker` runs around it. Each gets a `CatchUpContext` with the `Token` that stops at the deadline, the `TimeLeft`, and `NotCaughtUp(consumer, progress)` and `CaughtUp(consumer)` for the message. It reports a failed message with `Failed(consumer, message, error)` or a skipped one with `Skipped(consumer, message, error)`, as [above](#when-a-consumer-fails-on-a-message).
+
+## Your own publisher or appender
+
+`Publish(...)` and `AppendToStream(...)` steps go through a function that the plugin configures. To publish or append the way your app does, register your adapter as the core contract, `IMessagePublisher` or `IStreamAppender`, in the app's services; the plugins use it when the app has one. Or set the function for a specification: `PublishingWith<TService>(...)` and `AppendingToStreamWith<TService>(...)` resolve a service of the app for each step, and the plugins still record the result and catch up:
+
+snippet: RabbitMQPublisherOverride
+
+`EventPublisher` is the sample app's own service, so the test reuses the app's exchange and routing rules.
+
+## Write a plugin
+
+A plugin implements `ISpecificationPlugin`. Its `Register` method can add services to the test host, a recorder of published or appended messages, a catch-up, a publish function and an append function. The fake clock of the shop needs only a service:
+
+snippet: FakeClockPlugin
+
+For another messaging tool, decorate the app's own service with `services.Decorate<TService>(...)`, record its calls with `CallRecorder.Wrap(...)`, and read the recommended headers with `MessageReader`. Register an `IMessagePublisher` or `IStreamAppender` with `TryAdd`, as the Wolverine and Marten plugins do, so an app can still use its own.
+
+## Message headers
+
+The Kafka and RabbitMQ plugins read the recommended headers with no setup: `messageType`, `messageId`, `correlationId`, `causationId` and `traceparent`. An app with other header names passes its own `MessageHeaders` to `Headers(...)`.
+
+## How messages are tied to a test
+
+Each step gets a new W3C trace context. Ogooreck sends it as the `traceparent` header of each request, and passes it to actions and publish functions. ASP.NET Core starts the request's `Activity` from it, so the app carries it on when it reads `Activity.Current.Id` and writes it as the `traceparent` header of the messages and events it publishes.
+
+Ogooreck counts a message or an event as the When step's when it carries the When step's trace id. That's why the messages of Given steps, of other tests on the same broker, and late arrivals from earlier tests stay out of `ExpectPublished` and `ExpectAppended`, and why tests can share a broker and a database in parallel. When `ExpectPublished` misses a message the app did publish, check that the message carries the `traceparent` header.
+
+## An app with no idle signal
+
+Some apps give no way to know they're done, such as a read model that a scheduled job updates. For those, wrap the When request in `Eventually(...)`: Ogooreck sends it again while its response expectations fail, until they pass or the deadline passes.
+
+snippet: WolverineEventually

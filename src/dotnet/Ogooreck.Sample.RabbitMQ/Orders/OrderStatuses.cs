@@ -11,11 +11,11 @@ public sealed class OrderStatuses
 
     public int ShippedCount => statuses.Count(order => order.Value == "Shipped");
 
-    public void Placed(Guid orderId) => statuses[orderId] = "Placed";
+    public void Placed(Guid cartId) => statuses[cartId] = "Placed";
 
     public void Handling() => Interlocked.Increment(ref handled);
 
-    public void Ship(Guid orderId) => statuses[orderId] = "Shipped";
+    public void Ship(Guid cartId) => statuses[cartId] = "Shipped";
 
-    public string? StatusOf(Guid orderId) => statuses.GetValueOrDefault(orderId);
+    public string? StatusOf(Guid cartId) => statuses.GetValueOrDefault(cartId);
 }

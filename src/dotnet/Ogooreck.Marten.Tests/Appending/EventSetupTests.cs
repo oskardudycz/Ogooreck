@@ -60,8 +60,6 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
 
     #endregion
 
-    #region MartenAppenderOverride
-
     [Fact]
     public async Task CustomAppender_KeepsEventRecordingAndProjectionCatchUp()
     {
@@ -83,8 +81,6 @@ public class EventSetupTests(ShopApi shop, PostgresDatabase database): IClassFix
                     Body(new { products = new[] { "socks", "gift" } }))
             ], ct);
     }
-
-    #endregion
 
     [Fact]
     public Task AppendingInWhen_RecordsTheEventsInOrder() =>

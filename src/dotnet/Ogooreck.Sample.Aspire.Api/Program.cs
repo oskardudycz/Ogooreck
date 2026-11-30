@@ -38,6 +38,7 @@ if (kafkaServers is not null)
     await Shop.CreateOrdersTopic(kafkaServers);
 
 var carts = new ConcurrentDictionary<Guid, List<string>>();
+var prices = new Dictionary<string, double> { ["socks"] = 7.5, ["shoes"] = 49.9 };
 
 app.MapGet("/echo", (HttpContext context) => Results.Ok(new
 {
@@ -55,7 +56,7 @@ app.MapPost("/carts/{id}/products", (Guid id, ProductRequest request) =>
 app.MapPost("/carts/{id}/orders", async (Guid id, IServiceProvider services) =>
 {
     var products = carts.GetValueOrDefault(id) ?? [];
-    var total = products.Count * 1.5;
+    var total = products.Sum(product => prices.GetValueOrDefault(product));
     var activity = Activity.Current;
     activity?.SetTag("cart.id", id.ToString());
     activity?.SetTag("cart.closed", true);

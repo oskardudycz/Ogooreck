@@ -14,7 +14,7 @@ namespace Ogooreck.RabbitMQ.Tests.Tracking;
 
 public class RequeueTrackingTests(RabbitMQBroker broker)
 {
-    private readonly Guid orderId = Guid.NewGuid();
+    private readonly Guid cartId = Guid.NewGuid();
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
@@ -69,7 +69,7 @@ public class RequeueTrackingTests(RabbitMQBroker broker)
                 await channel.BasicPublishAsync(string.Empty, queue.QueueName, "{}"u8.ToArray(), ct);
             await channel.BasicConsumeAsync(queue.QueueName, false, consumer, ct);
             await blocked.Task.WaitAsync(ct);
-            return await client.GetAsync($"/orders/{orderId}", ct);
+            return await client.GetAsync($"/orders/{cartId}", ct);
         });
 
     private TestStep NackOnAClosedChannel(RabbitMQApi shop) =>
@@ -101,6 +101,6 @@ public class RequeueTrackingTests(RabbitMQBroker broker)
             };
             await other.BasicConsumeAsync(queue.QueueName, true, alive, ct);
             await requeued.Task.WaitAsync(ct);
-            return await client.GetAsync($"/orders/{orderId}", ct);
+            return await client.GetAsync($"/orders/{cartId}", ct);
         });
 }

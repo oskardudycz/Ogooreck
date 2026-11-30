@@ -14,7 +14,7 @@ public class FixtureHoldingASpecificationTests(ShopFixture shop): IClassFixture<
 
         return shop.Spec.Given(AddProduct(cartId, "socks"))
             .When(PlaceOrder(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 5, Products = ["socks"] })],
+            .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
                 TestContext.Current.CancellationToken);
     }
 }

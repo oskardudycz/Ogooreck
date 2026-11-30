@@ -10,6 +10,9 @@ namespace Ogooreck.Wolverine.Tests.Orders;
 
 public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
 {
+    private static readonly DateTimeOffset now =
+        new(2026, 11, 30, 10, 0, 0, TimeSpan.Zero);
+
     private readonly Guid cartId = Guid.NewGuid();
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
@@ -22,7 +25,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
             .Then([
                 ExpectResponse(Created),
                 ExpectPublished(
-                    new OrderPlaced(cartId) { Total = 5, Products = ["socks"] })
+                    new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })
             ], ct);
 
     [Fact]
@@ -31,7 +34,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
             .When(CheckOut(cartId))
             .Then([
                 ExpectPublished(
-                    new OrderPlaced(cartId) { Total = 5, Products = ["socks"] },
+                    new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] },
                     new CartClosed(cartId))
             ], ct);
 
@@ -48,8 +51,8 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
     [Fact]
     public Task PublishedProducts_AppearInTheCartView() =>
         api.Given(Publish(
-                new ProductAdded(cartId, "socks"),
-                new ProductAdded(cartId, "shoes")))
+                new ProductAdded(cartId, "socks", 7.5m, now),
+                new ProductAdded(cartId, "shoes", 49.9m, now)))
             .When(GetCart(cartId))
             .Then([
                 ExpectResponse(OK,
@@ -60,7 +63,7 @@ public class OrdersApiTests(ShopApi api): IClassFixture<ShopApi>
 
     [Fact]
     public Task MessagesPublishedInGiven_DoNotCountAsTheWhenStepsMessages() =>
-        api.Given(Publish(new ProductAdded(cartId, "socks")))
+        api.Given(Publish(new ProductAdded(cartId, "socks", 7.5m, now)))
             .When(GetCart(cartId))
             .Then([ExpectNothingPublished()], ct);
 

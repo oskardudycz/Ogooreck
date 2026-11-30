@@ -109,10 +109,10 @@ public static class Specification
     /// </summary>
     /// <example>
     /// <code>
-    /// private readonly DeciderSpecification&lt;BankAccount&gt; Spec =
-    ///     Specification.For&lt;BankAccount&gt;(
-    ///         (command, bankAccount) => BankAccountDecider.Handle(() => now, command, bankAccount),
-    ///         BankAccount.Evolve);
+    /// private readonly DeciderSpecification&lt;ShoppingCart&gt; Spec =
+    ///     Specification.For&lt;ShoppingCart&gt;(
+    ///         (command, cart) => ShoppingCartDecider.Decide(command, cart),
+    ///         ShoppingCart.Evolve);
     /// </code>
     /// </example>
     public static DeciderSpecification<TState> For<TState>(
@@ -141,7 +141,7 @@ public static class Specification
     /// </summary>
     /// <example>
     /// <code>
-    /// private readonly DeciderSpecification&lt;Incident&gt; Spec = Specification.For(decide);
+    /// private readonly DeciderSpecification&lt;ShoppingCart&gt; Spec = Specification.For(decide);
     /// </code>
     /// </example>
     public static DeciderSpecification<TState> For<TState>(
@@ -158,7 +158,7 @@ public static class Specification
     /// <example>
     /// <code>
     /// private readonly HandlerSpecification&lt;ShoppingCart&gt; Spec =
-    ///     Specification.For&lt;ShoppingCart&gt;(Handle, ShoppingCart.Evolve);
+    ///     Specification.For&lt;ShoppingCart&gt;(Handle, ShoppingCart.Evolve, ShoppingCart.Initial);
     /// </code>
     /// </example>
     public static HandlerSpecification<TEvent, TState> For<TEvent, TState>(
@@ -179,9 +179,9 @@ public static class Specification
     /// </summary>
     /// <example>
     /// <code>
-    /// Spec.Given(ShoppingCartOpened(shoppingCartId))
-    ///     .When(cart => cart.AddProduct(priceCalculator, productItem))
-    ///     .Then(new ProductItemAddedToShoppingCart(shoppingCartId, pricedProductItem));
+    /// Spec.Given(new ProductAdded(cartId, "socks", 7.5m, now))
+    ///     .When(cart => Handle(new ConfirmCart(cartId, now), cart))
+    ///     .Then(new CartConfirmed(cartId, now));
     /// </code>
     /// </example>
     public static HandlerSpecification<TEvent, TState> For<TEvent, TState>(
@@ -222,7 +222,7 @@ public static class Specification
     /// </summary>
     /// <example>
     /// <code>
-    /// private readonly HandlerSpecification&lt;Incident&gt; Spec = Specification.For&lt;Incident&gt;();
+    /// private readonly HandlerSpecification&lt;ShoppingCart&gt; Spec = Specification.For&lt;ShoppingCart&gt;();
     /// </code>
     /// </example>
     public static HandlerSpecification<TState> For<TState>(

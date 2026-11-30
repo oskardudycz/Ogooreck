@@ -6,10 +6,10 @@ using static Ogooreck.API.ApiSpecification;
 
 namespace Ogooreck.Api.Tests.Fixtures;
 
-#region ApiRequests
-
 public static class ShopRequests
 {
+    #region ApiRequests
+
     public static TestStep CreateCart() =>
         Request(client => client.PostAsync("/carts", null,
             TestContext.Current.CancellationToken));

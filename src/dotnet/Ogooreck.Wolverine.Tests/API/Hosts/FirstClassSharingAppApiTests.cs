@@ -15,7 +15,7 @@ public class FirstClassSharingAppApiTests(AppApi api): IClassFixture<AppApi>
 
         await api.Given(AddProduct(cartId, "socks"))
             .When(PlaceOrder(cartId))
-            .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 5, Products = ["socks"] })],
+            .Then([ExpectPublished(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })],
                 TestContext.Current.CancellationToken);
 
         Assert.Equal(1, api.ConfigurationRuns);

@@ -290,6 +290,24 @@ public class SpecificationTests
             .Then(new Counter(7));
     }
 
+    [Fact]
+    public void Specification_ForUntypedEventsOnly_EvolvesTheStateFromWhatTheWhenStepReturns()
+    {
+        Specification.For<Counter>(EvolveUntyped, () => new Counter(1))
+            .Given(new Counter(5))
+            .When(() => new Incremented(2))
+            .Then(new Counter(7));
+    }
+
+    [Fact]
+    public void Specification_ForAStateBasedHandler_TakesTheStateTheWhenStepReturns()
+    {
+        Specification.For<Counter>()
+            .Given(new Counter(5))
+            .When(counter => counter with { Value = counter.Value + 2 })
+            .Then(new Counter(7));
+    }
+
     public static IEnumerable<object[]> WhenFunctions()
     {
         yield return [(Func<HandlerSpecification<Incremented, Counter>, object>)(spec =>

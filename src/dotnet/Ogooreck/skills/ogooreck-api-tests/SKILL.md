@@ -5,7 +5,7 @@ description: Write and debug Ogooreck API tests for ASP.NET Core apps in .NET, G
 
 # Ogooreck API tests
 
-Ogooreck tests an app as a black box. Given steps are what the outside world did before, one When step is the action under test, and Then expectations check what the app did in response. After each step, Ogooreck waits until the app has caught up, so a test never sleeps.
+Ogooreck tests an app as a black box. Given steps are what the outside world did before, one When step is the action under test, and Then expectations check what the app did in response. After each step, Ogooreck waits until the app's consumers and projections have processed what the step caused, then runs the next step.
 
 ## Packages
 
@@ -66,7 +66,7 @@ Use an empty `Given()` only for the initial state: the first request on nothing,
 
 ### Deterministic test data
 
-Structure the code first: resolve the time, ids and values from other systems at the edge (endpoint or command handler) and pass them into the command, or into the decider as a dependency such as `now`. The business logic then decides only from the command and the state, so its tests expect exact events, for example `BankAccountOpened(..., now, 1)`. Let clients send the id of what they create where the API allows it. Register the clock and clients of other systems in DI, so the test host can swap them.
+Structure the code first: resolve the time, ids and values from other systems at the edge (endpoint or command handler) and pass them into the command, or into the decider as a dependency such as `now`. The business logic then decides only from the command and the state, so its tests expect exact events, for example `ProductAdded(cartId, "socks", 7.5m, now)`. Let clients send the id of what they create where the API allows it. Register the clock and clients of other systems in DI, so the test host can swap them.
 
 Then control every input that can change between runs, so Then can state exact values:
 
@@ -96,7 +96,7 @@ Then lists the expectations of the When step, run in order; the first that fails
 
 Telemetry is an output too: when alerts, dashboards or an investigation need a span or an attribute, check it with `ExpectTrace`, so a change that drops it fails a test. For an app in process, `ExpectTrace` and `ExpectMetric` wait until no span of the test's steps is open, then check once; a background worker that records a metric outside a request needs its own catch-up. With several recorders, name one with `ExpectPublishedIn(...)` or `ExpectAppendedIn(...)`. For a read model with no idle signal, wrap the When request in `Eventually(...)`.
 
-- Check only what the When step caused. Ogooreck leaves Given messages and events out of `ExpectPublished` and `ExpectAppended` on purpose, so never publish or append in Given and look for those messages in Then, or check that they're absent: that tests Ogooreck, not the app. If the reaction to a message is the behaviour, publish it in When.
+- Check only what the When step caused. Ogooreck leaves Given messages and events out of `ExpectPublished` and `ExpectAppended` on purpose, so don't look for Given's messages in Then, or check that they're absent. If the reaction to a message is the behaviour, publish it in When.
 - Check the app's reaction, not your input. After `When(Publish(new OrderPlaced(id)))`, check the `ShipOrder` the app sent, or `ExpectCausation(Published(new OrderPlaced(id), Sent(new ShipOrder(id))))`, never that `OrderPlaced` was published.
 - One When per test. A second action belongs in Given.
 - Check through the doors a client uses: the response, the messages and events that leave the app, a read through the API. Never the app's tables or services.
@@ -116,60 +116,68 @@ Telemetry is an output too: when alerts, dashboards or an investigation need a s
 
 <!-- snippet: ApiRequests -->
 ```cs
-public static class ShopRequests
-{
-    public static TestStep CreateCart() =>
-        Request(client => client.PostAsync("/carts", null,
-            TestContext.Current.CancellationToken));
+public static TestStep CreateCart() =>
+    Request(client => client.PostAsync("/carts", null,
+        TestContext.Current.CancellationToken));
 
-    public static TestStep AddProduct(Guid cartId, string product) =>
-        Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products",
-            new { product }, TestContext.Current.CancellationToken));
+public static TestStep AddProduct(Guid cartId, string product) =>
+    Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products",
+        new { product }, TestContext.Current.CancellationToken));
 
-    public static TestStep GetCart(Guid cartId) =>
-        Request(client => client.GetAsync($"/carts/{cartId}",
-            TestContext.Current.CancellationToken));
+public static TestStep GetCart(Guid cartId) =>
+    Request(client => client.GetAsync($"/carts/{cartId}",
+        TestContext.Current.CancellationToken));
 
-    public static TestStep ConfirmCart(Guid cartId, long version) =>
-        Request(client =>
-        {
-            var request = new HttpRequestMessage(HttpMethod.Put,
-                $"/carts/{cartId}/confirmation");
-            request.Headers.IfMatch.Add(
-                EntityTagHeaderValue.Parse(WeakETag(version)));
-            return client.SendAsync(request,
-                TestContext.Current.CancellationToken);
-        });
+public static TestStep ConfirmCart(Guid cartId, long version) =>
+    Request(client =>
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put,
+            $"/carts/{cartId}/confirmation");
+        request.Headers.IfMatch.Add(
+            EntityTagHeaderValue.Parse(WeakETag(version)));
+        return client.SendAsync(request,
+            TestContext.Current.CancellationToken);
+    });
 
-    public static TestStep RemoveProduct(Guid cartId, string product,
-        long version) =>
-        Request(client =>
-        {
-            var request = new HttpRequestMessage(HttpMethod.Delete,
-                $"/carts/{cartId}/products/{product}");
-            request.Headers.IfMatch.Add(
-                EntityTagHeaderValue.Parse(WeakETag(version)));
-            return client.SendAsync(request,
-                TestContext.Current.CancellationToken);
-        });
+public static TestStep RemoveProduct(Guid cartId, string product,
+    long version) =>
+    Request(client =>
+    {
+        var request = new HttpRequestMessage(HttpMethod.Delete,
+            $"/carts/{cartId}/products/{product}");
+        request.Headers.IfMatch.Add(
+            EntityTagHeaderValue.Parse(WeakETag(version)));
+        return client.SendAsync(request,
+            TestContext.Current.CancellationToken);
+    });
 
-    public static TestStep PlaceOrder(Guid cartId) =>
-        Request(client => client.PostAsync($"/carts/{cartId}/orders", null,
-            TestContext.Current.CancellationToken));
+public static TestStep PlaceOrder(Guid cartId) =>
+    Request(client => client.PostAsync($"/carts/{cartId}/orders", null,
+        TestContext.Current.CancellationToken));
 ```
 <!-- endSnippet -->
 
 ### A shared app
 
-<!-- snippet: ApiClassFixture -->
+A test class takes the specification as a class fixture, and each test uses new ids:
+
+<!-- snippet: WolverineCartsApiTests -->
 ```cs
-public class CartsApiTests(ApiSpecification<Program> api)
-    : IClassFixture<ApiSpecification<Program>>
+public class CartsApiTests(ShopApi api): IClassFixture<ShopApi>
 {
     private readonly Guid cartId = Guid.NewGuid();
-
     private readonly CancellationToken ct =
         TestContext.Current.CancellationToken;
+
+    [Fact]
+    public Task ViewingACart_ShowsItsProducts() =>
+        api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
+            .When(GetCart(cartId))
+            .Then([
+                ExpectResponse(OK,
+                    Body(new { products = new[] { "socks", "shoes" } }))
+            ], ct);
+}
 ```
 <!-- endSnippet -->
 

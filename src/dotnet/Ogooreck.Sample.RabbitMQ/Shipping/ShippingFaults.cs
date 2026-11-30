@@ -12,37 +12,37 @@ public sealed class ShippingFaults
     private readonly TaskCompletionSource handlerBlocked = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentDictionary<Guid, byte> tried = new();
 
-    public void NackTheFirstTryOf(Guid orderId) => nackingFirstTry[orderId] = 0;
+    public void NackTheFirstTryOf(Guid cartId) => nackingFirstTry[cartId] = 0;
 
-    public void RejectTheFirstTryOf(Guid orderId) => rejectingFirstTry[orderId] = 0;
+    public void RejectTheFirstTryOf(Guid cartId) => rejectingFirstTry[cartId] = 0;
 
-    public void BlockTheHandlerOf(Guid orderId) => blocking[orderId] = 0;
+    public void BlockTheHandlerOf(Guid cartId) => blocking[cartId] = 0;
 
-    public void PublishToAMissingExchangeFor(Guid orderId) => missingExchange[orderId] = 0;
+    public void PublishToAMissingExchangeFor(Guid cartId) => missingExchange[cartId] = 0;
 
     public Task HandlerBlocked => handlerBlocked.Task;
 
     public void BlockedTheHandler() => handlerBlocked.TrySetResult();
 
-    public void HoldShippingOf(Guid orderId) =>
-        held[orderId] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    public void HoldShippingOf(Guid cartId) =>
+        held[cartId] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public void ReleaseShippingOf(Guid orderId)
+    public void ReleaseShippingOf(Guid cartId)
     {
-        if (held.TryGetValue(orderId, out var holding))
+        if (held.TryGetValue(cartId, out var holding))
             holding.TrySetResult();
     }
 
-    public bool Blocks(Guid orderId) => blocking.ContainsKey(orderId);
+    public bool Blocks(Guid cartId) => blocking.ContainsKey(cartId);
 
-    public bool PublishesToAMissingExchange(Guid orderId) => missingExchange.ContainsKey(orderId);
+    public bool PublishesToAMissingExchange(Guid cartId) => missingExchange.ContainsKey(cartId);
 
-    public Task ShippingOf(Guid orderId) => held.TryGetValue(orderId, out var holding) ? holding.Task : Task.CompletedTask;
+    public Task ShippingOf(Guid cartId) => held.TryGetValue(cartId, out var holding) ? holding.Task : Task.CompletedTask;
 
-    public FirstTry? FirstTryOf(Guid orderId) =>
-        !tried.TryAdd(orderId, 0) ? null
-        : nackingFirstTry.ContainsKey(orderId) ? FirstTry.Nack
-        : rejectingFirstTry.ContainsKey(orderId) ? FirstTry.Reject
+    public FirstTry? FirstTryOf(Guid cartId) =>
+        !tried.TryAdd(cartId, 0) ? null
+        : nackingFirstTry.ContainsKey(cartId) ? FirstTry.Nack
+        : rejectingFirstTry.ContainsKey(cartId) ? FirstTry.Reject
         : null;
 }
 

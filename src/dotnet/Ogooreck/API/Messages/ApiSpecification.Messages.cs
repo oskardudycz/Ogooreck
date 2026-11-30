@@ -166,7 +166,7 @@ public partial class ApiSpecification
     private static string? DifferenceOf(MessageWording wording, IReadOnlyList<object> published, object[] expected)
     {
         if (published.Count != expected.Length)
-            return $"expected {expected.Length} {wording.Item}s, but the When step {wording.Verb} {published.Count}.";
+            return $"expected {expected.Length} {wording.Item}{(expected.Length == 1 ? "" : "s")}, but the When step {wording.Verb} {published.Count}.";
 
         for (var index = 0; index < expected.Length; index++)
         {

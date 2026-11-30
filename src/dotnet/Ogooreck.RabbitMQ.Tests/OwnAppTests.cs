@@ -14,14 +14,14 @@ namespace Ogooreck.RabbitMQ.Tests;
 
 public class OwnAppTests(RabbitMQBroker broker)
 {
-    private readonly Guid orderId = Guid.NewGuid();
+    private readonly Guid cartId = Guid.NewGuid();
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task StoppingAndDisposingTheAppTogether_Completes()
     {
         await using var app = new RabbitMQApi(broker, AppSettings.Own());
-        await app.Given().When(PlaceOrder(orderId)).Then([ExpectResponse(Accepted)], ct);
+        await app.Given().When(PlaceOrder(cartId)).Then([ExpectResponse(Accepted)], ct);
         var host = app.Services.Provider.GetRequiredService<IHost>();
 
         await Task.WhenAll(host.StopAsync(ct), app.DisposeAsync().AsTask());
@@ -30,19 +30,19 @@ public class OwnAppTests(RabbitMQBroker broker)
     [Fact]
     public async Task ConcurrencyFour_AllTwentyOrdersAreShipped_WhenCatchUpEnds()
     {
-        var orderIds = Enumerable.Range(0, 20).Select(_ => Guid.NewGuid()).ToList();
+        var cartIds = Enumerable.Range(0, 20).Select(_ => Guid.NewGuid()).ToList();
         await using var app = new RabbitMQApi(broker, AppSettings.Own() with { DispatchConcurrency = 4 });
-        foreach (var id in orderIds)
+        foreach (var id in cartIds)
             app.Faults.HoldShippingOf(id);
         await using var shop = app.With(spec => spec.CatchUp(async (step, token) =>
         {
             await step(token);
-            foreach (var id in orderIds)
+            foreach (var id in cartIds)
                 app.Faults.ReleaseShippingOf(id);
         }));
 
         await shop.Given()
-            .When(PlaceOrders(orderIds))
+            .When(PlaceOrders(cartIds))
             .Then([ExpectResponse(Accepted)], ct);
 
         Assert.Equal(20, app.Services.Provider.GetRequiredService<OrderStatuses>().ShippedCount);
@@ -51,11 +51,11 @@ public class OwnAppTests(RabbitMQBroker broker)
     [Fact]
     public async Task Probe_NeverReachesTheAppsHandler()
     {
-        var orderIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToList();
+        var cartIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToList();
         await using var shop = new RabbitMQApi(broker, AppSettings.Own());
 
         await shop.Given()
-            .When(PlaceOrders(orderIds))
+            .When(PlaceOrders(cartIds))
             .Then([ExpectResponse(Accepted)], ct);
 
         Assert.Equal(3, shop.Services.Provider.GetRequiredService<OrderStatuses>().Handled);
@@ -67,7 +67,7 @@ public class OwnAppTests(RabbitMQBroker broker)
         var clock = new FakeTimeProvider();
         var deadline = TimeSpan.FromSeconds(2);
         await using var app = new RabbitMQApi(broker, AppSettings.Own() with { Deadline = deadline });
-        app.Faults.BlockTheHandlerOf(orderId);
+        app.Faults.BlockTheHandlerOf(cartId);
         await using var shop = app.With(spec => spec.Clock(clock)
             .CatchUp(async (step, token) =>
             {
@@ -81,7 +81,7 @@ public class OwnAppTests(RabbitMQBroker broker)
             }));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(PlaceOrder(orderId)).Then([], ct));
+            shop.Given().When(PlaceOrder(cartId)).Then([], ct));
 
         Assert.Contains($"RabbitMQ queue {app.Queues.ShippingQueue}: not caught up. Handlers running: 1. Requeues pending: 0.",
             error.Message);
@@ -93,9 +93,9 @@ public class OwnAppTests(RabbitMQBroker broker)
         await using var shop = new RabbitMQApi(broker,
             AppSettings.Own() with { ShipOrders = false, Deadline = TimeSpan.FromSeconds(2) });
 
-        await shop.Given(Attempt(GetOrder(orderId)))
-            .When(PlaceOrder(orderId))
-            .Then([ExpectPublished(new OrderPlaced(orderId))], ct);
+        await shop.Given(Attempt(GetOrder(cartId)))
+            .When(PlaceOrder(cartId))
+            .Then([ExpectPublished(new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public class OwnAppTests(RabbitMQBroker broker)
         await using var shop = new RabbitMQApi(broker, AppSettings.Own() with { AutoAck = true });
 
         await shop.Given()
-            .When(PlaceOrder(orderId))
-            .Then([ExpectPublished(new OrderPlaced(orderId), new ShipOrder(orderId))], ct);
+            .When(PlaceOrder(cartId))
+            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 }

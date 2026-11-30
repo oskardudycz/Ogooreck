@@ -11,7 +11,7 @@ public delegate DecideResult<TEvent, TState> Handler<TEvent, TState>(TState stat
 /// </summary>
 /// <example>
 /// <code>
-/// private readonly HandlerSpecification&lt;Incident&gt; Spec = Specification.For&lt;Incident&gt;();
+/// private readonly HandlerSpecification&lt;ShoppingCart&gt; Spec = Specification.For&lt;ShoppingCart&gt;();
 /// </code>
 /// </example>
 public class HandlerSpecification<TState>
@@ -53,7 +53,7 @@ public static class HandlerSpecificationExtensions
     /// </summary>
     /// <example>
     /// <code>
-    /// .When(incident => Handle(() => now, incident, new CategoriseIncident(incidentId, category, categorisedBy)))
+    /// .When(cart => Handle(new ConfirmCart(cartId, now), cart))
     /// </code>
     /// </example>
     public static ThenDeciderSpecificationBuilder<TEvent, TState>
@@ -68,7 +68,7 @@ public static class HandlerSpecificationExtensions
     /// </summary>
     /// <example>
     /// <code>
-    /// .When(cart => cart.AddProduct(priceCalculator, productItem))
+    /// .When(cart => Handle(new AddProduct(cartId, "socks", 7.5m, now), cart))
     /// </code>
     /// </example>
     public static ThenDeciderSpecificationBuilder<TEvent, TState>
@@ -83,7 +83,7 @@ public static class HandlerSpecificationExtensions
     /// </summary>
     /// <example>
     /// <code>
-    /// .When(cart => cart.Confirm())
+    /// .When(cart => cart.Confirm(now))
     /// </code>
     /// </example>
     public static ThenDeciderSpecificationBuilder<TEvent, TState>
@@ -98,7 +98,7 @@ public static class HandlerSpecificationExtensions
     /// </summary>
     /// <example>
     /// <code>
-    /// .When(() => Handle(() => now, new LogIncident(incidentId, customerId, contact, description, loggedBy)))
+    /// .When(() => ShoppingCart.Create(cartId, "socks", 7.5m, now))
     /// </code>
     /// </example>
     public static ThenDeciderSpecificationBuilder<TEvent, TState>
@@ -113,7 +113,7 @@ public static class HandlerSpecificationExtensions
     /// </summary>
     /// <example>
     /// <code>
-    /// .When(incident => incident with { Category = category })
+    /// .When(cart => cart with { Products = ["socks"], Total = 7.5m })
     /// </code>
     /// </example>
     public static ThenDeciderSpecificationBuilder<TEvent, TState>
@@ -129,7 +129,7 @@ public static class HandlerSpecificationExtensions
     /// </summary>
     /// <example>
     /// <code>
-    /// .When(() => [new ShoppingCartOpened(shoppingCartId, clientId)])
+    /// .When(() => [new ProductAdded(cartId, "socks", 7.5m, now)])
     /// </code>
     /// </example>
     public static ThenDeciderSpecificationBuilder<TEvent, TState>
@@ -144,7 +144,7 @@ public static class HandlerSpecificationExtensions
     /// </summary>
     /// <example>
     /// <code>
-    /// .When(() => new ShoppingCartOpened(shoppingCartId, clientId))
+    /// .When(() => new ProductAdded(cartId, "socks", 7.5m, now))
     /// </code>
     /// </example>
     public static ThenDeciderSpecificationBuilder<TEvent, TState>

@@ -78,7 +78,7 @@ app.MapPost("/api/products/", (RegisterProductRequest request) =>
 var instance = Guid.NewGuid();
 var carts = new ConcurrentDictionary<string, Cart>();
 var orders = new ConcurrentDictionary<string, Order>();
-var lastCartId = 0;
+var prices = new Dictionary<string, decimal> { ["socks"] = 7.5m, ["shoes"] = 49.9m };
 var cartNotFound = new { title = "Cart not found" };
 
 meter.CreateObservableCounter("carts.open", () => carts.Values.Count(cart => cart.Status == CartStatus.Open));
@@ -110,7 +110,7 @@ app.MapPost("/drafts", () => Results.Json(new { draft = true }, statusCode: Stat
 
 app.MapPost("/carts", () =>
 {
-    var id = Interlocked.Increment(ref lastCartId);
+    var id = Guid.NewGuid();
     carts[id.ToString()] = Cart.Empty(id.ToString());
     return Results.Created($"/carts/{id}", new CartCreated(id));
 });
@@ -244,7 +244,7 @@ Order? PlaceOrder(string cartId, TimeProvider time)
     if (!carts.TryGetValue(cartId, out var cart))
         return null;
 
-    var order = new Order(cartId, OrderStatus.Placed, 0.75m * cart.Products.Length, time.GetUtcNow(),
+    var order = new Order(cartId, OrderStatus.Placed, cart.Products.Sum(product => prices.GetValueOrDefault(product)), time.GetUtcNow(),
         new OrderCart(cart.Products.Select(product => new OrderLine(product)).ToArray()));
     orders[cartId] = order;
     return order;
@@ -263,7 +263,7 @@ public record Product(
 
 public record AddProductRequest(string Product);
 
-public record CartCreated(int Id);
+public record CartCreated(Guid Id);
 
 public record Cart(string Id, string[] Products, CartStatus Status, int Version)
 {

@@ -10,15 +10,15 @@ namespace Ogooreck.RabbitMQ.Tests.Fixtures;
 
 public static class ShopRequests
 {
-    public static TestStep PlaceOrder(Guid orderId) =>
-        Request(client => client.PostAsJsonAsync("/orders", new { orderId }, TestContext.Current.CancellationToken));
+    public static TestStep PlaceOrder(Guid cartId) =>
+        Request(client => client.PostAsync($"/carts/{cartId}/orders", null, TestContext.Current.CancellationToken));
 
-    public static TestStep PlaceOrders(IReadOnlyList<Guid> orderIds) =>
+    public static TestStep PlaceOrders(IReadOnlyList<Guid> cartIds) =>
         Request(async client =>
         {
             HttpResponseMessage? last = null;
-            foreach (var orderId in orderIds)
-                last = await client.PostAsJsonAsync("/orders", new { orderId }, TestContext.Current.CancellationToken);
+            foreach (var cartId in cartIds)
+                last = await client.PostAsync($"/carts/{cartId}/orders", null, TestContext.Current.CancellationToken);
             return last!;
         });
 

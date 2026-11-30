@@ -193,7 +193,7 @@ public class WolverinePluginTests
 
         await spec.Given(AddProduct(cartId, "socks"))
             .When(PlaceOrder(cartId))
-            .Then([ExpectPublishedIn(plain.Published, new OrderPlaced(cartId) { Total = 5, Products = ["socks"] })], Ct);
+            .Then([ExpectPublishedIn(plain.Published, new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })], Ct);
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public class WolverinePluginTests
 
         await spec.Given(AddProduct(cartId, "socks"))
             .When(PlaceOrder(cartId))
-            .Then([ExpectPublishedIn(plain.Published, new OrderPlaced(cartId) { Total = 5, Products = ["socks"] })], Ct);
+            .Then([ExpectPublishedIn(plain.Published, new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] })], Ct);
     }
 
     [Fact]

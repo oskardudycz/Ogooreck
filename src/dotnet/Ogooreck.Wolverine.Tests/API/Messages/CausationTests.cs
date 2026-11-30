@@ -18,7 +18,7 @@ public class CausationTests(AppApi api)
         await api.Given(AddProduct(cartId, "socks"))
             .When(PlaceOrder(cartId))
             .Then([
-                ExpectCausation(Published(new OrderPlaced(cartId) { Total = 5, Products = ["socks"] },
+                ExpectCausation(Published(new OrderPlaced(cartId) { Total = 7.5m, Products = ["socks"] },
                     Sent(new ShipOrder(cartId))))
             ], TestContext.Current.CancellationToken);
     }

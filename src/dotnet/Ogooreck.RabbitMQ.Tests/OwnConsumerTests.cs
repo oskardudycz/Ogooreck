@@ -9,7 +9,7 @@ namespace Ogooreck.RabbitMQ.Tests;
 
 public class OwnConsumerTests(RabbitMQBroker broker)
 {
-    private readonly Guid orderId = Guid.NewGuid();
+    private readonly Guid cartId = Guid.NewGuid();
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
@@ -19,7 +19,7 @@ public class OwnConsumerTests(RabbitMQBroker broker)
             AppSettings.Own() with { ConsumeShippingOutsideTheContainer = true });
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(GetOrder(orderId)).Then([ExpectResponse(NotFound)], ct));
+            shop.Given().When(GetOrder(cartId)).Then([ExpectResponse(NotFound)], ct));
 
         Assert.Contains(
             $"Queue {shop.Queues.ShippingQueue} has 2 consumers, but Ogooreck decorates 1, so another consumer can take the probe. Resolve the consumer from the app's service provider",

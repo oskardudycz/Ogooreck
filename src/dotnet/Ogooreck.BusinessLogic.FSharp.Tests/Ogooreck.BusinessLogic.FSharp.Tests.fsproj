@@ -8,10 +8,10 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <Compile Include="Deciders\BankAccountPrimitives.fs" />
-        <Compile Include="Deciders\BankAccount.fs" />
-        <Compile Include="Deciders\BankAccountDecider.fs" />
-        <Compile Include="Deciders\BankAccountTests.fs" />
+        <Compile Include="Deciders\ShoppingCartPrimitives.fs" />
+        <Compile Include="Deciders\ShoppingCart.fs" />
+        <Compile Include="Deciders\ShoppingCartDecider.fs" />
+        <Compile Include="Deciders\ShoppingCartTests.fs" />
         <Compile Include="ComparisonTests.fs" />
     </ItemGroup>
 

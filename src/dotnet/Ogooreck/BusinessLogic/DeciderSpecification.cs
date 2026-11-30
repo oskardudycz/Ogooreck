@@ -22,9 +22,9 @@ public class DeciderSpecification<TState>
 /// </summary>
 /// <example>
 /// <code>
-/// Spec.Given(BankAccountOpened(bankAccountId, now, 1))
-///     .When(new RecordDeposit(amount, cashierId))
-///     .Then(new DepositRecorded(bankAccountId, amount, cashierId, now, 2));
+/// Spec.Given(new ProductAdded(cartId, "socks", 7.5m, now))
+///     .When(new ConfirmCart(cartId, now))
+///     .Then(new CartConfirmed(cartId, now));
 /// </code>
 /// </example>
 public class DeciderSpecification<TCommand, TEvent, TState>
@@ -43,9 +43,9 @@ public class DeciderSpecification<TCommand, TEvent, TState>
     /// <example>
     /// <code>
     /// Spec.Given(
-    ///         BankAccountOpened(bankAccountId, now, 1),
-    ///         BankAccountClosed(bankAccountId, now, 2))
-    ///     .When(new RecordDeposit(amount, cashierId))
+    ///         new ProductAdded(cartId, "socks", 7.5m, now),
+    ///         new CartConfirmed(cartId, now))
+    ///     .When(new AddProduct(cartId, "shoes", 49.9m, now))
     ///     .ThenThrows&lt;InvalidOperationException&gt;();
     /// </code>
     /// </example>
@@ -76,8 +76,8 @@ public class DeciderSpecification<TCommand, TEvent, TState>
     /// <example>
     /// <code>
     /// Spec.Given()
-    ///     .When(new OpenBankAccount(bankAccountId, accountNumber, clientId, currencyISOCode))
-    ///     .Then(new BankAccountOpened(bankAccountId, accountNumber, clientId, currencyISOCode, now, 1));
+    ///     .When(new AddProduct(cartId, "socks", 7.5m, now))
+    ///     .Then(new ProductAdded(cartId, "socks", 7.5m, now));
     /// </code>
     /// </example>
     public WhenDeciderSpecificationBuilder<TCommand, TEvent, TState> Given() =>
@@ -88,9 +88,9 @@ public class DeciderSpecification<TCommand, TEvent, TState>
     /// </summary>
     /// <example>
     /// <code>
-    /// Spec.Given(() => LoggedIncident(incidentId, now))
-    ///     .When(incident => Handle(() => now, incident, new CategoriseIncident(incidentId, category, categorisedBy)))
-    ///     .Then(loggedIncident with { Category = category });
+    /// Spec.Given(() => ShoppingCart.Empty(cartId) with { Products = ["socks"], Total = 7.5m })
+    ///     .When(new ConfirmCart(cartId, now))
+    ///     .Then(cart => Assert.Equal(CartStatus.Confirmed, cart.Status));
     /// </code>
     /// </example>
     public WhenDeciderSpecificationBuilder<TCommand, TEvent, TState> Given(Func<TState> getCurrentState) =>
@@ -123,11 +123,11 @@ public class WhenDeciderSpecificationBuilder<TCommand, TEvent, TState>
     /// </summary>
     /// <example>
     /// <code>
-    /// Spec.Given(BankAccountOpened(bankAccountId, now, 1))
-    ///     .When(new RecordDeposit(amount, cashierId), new RecordDeposit(amount, cashierId))
+    /// Spec.Given()
+    ///     .When(new AddProduct(cartId, "socks", 7.5m, now), new AddProduct(cartId, "shoes", 49.9m, now))
     ///     .Then(
-    ///         new DepositRecorded(bankAccountId, amount, cashierId, now, 2),
-    ///         new DepositRecorded(bankAccountId, amount, cashierId, now, 3));
+    ///         new ProductAdded(cartId, "socks", 7.5m, now),
+    ///         new ProductAdded(cartId, "shoes", 49.9m, now));
     /// </code>
     /// </example>
     public ThenDeciderSpecificationBuilder<TEvent, TState> When(params TCommand[] commands) =>
@@ -169,7 +169,7 @@ public class ThenDeciderSpecificationBuilder<TEvent, TState>
     /// </summary>
     /// <example>
     /// <code>
-    /// .Then(new IncidentLogged(incidentId, customerId, contact, description, loggedBy, now));
+    /// .Then(new ProductAdded(cartId, "socks", 7.5m, now));
     /// </code>
     /// </example>
     public ThenDeciderSpecificationBuilder<TEvent, TState> Then(params TEvent[] expectedEvents)

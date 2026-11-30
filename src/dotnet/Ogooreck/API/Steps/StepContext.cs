@@ -67,7 +67,7 @@ public sealed class StepContext
         var index = Responses.ToList().FindIndex(response => response.StatusCode == HttpStatusCode.Created);
         if (index < 0)
             throw new AssertionException(
-                $"{Step}: no created response was found among the {Responses.Count} earlier responses, so there is no created id. Earlier responses: {string.Join("; ", Responses.Select(Describe))}.");
+                $"{Step}: no created response was found among the {Responses.Count} earlier response{(Responses.Count == 1 ? "" : "s")}, so there is no created id. Earlier responses: {string.Join("; ", Responses.Select(Describe))}.");
 
         var created = Responses[index];
         var location = created.Headers.Location?.OriginalString

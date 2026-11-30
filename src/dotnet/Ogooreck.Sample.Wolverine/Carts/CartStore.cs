@@ -9,29 +9,32 @@ public class CartStore(TimeProvider clock, IServiceProvider services)
 {
     private static readonly TimeSpan ExpiresAfter = TimeSpan.FromDays(1);
 
-    private readonly ConcurrentDictionary<Guid, List<string>> carts = new();
+    private readonly ConcurrentDictionary<Guid, List<CartEvent>> carts = new();
     private readonly ConcurrentDictionary<Guid, ITimer> expirations = new();
 
-    public void Add(Guid cartId, string product)
+    public ShoppingCart Get(Guid cartId)
     {
-        var products = carts.GetOrAdd(cartId, _ => []);
-        lock (products)
-            products.Add(product);
+        if (!carts.TryGetValue(cartId, out var events))
+            return new ShoppingCart.Initial();
+        lock (events)
+            return events.Aggregate<CartEvent, ShoppingCart>(new ShoppingCart.Initial(), ShoppingCart.Evolve);
+    }
+
+    public void Append(Guid cartId, CartEvent @event)
+    {
+        var events = carts.GetOrAdd(cartId, _ => []);
+        lock (events)
+            events.Add(@event);
 
         expirations.GetOrAdd(cartId,
             id => clock.CreateTimer(_ => Expire(id), null, ExpiresAfter, Timeout.InfiniteTimeSpan));
     }
 
-    public IReadOnlyList<string> Products(Guid cartId)
-    {
-        if (!carts.TryGetValue(cartId, out var products))
-            return [];
-        lock (products)
-            return [.. products];
-    }
+    public IReadOnlyList<string> Products(Guid cartId) =>
+        Get(cartId) is ShoppingCart.Open(var products) ? products : [];
 
     public static OrderPlaced OrderFor(Guid cartId, IReadOnlyList<string> products) =>
-        new(cartId) { Total = 5 * products.Count, Products = products };
+        new(cartId) { Total = products.Sum(PriceList.Of), Products = products };
 
     private void Expire(Guid cartId)
     {

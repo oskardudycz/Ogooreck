@@ -36,7 +36,7 @@ src/dotnet/
 ├── Ogooreck.Tests/                              library tests
 ├── Ogooreck.Sample.Api/                         sample API used by the API tests
 ├── Ogooreck.Api.Tests/                          API testing samples
-├── Ogooreck.Sample.Wolverine/                   sample Wolverine app (in-memory, local queues) used by the messaging tests
+├── Ogooreck.Sample.Wolverine/                   sample Wolverine shop (in-memory, local queues) used by the messaging tests; its cart decider is the one the business logic samples test
 ├── Ogooreck.Wolverine.Tests/                    messaging samples: recorded messages, catch-up, actions and publishing
 ├── Ogooreck.Wolverine.FSharp.Tests/             F# messaging sample: the same scenario written in F#
 ├── Ogooreck.Sample.Aspire.Api/                  sample API hosted by Aspire, exporting traces and metrics over OTLP and producing to Kafka
@@ -49,7 +49,7 @@ src/dotnet/
 ├── Ogooreck.NUnit.Tests/                        NUnit sample: one passing and one failing scenario
 ├── Ogooreck.MSTest.Tests/                       MSTest sample: one passing and one failing scenario
 ├── Ogooreck.TUnit.Tests/                        TUnit sample: one passing and one failing scenario
-├── Ogooreck.BusinessLogic.Tests/                C# business logic testing samples
+├── Ogooreck.BusinessLogic.Tests/                C# business logic testing samples, on the Wolverine sample shop's cart
 └── Ogooreck.BusinessLogic.FSharp.Tests/         F# business logic testing samples
 ```
 
@@ -129,7 +129,7 @@ Tests use xUnit v3, and the F# samples add FsCheck properties. Each test reads a
 
 `./build.sh test` requires 100% line and branch coverage of the `Ogooreck`, `Ogooreck.Wolverine`, `Ogooreck.Marten`, `Ogooreck.Kafka` and `Ogooreck.RabbitMQ` libraries and of the `Ogooreck.Mcp` server, each from its own test projects: `Ogooreck` from `Ogooreck.Tests`, `Ogooreck.Api.Tests`, `Ogooreck.BusinessLogic.Tests`, `Ogooreck.BusinessLogic.FSharp.Tests`, `Ogooreck.NUnit.Tests`, `Ogooreck.MSTest.Tests`, `Ogooreck.TUnit.Tests` and `Ogooreck.Aspire.Tests`, `Ogooreck.Wolverine` from `Ogooreck.Wolverine.Tests` and `Ogooreck.Wolverine.FSharp.Tests`, and each other library from the test project of the same name. A plug library's tests don't count for `Ogooreck`, so a library can't rely on another's tests. [coverlet](https://github.com/coverlet-coverage/coverlet) (`coverlet.MTP`) collects the coverage in every test project. Each test project names the library it covers in `CoveredLibrary`, and `src/dotnet/Coverage/<library>.testconfig.json` keeps its report to that library. The build program runs the tests through the MCP server's `ogooreck_test_run` with `--coverlet`, which sums the reports per library, and checks the result in [`Program.cs`](./src/dotnet/Ogooreck.Build/Program.cs). This does more than confirm the tests run the code they're meant to. It also surfaces code no test can reach. A branch you can't cover is often one that can't execute: a null check on a value that's never null, or a `default` case the type already rules out. When that's the case, the better fix is usually to remove the branch, not to write a test that only satisfies the check. So treat a coverage gap as a question about the code first, and the test second. To see a library's gaps without the full build, run its test project through the MCP server's `ogooreck_test_run` with `coverage` set to the library name and `--configuration Release` in `arguments`. It uses coverlet with the project's `testconfig.json` and merges the reports the same way, so in Release it counts what the build counts; a Debug build has more lines and branches.
 
-We reach the coverage from the outside in. Tests drive the public API the same way calling code does: `Spec.Given(...).When(...).Then(...)`. The internals are covered because real usage runs through them, not because a test reaches into an internal method. Tests written this way survive refactors and read as examples of the API. [`BankAccountTests`](./src/dotnet/Ogooreck.BusinessLogic.Tests/Deciders/BankAccountTests.cs) is a good place to start for business logic, and [`CausationTests`](./src/dotnet/Ogooreck.Api.Tests/API/Messages/CausationTests.cs) for API specifications.
+We reach the coverage from the outside in. Tests drive the public API the same way calling code does: `Spec.Given(...).When(...).Then(...)`. The internals are covered because real usage runs through them, not because a test reaches into an internal method. Tests written this way survive refactors and read as examples of the API. [`ShoppingCartTests`](./src/dotnet/Ogooreck.BusinessLogic.Tests/Deciders/ShoppingCartTests.cs) is a good place to start for business logic, and [`CausationTests`](./src/dotnet/Ogooreck.Api.Tests/API/Messages/CausationTests.cs) for API specifications.
 
 ### Documented public API
 
@@ -143,11 +143,11 @@ Writing the comment also tells you something about the API. A member you can't d
 
 Shared skills live in `.agents/skills/<name>/SKILL.md`. That file is the canonical body, so edit the skill there.
 
-Codex and OpenCode read `.agents/skills/` directly. Claude Code does not, so `.claude/commands/<name>.md` holds a thin pointer that reads the skill file. OpenCode also gets a pointer in `.opencode/commands/<name>.md`, which exposes the skill as a `/name` slash command.
+Codex and OpenCode read `.agents/skills/` directly. Claude Code reads skills from `.claude/skills/<name>/SKILL.md` and loads one by itself when its description fits the task. A skill that agents must follow without being asked, such as `ogooreck-api-tests`, gets a thin pointer there; the others get a pointer in `.claude/commands/<name>.md`, which runs as a `/name` command. OpenCode also gets a pointer in `.opencode/commands/<name>.md`, which exposes the skill as a `/name` slash command.
 
 When adding a skill, write the body in `.agents/skills/` with `name` and `description` in the front matter, then add both pointer files.
 
-The `ogooreck-api-tests` skill ships in the Ogooreck package, so its body is `src/dotnet/Ogooreck/skills/ogooreck-api-tests/SKILL.source.md`, which the build turns into `SKILL.md` next to it. `.agents/skills/ogooreck-api-tests/SKILL.md` and both command files only point to it. Follow that skill whenever you write or fix an Ogooreck test in this repository, the samples included.
+The `ogooreck-api-tests` skill ships in the Ogooreck package, so its body is `src/dotnet/Ogooreck/skills/ogooreck-api-tests/SKILL.source.md`, which the build turns into `SKILL.md` next to it. `.agents/skills/ogooreck-api-tests/SKILL.md`, `.claude/skills/ogooreck-api-tests/SKILL.md` and `.opencode/commands/ogooreck-api-tests.md` only point to it. Follow that skill whenever you write or fix an Ogooreck test in this repository, the samples included.
 
 See `.agents/README.md` for how skills and the change-check hooks work. Run the hook tests from the repository root with `node --test .agents/hooks/*.spec.ts .opencode/plugins/*.spec.ts`.
 
