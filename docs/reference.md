@@ -1,0 +1,108 @@
+# Reference
+
+[Ogooreck](../README.md) · [Business logic](business-logic.md) · [API](api-testing.md) · [Messaging](messaging.md) · [Telemetry](telemetry.md) · [Given / When / Then](given-when-then.md) · [Agents](coding-agents.md) · **Reference**
+
+## Packages
+
+| Package | For |
+|---|---|
+| [Ogooreck](https://www.nuget.org/packages/Ogooreck/) | Business logic and API specifications, spans and metrics, the export of test runs |
+| [Ogooreck.Wolverine](https://www.nuget.org/packages/Ogooreck.Wolverine/) | Apps that publish and handle messages with Wolverine |
+| [Ogooreck.Marten](https://www.nuget.org/packages/Ogooreck.Marten/) | Apps that store events with Marten |
+| [Ogooreck.Kafka](https://www.nuget.org/packages/Ogooreck.Kafka/) | Apps that produce and consume Kafka messages |
+| [Ogooreck.RabbitMQ](https://www.nuget.org/packages/Ogooreck.RabbitMQ/) | Apps that publish and consume RabbitMQ messages |
+| [Ogooreck.Mcp](https://www.nuget.org/packages/Ogooreck.Mcp/) | The MCP server, a dotnet tool |
+
+The packages target .NET 10 and .NET 11.
+
+## Setting up the specification
+
+Call these before the first step. Each replaces a default.
+
+| Setup | Does |
+|---|---|
+| `ApiSpecification<Program>`, `ApiSpecification.For<Program>()` | Starts the app in process with `WebApplicationFactory<Program>` on the first step |
+| `For<Program>(factory => factory.WithWebHostBuilder(...))` | Changes the host: settings, services |
+| `ApiSpecification.For(async () => address)` | Uses an app that runs out of process |
+| `ApiSpecification.For(host)` | Uses a host you built with `UseTestServer()` |
+| `.Use(plugin)` | Adds a plugin; repeatable |
+| `.Deadline(TimeSpan)` | How long a catch-up or an expectation may wait before it fails; 30 seconds by default |
+| `.Clock(TimeProvider)` | The clock that measures the deadline |
+| `.Json(JsonSerializerOptions)` | The JSON options of `Body` and of publishing; the app's by default |
+| `.Telemetry(source)` | Where spans and metrics come from; `TelemetrySources.Off` turns them off |
+| `.CatchUp(ct => ...)` | Adds a catch-up of your own, run after each step |
+| `.Publishing(...)`, `.PublishingWith<TService>(...)` | Sets the function of `Publish(...)` steps |
+| `.AppendingToStream(...)`, `.AppendingToStreamWith<TService>(...)` | Sets the function of `AppendToStream(...)` steps |
+| `api.With(spec => ...)` | Another setup on the same running app |
+| `api.WithNewApp(spec => ...)` | Another setup on a new copy of the app |
+
+## Steps
+
+| Step | Does |
+|---|---|
+| `Request(client => ...)`, `Request((client, ctx) => ...)` | Sends a request; `ctx` has the earlier responses and `CreatedId()` |
+| `Publish(messages...)` | Publishes messages as another system would |
+| `AppendToStream(streamId, events...)` | Appends events to a stream |
+| `Action(ctx => ...)` | Runs any code, such as moving a fake clock |
+| `Attempt(step)` | Runs a Given step that may fail |
+| `Eventually(request)` | Sends the When request again until its response expectations pass |
+| `Scenario(steps...)` | Combines steps into a reusable array |
+
+## Expectations
+
+| Outcome | Expectation |
+|---|---|
+| Status and body | `ExpectResponse(status, Body(new { ... }))` |
+| Headers | `Location(...)`, `ETag(WeakETag(version))`, `Headers(...)` inside `ExpectResponse` |
+| Redirect or page | `RedirectsTo(...)`, `HtmlContaining(...)` inside `ExpectResponse` |
+| Anything else about the response | `Satisfying(response => ...)` inside `ExpectResponse` |
+| Rejected request | `ExpectError(status, problemDetails)` |
+| Published messages | `ExpectPublished(...)`, `ExpectNothingPublished()`, `ExpectPublishedIn(recorder, ...)` |
+| Appended events | `ExpectAppended(...)`, `ExpectNothingAppended()`, `ExpectAppendedIn(recorder, ...)` |
+| Which message caused which | `ExpectCausation(Published(message, Sent(command)))`, with `Published`, `Sent` and `Appended` |
+| A consumer that stays on a failed message | `ExpectConsumerFailure(message)` |
+| A consumer that moved past a failed message | `ExpectConsumerSkip(message)` |
+| Spans | `ExpectTrace(Span(...))`, `ExpectCorrelatedTrace()` |
+| Metrics | `ExpectMetric(name, tags, increase)` |
+| Business logic | `Then(events...)`, `Then(state)`, `Then(assertions...)`, `ThenThrows<TException>(...)` |
+
+## What each plugin waits for
+
+| Plugin | Caught up when | Failed and skipped messages |
+|---|---|---|
+| `WolverinePlugin` | Wolverine's tracked session of the step has finished | `ExpectHandlerFailure(message)`, `ExpectDeadLettered(message)` |
+| `MartenPlugin` | Each async projection has processed the events the step appended | `ExpectProjectionFailure<TView>(event)`, `ExpectProjectionSkipped<TView>(event)` |
+| `KafkaPlugin.Decorating()` | Each consumer of the app has read up to the end offsets and polls again | `ExpectConsumerGroupFailure(group, message)` |
+| `RabbitMQPlugin.Decorating()` | A probe sent through each consumed queue has come back, and no handler is running | `ExpectQueueConsumerFailure(queue, message)`, `ExpectQueueConsumerRejected(queue, message)` |
+| `KafkaPlugin.Consuming(...)` | Never: it reads topics from the test, for an app out of process | |
+
+- A message tried more than `ConsumerFailsAfter(attempts)` times, 3 by default, fails the step at once.
+- `WaitingOnlyFor(...)` limits the Marten, Kafka and RabbitMQ plugins to some projections, consumer groups or queues.
+- Run Wolverine tests that expect failed or dead-lettered messages one at a time, as Wolverine's docs keep tracked-session tests in one collection.
+- With `KafkaPlugin.Consuming(...)`, `ExpectPublished` passes as soon as the expected messages arrive, in order with others between them.
+
+## Message headers
+
+| Header | Holds |
+|---|---|
+| `messageType` | The message type name |
+| `messageId` | The id of the message |
+| `correlationId` | The id shared by the messages of one flow |
+| `causationId` | The id of the message that caused this one |
+| `traceparent` | The W3C trace context of the step |
+
+Pass your own `MessageHeaders` to the plugin's `Headers(...)` when your app uses other names.
+
+## MCP server tools
+
+| Tool | Returns |
+|---|---|
+| `ogooreck_test_run` | The status, counts, slowest tests, build errors and failed tests of a run; with `coverage` or `--coverlet`, code coverage; with `repeat`, `repeatFor` or `repeatUntil`, runs until a failure; with `hangTimeout`, stops a hung run |
+| `ogooreck_test_spans` | The span tree of a test |
+| `ogooreck_scenario_diagram` | A Mermaid sequence diagram of a test's steps and messages |
+| `ogooreck_find_spans` | Spans by name, error or attribute |
+| `ogooreck_concurrent_spans` | What ran during a span, in other tests too |
+| `ogooreck_slowest_steps` | The slowest steps, catch-ups, app starts and expectations |
+| `ogooreck_critical_path` | The chain of spans that set the time of a run or a test, and the time no span covers |
+| `ogooreck_export_spans` | All spans, written to a JSON file |
+| `ogooreck_import_spans` | Spans of an earlier run, such as a CI run, read back for the other tools |

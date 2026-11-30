@@ -13,7 +13,7 @@ namespace Ogooreck.RabbitMQ.Tests;
 
 public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
 {
-    private readonly Guid orderId = Guid.NewGuid();
+    private readonly Guid cartId = Guid.NewGuid();
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
@@ -30,8 +30,8 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
         await using var shop = broker.App.With(spec => spec.Use(plugin));
 
         await shop.Given()
-            .When(PlaceOrder(orderId))
-            .Then([ExpectPublishedIn(plugin.Published, new OrderPlaced(orderId), new ShipOrder(orderId))], ct);
+            .When(PlaceOrder(cartId))
+            .Then([ExpectPublishedIn(plugin.Published, new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -41,8 +41,8 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
         await using var shop = broker.App.With(spec => spec.Use(plugin));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(PlaceOrder(orderId))
-                .Then([ExpectPublishedIn(plugin.Published, new OrderPlaced(orderId))], ct));
+            shop.Given().When(PlaceOrder(cartId))
+                .Then([ExpectPublishedIn(plugin.Published, new OrderPlaced(cartId))], ct));
 
         Assert.Contains("its message-type header is missing", error.Message);
     }
@@ -56,8 +56,8 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
         await using var shop = broker.App.With(spec => spec.Use(plugin));
 
         await shop.Given()
-            .When(PlaceOrder(orderId))
-            .Then([ExpectPublishedIn(plugin.Published, new OrderPlaced(orderId), new OrderPlaced(orderId))], ct);
+            .When(PlaceOrder(cartId))
+            .Then([ExpectPublishedIn(plugin.Published, new OrderPlaced(cartId), new OrderPlaced(cartId))], ct);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class RabbitMQPluginOptionsTests(RabbitMQBroker broker)
             Messaging.RabbitMQ.CatchingUpWith(token => broker.UntilEmpty(app.Queues.ShippingQueue, token)));
 
         await shop.Given()
-            .When(GetOrder(orderId))
+            .When(GetOrder(cartId))
             .Then([ExpectResponse(NotFound)], ct);
     }
 }

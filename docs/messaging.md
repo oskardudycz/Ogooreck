@@ -1,0 +1,414 @@
+# Testing messaging and event stores
+
+[Ogooreck](../README.md) · [Business logic](business-logic.md) · [API](api-testing.md) · **Messaging** · [Telemetry](telemetry.md) · [Given / When / Then](given-when-then.md) · [Agents](coding-agents.md) · [Reference](reference.md)
+
+Much of what an app does happens after the request returns: a handler reacts to an event, a projection updates a view, a consumer reads from a topic. A plugin lets Ogooreck see that work. It records what the app publishes or appends, and after each step it waits until the app's consumers have processed what the step caused. Then the next step starts, and the expectations check the complete result.
+
+You add a plugin with `Use(plugin)` in the specification. It wraps the services the app already registers, such as its Kafka producer or its Marten store, so the app itself doesn't change. Each plugin comes in its own package, so you add only the ones for the tools your app uses.
+
+## Wolverine
+
+```shell
+dotnet add package Ogooreck.Wolverine
+```
+
+The plugin needs to know which types are your messages:
+
+<!-- snippet: WolverinePlugin -->
+<a id='snippet-WolverinePlugin'></a>
+```cs
+public static class Messaging
+{
+    public static readonly WolverinePlugin Wolverine = new WolverinePlugin()
+        .MessageTypes(type => type.Namespace == typeof(OrderPlaced).Namespace);
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/Messaging.cs#L6-L14' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePlugin' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The specification uses it, with a [fake clock plugin](#write-a-plugin) for the tests that move time:
+
+<!-- snippet: WolverineShopApi -->
+<a id='snippet-WolverineShopApi'></a>
+```cs
+public class ShopApi: ApiSpecification<Program>
+{
+    public ShopApi()
+        : base(spec => spec
+            .Use(Messaging.Wolverine)
+            .Use(((ShopApi)spec).AppClock))
+    { }
+
+    public FakeClock AppClock { get; } = new();
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/ShopApi.cs#L5-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineShopApi' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A message from another system is a step too. Here the payment provider confirms a payment, and the test checks the app's reaction:
+
+<!-- snippet: WolverinePublish -->
+<a id='snippet-WolverinePublish'></a>
+```cs
+[Fact]
+public Task ConfirmedPayment_MarksTheOrderPaid() =>
+    api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+        .When(Publish(new PaymentConfirmed(cartId)))
+        .Then([ExpectPublished(new OrderPaid(cartId))], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L70-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePublish' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+After each step, the plugin waits until Wolverine has handled, dead-lettered or forwarded every message the step caused. The [getting started](../README.md#getting-started) shows more Wolverine tests.
+
+## Marten
+
+```shell
+dotnet add package Ogooreck.Marten
+```
+
+<!-- snippet: MartenPlugin -->
+<a id='snippet-MartenPlugin'></a>
+```cs
+public static class EventStore
+{
+    public static readonly MartenPlugin Marten = new();
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Fixtures/EventStore.cs#L5-L12' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenPlugin' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The specification points the app at the test database. Each copy of the app gets its own schema, so copies don't see each other's data:
+
+<!-- snippet: MartenShopApi -->
+<a id='snippet-MartenShopApi'></a>
+```cs
+public class ShopApi(PostgresDatabase database): ApiSpecification<Program>(
+    factory => factory.WithWebHostBuilder(builder => builder
+        .UseSetting("ConnectionStrings:Marten", database.ConnectionString)
+        .UseSetting("Marten:Schema", $"shop_{Guid.NewGuid():N}")),
+    spec => spec.Use(EventStore.Marten));
+```
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Fixtures/ShopApi.cs#L5-L13' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenShopApi' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`ExpectAppended` checks the events the When step appended, and `ExpectCausation` which event caused which:
+
+<!-- snippet: MartenExpectAppended -->
+<a id='snippet-MartenExpectAppended'></a>
+```cs
+[Fact]
+public Task PlacingAnOrder_AppendsOrderPlaced() =>
+    shop.Given(AddProduct(cartId, "socks"))
+        .When(PlaceOrder(cartId))
+        .Then([ExpectAppended(new OrderPlaced(cartId))], ct);
+
+[Fact]
+public Task ShippingAnOrder_AppendsOrderShipped_CausedByOrderPlaced() =>
+    shop.Given()
+        .When(ShipOrder(cartId))
+        .Then([
+            ExpectCausation(Appended(new OrderPlaced(cartId),
+                Appended(new OrderShipped(cartId))))
+        ], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Orders/OrdersApiTests.cs#L15-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenExpectAppended' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+After each step, the plugin waits until the async projections have processed the events the step appended, so a read right after a write sees it:
+
+<!-- snippet: MartenProjectionCatchUp -->
+<a id='snippet-MartenProjectionCatchUp'></a>
+```cs
+[Fact]
+public Task AddingAProduct_ShowsItInTheCartProjection() =>
+    shop.Given(AddProduct(cartId, "socks"))
+        .When(GetCart(cartId))
+        .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))],
+            ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Orders/OrdersApiTests.cs#L34-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenProjectionCatchUp' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`AppendToStream(streamId, events...)` appends events directly, as a Given step or as the When step; the [API page](api-testing.md#set-up-the-state-with-events-messages-and-time) shows it. It supports Guid and string stream ids, as the app's Marten configuration sets them.
+
+## Kafka
+
+```shell
+dotnet add package Ogooreck.Kafka
+```
+
+`Decorating()` wraps the app's `IProducer` and `IConsumer` registrations:
+
+<!-- snippet: KafkaPlugin -->
+<a id='snippet-KafkaPlugin'></a>
+```cs
+public static class Messaging
+{
+    public static readonly KafkaPlugin<string, string> Kafka =
+        KafkaPlugin.Decorating().MessageTypes(typeof(OrderPlaced),
+            typeof(CartClosed), typeof(ShipOrder), typeof(OrderPaid),
+            typeof(StockChecked));
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Fixtures/Messaging.cs#L6-L16' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaPlugin' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The specification points the sample app at the test broker through the app's own settings. Point yours at the broker the way your app reads its settings. A low `fetch.wait.max.ms` on the app's consumers is worth copying: after each step, Ogooreck waits until each consumer polls again, and a poll can wait that long for new data.
+
+<!-- snippet: KafkaShopApi -->
+<a id='snippet-KafkaShopApi'></a>
+```cs
+public class ShopApi(KafkaBroker broker): ApiSpecification<Program>(
+    factory => factory.WithWebHostBuilder(builder => builder
+        .UseSetting("Kafka:BootstrapServers", broker.BootstrapServers)
+        .UseSetting("Kafka:Topic", Topic)
+        .UseSetting("Kafka:ShippingGroupId", "shop-shipping")
+        .UseSetting("Kafka:Consumer:fetch.wait.max.ms", "10")),
+    spec => spec.Use(Messaging.Kafka.PublishingTo(Topic)))
+{
+    public const string Topic = "shop";
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Fixtures/ShopApi.cs#L6-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaShopApi' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Placing an order publishes `OrderPlaced`. The app's shipping consumer reads it and publishes `ShipOrder`. The plugin waits until that consumer has read up to the end of the topic, so the test sees both messages, and the next step sees the order shipped:
+
+<!-- snippet: KafkaCatchUp -->
+<a id='snippet-KafkaCatchUp'></a>
+```cs
+[Fact]
+public Task PlacingAnOrder_ShipsIt() =>
+    shop.Given()
+        .When(PlaceOrderToShip(cartId))
+        .Then([
+            ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId)),
+            ExpectCausation(Published(new OrderPlaced(cartId),
+                Sent(new ShipOrder(cartId))))
+        ], ct);
+
+[Fact]
+public Task AfterPlacingAnOrder_TheCartShowsItShipped() =>
+    shop.Given(PlaceOrderToShip(cartId))
+        .When(GetCart(cartId))
+        .Then([ExpectResponse(OK, Body(new { cartId, shipped = true }))], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Shipping/ShippingApiTests.cs#L15-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaCatchUp' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`PublishingTo(topic)` in the specification lets a step publish a message as another system would. In Given it builds the state that the next request reads; in When the test checks how the app reacts:
+
+<!-- snippet: KafkaPublishSetup -->
+<a id='snippet-KafkaPublishSetup'></a>
+```cs
+[Fact]
+public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
+    shop.Given(Publish(new OrderPlaced(cartId)))
+        .When(GetCart(cartId))
+        .Then([
+            ExpectResponse(OK, Body(new { cartId, shipped = true }))
+        ], ct);
+
+[Fact]
+public Task PublishingAnOrder_ProducesTheShippingCommand() =>
+    shop.Given()
+        .When(Publish(new OrderPlaced(cartId)))
+        .Then([
+            ExpectCausation(Published(new OrderPlaced(cartId),
+                Sent(new ShipOrder(cartId))))
+        ], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Kafka.Tests/Shipping/ShippingApiTests.cs#L35-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-KafkaPublishSetup' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Publish(...)` produces through the app's own producer, as JSON, with the step's trace context and the [recommended headers](#message-headers). Use `PublishingTo(topic, key)` when your app needs a Kafka key. The topic must exist: Ogooreck creates no topics.
+
+## RabbitMQ
+
+```shell
+dotnet add package Ogooreck.RabbitMQ
+```
+
+`Decorating()` wraps the app's `IConnection`:
+
+<!-- snippet: RabbitMQPlugin -->
+<a id='snippet-RabbitMQPlugin'></a>
+```cs
+public static class Messaging
+{
+    public static readonly RabbitMQPlugin RabbitMQ = RabbitMQPlugin.Decorating()
+        .MessageTypes(typeof(OrderPlaced), typeof(ShipOrder));
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Fixtures/Messaging.cs#L6-L14' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQPlugin' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: RabbitMQShopApi -->
+<a id='snippet-RabbitMQShopApi'></a>
+```cs
+public class ShopApi(RabbitMQBroker broker): ApiSpecification<Program>(
+    factory => factory.WithWebHostBuilder(builder => builder
+        .UseSetting("RabbitMQ:ConnectionString", broker.ConnectionString)
+        .UseSetting("RabbitMQ:Exchange", "shop")
+        .UseSetting("RabbitMQ:ShippingQueue", "shop-shipping")),
+    spec => spec.Use(Messaging.RabbitMQ.PublishingTo("shop")));
+```
+<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Fixtures/ShopApi.cs#L5-L14' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQShopApi' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+After each step, the plugin sends a probe through each queue the app consumes, and waits until the probe comes back and no handler is running:
+
+<!-- snippet: RabbitMQCatchUp -->
+<a id='snippet-RabbitMQCatchUp'></a>
+```cs
+[Fact]
+public Task PlacingAnOrder_ShipsIt() =>
+    shop.Given()
+        .When(PlaceOrder(cartId))
+        .Then([
+            ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId)),
+            ExpectCausation(Published(new OrderPlaced(cartId),
+                Sent(new ShipOrder(cartId))))
+        ], ct);
+
+[Fact]
+public Task AfterPlacingAnOrder_TheOrderIsShipped() =>
+    shop.Given(PlaceOrder(cartId))
+        .When(GetOrder(cartId))
+        .Then([ExpectResponse(OK, Body(new { status = "Shipped" }))], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Shipping/ShippingApiTests.cs#L15-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQCatchUp' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`PublishingTo(exchange)` lets a step publish to that exchange, with publisher confirms. The routing key is the message type's name unless you pass one:
+
+<!-- snippet: RabbitMQPublishSetup -->
+<a id='snippet-RabbitMQPublishSetup'></a>
+```cs
+[Fact]
+public Task PublishedOrder_IsShippedBeforeTheNextStep() =>
+    shop.Given(Publish(new OrderPlaced(cartId)))
+        .When(GetOrder(cartId))
+        .Then([
+            ExpectResponse(OK, Body(new { status = "Shipped" }))
+        ], ct);
+
+[Fact]
+public Task PublishingAnOrder_ProducesTheShippingCommand() =>
+    shop.Given()
+        .When(Publish(new OrderPlaced(cartId)))
+        .Then([
+            ExpectCausation(Published(new OrderPlaced(cartId),
+                Sent(new ShipOrder(cartId))))
+        ], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Shipping/ShippingApiTests.cs#L35-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQPublishSetup' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The exchange, the queues and their bindings must exist: Ogooreck creates none.
+
+## When a consumer fails on a message
+
+A consumer can fail on a message in two ways, and Ogooreck treats them differently:
+
+- **The tool keeps retrying it**, such as a Kafka record read again and again, or a RabbitMQ message redelivered. After `ConsumerFailsAfter(attempts)` tries, 3 by default, the step fails at once with the consumer, the message and the error, instead of waiting for the deadline. When that failure is the behaviour you test, expect it with `ExpectConsumerFailure(message)`.
+- **The tool moves past it**, such as Wolverine moving it to the dead letter queue, Marten skipping an event its projection failed on, or a RabbitMQ consumer rejecting it. The step goes on and lists the skip on its `catch-up` span. Expect it with `ExpectConsumerSkip(message)`.
+
+Each plugin also has expectations named after its tool, such as `ExpectDeadLettered(message)` for Wolverine or `ExpectProjectionFailure<TView>(event)` for Marten. The [reference](reference.md#what-each-plugin-waits-for) lists them.
+
+When the deadline passes before the app catches up, the step fails with how far each consumer got, for example:
+
+```text
+When action: the app didn't catch up within 00:00:01. OrderStatus projection: processed up to event 118 of 120.
+```
+
+## When the tests start the app more than once
+
+Each specification starts its own copy of the app, so a class fixture used by three test classes starts three copies, each with its own consumers. If two copies read the same Kafka consumer group or the same RabbitMQ queue, the broker gives each message to one of them, and a test can wait for a message that the other copy handled. Give each copy its own group or queue name through the app's settings, for example `.UseSetting("Kafka:ShippingGroupId", $"shop-shipping-{Guid.NewGuid():N}")`, as the Marten specification above does with the schema.
+
+## Your own consumer
+
+A consumer that no plugin knows, such as a background loop that hands work to other tasks, needs a catch-up of your own: `CatchUp(ct => ...)` runs after each step, and the next step waits for it. For one test, add it with `api.With(spec => spec.CatchUp(...))`, which keeps the same running app.
+
+To report progress in the deadline message, write the catch-up as a class: an `ICatchUp` runs after each step, and an `IStepTracker` runs around it. Each gets a `CatchUpContext` with the `Token` that stops at the deadline, the `TimeLeft`, and `NotCaughtUp(consumer, progress)` and `CaughtUp(consumer)` for the message. It reports a failed message with `Failed(consumer, message, error)` or a skipped one with `Skipped(consumer, message, error)`, as [above](#when-a-consumer-fails-on-a-message).
+
+## Your own publisher or appender
+
+`Publish(...)` and `AppendToStream(...)` steps go through a function that the plugin configures. To publish or append the way your app does, register your adapter as the core contract, `IMessagePublisher` or `IStreamAppender`, in the app's services; the plugins use it when the app has one. Or set the function for a specification: `PublishingWith<TService>(...)` and `AppendingToStreamWith<TService>(...)` resolve a service of the app for each step, and the plugins still record the result and catch up:
+
+<!-- snippet: RabbitMQPublisherOverride -->
+<a id='snippet-RabbitMQPublisherOverride'></a>
+```cs
+[Fact]
+public async Task CustomPublisher_UsesTheAppsExchangeAndShippingStillCatchesUp()
+{
+    var id = Guid.NewGuid();
+    await using var api = broker.App.With(spec => spec
+        .PublishingWith<EventPublisher>(async (publisher, request, _) =>
+        {
+            foreach (var message in request.Messages)
+                await publisher.Publish(message, request.Traceparent);
+        }));
+
+    await api.Given(Publish(new OrderPlaced(id)))
+        .When(Fixtures.ShopRequests.GetOrder(id))
+        .Then([
+            ExpectResponse(System.Net.HttpStatusCode.OK,
+                Body(new { status = "Shipped" }))
+        ], ct);
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.RabbitMQ.Tests/Publishing/PublishingTests.cs#L16-L37' title='Snippet source file'>snippet source</a> | <a href='#snippet-RabbitMQPublisherOverride' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`EventPublisher` is the sample app's own service, so the test reuses the app's exchange and routing rules.
+
+## Write a plugin
+
+A plugin implements `ISpecificationPlugin`. Its `Register` method can add services to the test host, a recorder of published or appended messages, a catch-up, a publish function and an append function. The fake clock of the shop needs only a service:
+
+<!-- snippet: FakeClockPlugin -->
+<a id='snippet-FakeClockPlugin'></a>
+```cs
+public sealed class FakeClock: ISpecificationPlugin
+{
+    private readonly FakeTimeProvider time = new();
+
+    public void Advance(TimeSpan by) => time.Advance(by);
+
+    public void Register(SpecificationPluginRegistration registration) =>
+        registration.Services(services =>
+            services.AddSingleton<TimeProvider>(time));
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/FakeClock.cs#L7-L20' title='Snippet source file'>snippet source</a> | <a href='#snippet-FakeClockPlugin' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+For another messaging tool, decorate the app's own service with `services.Decorate<TService>(...)`, record its calls with `CallRecorder.Wrap(...)`, and read the recommended headers with `MessageReader`. Register an `IMessagePublisher` or `IStreamAppender` with `TryAdd`, as the Wolverine and Marten plugins do, so an app can still use its own.
+
+## Message headers
+
+The Kafka and RabbitMQ plugins read the recommended headers with no setup: `messageType`, `messageId`, `correlationId`, `causationId` and `traceparent`. An app with other header names passes its own `MessageHeaders` to `Headers(...)`.
+
+## How messages are tied to a test
+
+Each step gets a new W3C trace context. Ogooreck sends it as the `traceparent` header of each request, and passes it to actions and publish functions. ASP.NET Core starts the request's `Activity` from it, so the app carries it on when it reads `Activity.Current.Id` and writes it as the `traceparent` header of the messages and events it publishes.
+
+Ogooreck counts a message or an event as the When step's when it carries the When step's trace id. That's why the messages of Given steps, of other tests on the same broker, and late arrivals from earlier tests stay out of `ExpectPublished` and `ExpectAppended`, and why tests can share a broker and a database in parallel. When `ExpectPublished` misses a message the app did publish, check that the message carries the `traceparent` header.
+
+## An app with no idle signal
+
+Some apps give no way to know they're done, such as a read model that a scheduled job updates. For those, wrap the When request in `Eventually(...)`: Ogooreck sends it again while its response expectations fail, until they pass or the deadline passes.
+
+<!-- snippet: WolverineEventually -->
+<a id='snippet-WolverineEventually'></a>
+```cs
+[Fact]
+public Task PlacedOrder_EventuallyShowsAsPlaced() =>
+    api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+        .When(Eventually(GetOrder(cartId)))
+        .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L98-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineEventually' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->

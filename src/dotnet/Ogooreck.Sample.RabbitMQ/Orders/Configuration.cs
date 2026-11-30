@@ -4,8 +4,6 @@ using Ogooreck.Sample.RabbitMQ.Shipping;
 
 namespace Ogooreck.Sample.RabbitMQ.Orders;
 
-public record PlaceOrder(Guid OrderId);
-
 public static class Configuration
 {
     public static IServiceCollection AddOrders(this IServiceCollection services) =>
@@ -13,11 +11,11 @@ public static class Configuration
 
     public static IEndpointRouteBuilder MapOrders(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/orders", async (PlaceOrder order, EventPublisher events, OrderStatuses orders, ShippingFaults faults) =>
+        app.MapPost("/carts/{cartId:guid}/orders", async (Guid cartId, EventPublisher events, OrderStatuses orders, ShippingFaults faults) =>
         {
-            orders.Placed(order.OrderId);
-            await events.Publish(new OrderPlaced(order.OrderId), EventPublisher.CurrentTraceparent(),
-                toAMissingExchange: faults.PublishesToAMissingExchange(order.OrderId));
+            orders.Placed(cartId);
+            await events.Publish(new OrderPlaced(cartId), EventPublisher.CurrentTraceparent(),
+                toAMissingExchange: faults.PublishesToAMissingExchange(cartId));
             return Results.Accepted();
         });
 

@@ -40,13 +40,13 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     [Fact]
     public async Task CreatedIdOfT_ParsesTheLocation()
     {
-        int? createdId = null;
+        Guid? createdId = null;
         CartCreated? created = null;
 
         await api.Given(CreateCart())
             .When(Request(async (client, ctx) =>
             {
-                createdId = ctx.CreatedId<int>();
+                createdId = ctx.CreatedId<Guid>();
                 created = await ctx.Responses[0].Content.ReadFromJsonAsync<CartCreated>(TestContext.Current.CancellationToken);
                 return await client.GetAsync($"/carts/{createdId}", TestContext.Current.CancellationToken);
             }))
@@ -63,8 +63,19 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
                 .When(Request((client, ctx) => client.GetAsync($"/carts/{ctx.CreatedId()}", TestContext.Current.CancellationToken)))
                 .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
 
-        Assert.Contains("When request: no created response was found among the 1 earlier responses", error.Message);
+        Assert.Contains("When request: no created response was found among the 1 earlier response, so", error.Message);
         Assert.Contains($"response 1: 200 OK from POST /carts/{cartId}/products", error.Message);
+    }
+
+    [Fact]
+    public async Task CreatedId_WithoutACreatedResponseAmongSeveral_CountsTheResponsesInThePlural()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
+                .When(Request((client, ctx) => client.GetAsync($"/carts/{ctx.CreatedId()}", TestContext.Current.CancellationToken)))
+                .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
+
+        Assert.Contains("When request: no created response was found among the 2 earlier responses, so", error.Message);
     }
 
     [Fact]
@@ -138,7 +149,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
             }))
             .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken);
 
-        Assert.Equal($$"""{"id":{{createdId}}}""", bodies[0]);
+        Assert.Equal($$"""{"id":"{{createdId}}"}""", bodies[0]);
         Assert.NotEqual(bodies[0], bodies[1]);
     }
 

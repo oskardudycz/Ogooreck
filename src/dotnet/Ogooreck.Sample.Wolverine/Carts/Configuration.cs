@@ -14,11 +14,15 @@ public static class Configuration
     public static IEndpointRouteBuilder MapCarts(this IEndpointRouteBuilder app)
     {
         app.MapPost("/carts/{cartId:guid}/products",
-            async (Guid cartId, AddProductRequest request, CartStore carts, CartViews views, IMessageBus bus) =>
+            async (Guid cartId, AddProductRequest request, CartStore carts, CartViews views, TimeProvider clock,
+                IMessageBus bus) =>
             {
-                carts.Add(cartId, request.Product);
+                var command = new ShoppingCart.Command.AddProduct(
+                    cartId, request.Product, PriceList.Of(request.Product), clock.GetUtcNow());
+                var productAdded = ShoppingCartDecider.Decide(command, carts.Get(cartId));
+                carts.Append(cartId, productAdded);
                 views.Changing();
-                await bus.PublishAsync(new ProductAdded(cartId, request.Product));
+                await bus.PublishAsync(productAdded);
                 return Results.NoContent();
             });
 

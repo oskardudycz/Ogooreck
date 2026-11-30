@@ -9,22 +9,22 @@ namespace Ogooreck.RabbitMQ.Tests;
 
 public class ShippingTests(RabbitMQBroker broker)
 {
-    private readonly Guid orderId = Guid.NewGuid();
+    private readonly Guid cartId = Guid.NewGuid();
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task ExactCheckPasses_AfterTheConsumerShipsTheOrder()
     {
         await broker.App.Given()
-            .When(PlaceOrder(orderId))
-            .Then([ExpectPublished(new OrderPlaced(orderId), new ShipOrder(orderId))], ct);
+            .When(PlaceOrder(cartId))
+            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
     public async Task TheNextStep_SeesTheOrderShipped_WithoutEventually()
     {
-        await broker.App.Given(PlaceOrder(orderId))
-            .When(GetOrder(orderId))
+        await broker.App.Given(PlaceOrder(cartId))
+            .When(GetOrder(cartId))
             .Then([ExpectResponse(OK, Body(new { status = "Shipped" }))], ct);
     }
 
@@ -32,55 +32,55 @@ public class ShippingTests(RabbitMQBroker broker)
     public async Task RecommendedHeaders_AreReadWithoutAReadFunction()
     {
         await broker.App.Given()
-            .When(PlaceOrder(orderId))
+            .When(PlaceOrder(cartId))
             .Then([
-                ExpectCausation(Published(new OrderPlaced(orderId),
-                    Sent(new ShipOrder(orderId))))
+                ExpectCausation(Published(new OrderPlaced(cartId),
+                    Sent(new ShipOrder(cartId))))
             ], ct);
     }
 
     [Fact]
     public async Task NackWithRequeueOnTheFirstTry_ExactCheckStillPasses()
     {
-        broker.App.Faults.NackTheFirstTryOf(orderId);
+        broker.App.Faults.NackTheFirstTryOf(cartId);
 
         await broker.App.Given()
-            .When(PlaceOrder(orderId))
-            .Then([ExpectPublished(new OrderPlaced(orderId), new ShipOrder(orderId))], ct);
+            .When(PlaceOrder(cartId))
+            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
     public async Task RejectWithRequeueOnTheFirstTry_ExactCheckStillPasses()
     {
-        broker.App.Faults.RejectTheFirstTryOf(orderId);
+        broker.App.Faults.RejectTheFirstTryOf(cartId);
 
         await broker.App.Given()
-            .When(PlaceOrder(orderId))
-            .Then([ExpectPublished(new OrderPlaced(orderId), new ShipOrder(orderId))], ct);
+            .When(PlaceOrder(cartId))
+            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
     public async Task SlowHandler_ExactCheckStillPasses()
     {
-        broker.App.Faults.HoldShippingOf(orderId);
+        broker.App.Faults.HoldShippingOf(cartId);
         await using var shop = broker.App.With(spec => spec.CatchUp(async (step, token) =>
         {
             await step(token);
-            broker.App.Faults.ReleaseShippingOf(orderId);
+            broker.App.Faults.ReleaseShippingOf(cartId);
         }));
 
         await shop.Given()
-            .When(PlaceOrder(orderId))
-            .Then([ExpectPublished(new OrderPlaced(orderId), new ShipOrder(orderId))], ct);
+            .When(PlaceOrder(cartId))
+            .Then([ExpectPublished(new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]
     public async Task PublishToAMissingExchange_FailsTheRequestAndRecordsNothing()
     {
-        broker.App.Faults.PublishToAMissingExchangeFor(orderId);
+        broker.App.Faults.PublishToAMissingExchangeFor(cartId);
 
         await broker.App.Given()
-            .When(PlaceOrder(orderId))
+            .When(PlaceOrder(cartId))
             .Then([
                 ExpectResponse(InternalServerError),
                 ExpectNothingPublished()

@@ -1,86 +1,43 @@
-// begin-snippet: StateBasedShoppingCartTests
 using Ogooreck.BusinessLogic;
-using Ogooreck.BusinessLogic.Tests.Aggregates.StateBased.Pricing;
-using Ogooreck.BusinessLogic.Tests.Aggregates.StateBased.Products;
 
 namespace Ogooreck.BusinessLogic.Tests.Aggregates.StateBased;
 
-using static ProductItemBuilder;
-using static ShoppingCartEventsBuilder;
+#region StateBasedAggregateTests
 
 public class ShoppingCartTests
 {
-    private readonly Random random = new();
+    private static readonly DateTimeOffset now =
+        new(2026, 11, 30, 10, 0, 0, TimeSpan.Zero);
+
+    private readonly Guid cartId = Guid.NewGuid();
 
     private readonly HandlerSpecification<ShoppingCart> Spec =
         Specification.For<ShoppingCart>();
 
-    private class DummyProductPriceCalculator: IProductPriceCalculator
-    {
-        private readonly decimal price;
-
-        public DummyProductPriceCalculator(decimal price) => this.price = price;
-
-        public IReadOnlyList<PricedProductItem> Calculate(
-            params ProductItem[] productItems) =>
-            productItems.Select(pi => PricedProductItem.For(pi, price))
-                .ToList();
-    }
-
     [Fact]
-    public void GivenMissingCart_WhenOpen_ThenSucceeds()
-    {
-        var shoppingCartId = Guid.NewGuid();
-        var clientId = Guid.NewGuid();
-
-        Spec.Given()
-            .When(() => ShoppingCart.Open(shoppingCartId, clientId))
-            .Then((state, _) =>
+    public void AddingAProduct_AddsItsPriceToTheTotal() =>
+        Spec.Given(ShoppingCart.Create(cartId))
+            .When(cart => cart.AddProduct("socks", 7.5m))
+            .Then((cart, _) =>
             {
-                Assert.Equal(shoppingCartId, state.Id);
-                Assert.Equal(clientId, state.ClientId);
-                Assert.Empty(state.ProductItems);
-                Assert.Equal(ShoppingCartStatus.Pending, state.Status);
-                Assert.Equal(0, state.TotalPrice);
+                Assert.Equal(new[] { "socks" }, cart.Products);
+                Assert.Equal(7.5m, cart.Total);
             });
-    }
 
     [Fact]
-    public void GivenOpenCart_WhenAddProduct_ThenSucceeds()
+    public void ConfirmingACart_ConfirmsIt()
     {
-        var shoppingCartId = Guid.NewGuid();
+        var cartWithSocks = ShoppingCart.Create(cartId);
+        cartWithSocks.AddProduct("socks", 7.5m);
 
-        var productItem = ValidProductItem();
-        var price = random.Next(1, 1000);
-        var priceCalculator = new DummyProductPriceCalculator(price);
-
-        Spec.Given(OpenedShoppingCart(shoppingCartId))
-            .When(cart => cart.AddProduct(priceCalculator, productItem))
-            .Then((state, _) =>
+        Spec.Given(cartWithSocks)
+            .When(cart => cart.Confirm(now))
+            .Then((cart, _) =>
             {
-                Assert.NotEmpty(state.ProductItems);
-                Assert.Equal(
-                    PricedProductItem.For(productItem, price),
-                    state.ProductItems.Single());
+                Assert.Equal(CartStatus.Confirmed, cart.Status);
+                Assert.Equal(now, cart.ConfirmedAt);
             });
     }
 }
 
-public static class ShoppingCartEventsBuilder
-{
-    public static ShoppingCart OpenedShoppingCart(Guid shoppingCartId)
-    {
-        var clientId = Guid.NewGuid();
-
-        return ShoppingCart.Open(shoppingCartId, clientId);
-    }
-}
-
-public static class ProductItemBuilder
-{
-    private static readonly Random Random = new();
-
-    public static ProductItem ValidProductItem() =>
-        ProductItem.From(Guid.NewGuid(), Random.Next(1, 100));
-}
-// end-snippet
+#endregion

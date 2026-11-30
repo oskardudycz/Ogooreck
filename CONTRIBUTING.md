@@ -97,7 +97,7 @@ src/dotnet/
 ├── Ogooreck.Tests/                              library tests
 ├── Ogooreck.Sample.Api/                         sample API used by the API tests
 ├── Ogooreck.Api.Tests/                          API testing samples
-├── Ogooreck.Sample.Wolverine/                   sample Wolverine app (in-memory, local queues) used by the messaging tests
+├── Ogooreck.Sample.Wolverine/                   sample Wolverine shop (in-memory, local queues) used by the messaging tests; its cart decider is the one the business logic samples test
 ├── Ogooreck.Wolverine.Tests/                    messaging samples: recorded messages, catch-up, actions and publishing
 ├── Ogooreck.Wolverine.FSharp.Tests/             F# messaging sample: the same scenario written in F#
 ├── Ogooreck.Sample.Aspire.Api/                  sample API hosted by Aspire, exporting traces and metrics over OTLP and producing to Kafka
@@ -110,7 +110,7 @@ src/dotnet/
 ├── Ogooreck.NUnit.Tests/                        NUnit sample: one passing and one failing scenario
 ├── Ogooreck.MSTest.Tests/                       MSTest sample: one passing and one failing scenario
 ├── Ogooreck.TUnit.Tests/                        TUnit sample: one passing and one failing scenario
-├── Ogooreck.BusinessLogic.Tests/                C# business logic testing samples
+├── Ogooreck.BusinessLogic.Tests/                C# business logic testing samples, on the Wolverine sample shop's cart
 └── Ogooreck.BusinessLogic.FSharp.Tests/         F# business logic testing samples
 ```
 
@@ -161,7 +161,7 @@ Alongside formatting, `./build.sh test` checks two more things: full test covera
 
 ### Tests and the README
 
-Tests use [xUnit v3](https://xunit.net/), and the F# samples add [FsCheck](https://fscheck.github.io/FsCheck/) properties. Each test reads as a Given / When / Then scenario through Ogooreck's own API, the same way calling code uses it. What goes in each part, and why, is in the README's [How to test with Given / When / Then](./README.md#how-to-test-with-given--when--then): the samples follow it, because readers copy them. The sample test projects are both tests and documentation: [`BankAccountTests`](./src/dotnet/Ogooreck.BusinessLogic.Tests/Deciders/BankAccountTests.cs) is a good place to start.
+Tests use [xUnit v3](https://xunit.net/), and the F# samples add [FsCheck](https://fscheck.github.io/FsCheck/) properties. Each test reads as a Given / When / Then scenario through Ogooreck's own API, the same way calling code uses it. What goes in each part, and why, is in the README's [How to test with Given / When / Then](./README.md#how-to-test-with-given--when--then): the samples follow it, because readers copy them. The sample test projects are both tests and documentation: [`ShoppingCartTests`](./src/dotnet/Ogooreck.BusinessLogic.Tests/Deciders/ShoppingCartTests.cs) is a good place to start.
 
 The `README.md` is generated. Its code samples come from the sample tests through [MarkdownSnippets](https://github.com/SimonCropp/MarkdownSnippets), so edit [`mdsource/README.source.md`](./mdsource/README.source.md) and the tests, never `README.md` directly. The build regenerates `README.md`, and so does `./build.sh docs`.
 
@@ -169,7 +169,7 @@ The `README.md` is generated. Its code samples come from the sample tests throug
 
 `./build.sh test` requires 100% line and branch coverage of the `Ogooreck`, `Ogooreck.Wolverine`, `Ogooreck.Marten`, `Ogooreck.Kafka` and `Ogooreck.RabbitMQ` libraries and of the `Ogooreck.Mcp` server, each from its own test projects: `Ogooreck` from `Ogooreck.Tests`, `Ogooreck.Api.Tests`, `Ogooreck.BusinessLogic.Tests`, `Ogooreck.BusinessLogic.FSharp.Tests`, `Ogooreck.NUnit.Tests`, `Ogooreck.MSTest.Tests`, `Ogooreck.TUnit.Tests` and `Ogooreck.Aspire.Tests`, `Ogooreck.Wolverine` from `Ogooreck.Wolverine.Tests` and `Ogooreck.Wolverine.FSharp.Tests`, and each other library from the test project of the same name. A plug library's tests don't count for `Ogooreck`, so a library can't rely on another's tests. [coverlet](https://github.com/coverlet-coverage/coverlet) (`coverlet.MTP`) collects the coverage in every test project. Each test project names the library it covers in `CoveredLibrary`, and `src/dotnet/Coverage/<library>.testconfig.json` keeps its report to that library. The build program runs the tests through the MCP server's `ogooreck_test_run` with `--coverlet`, which sums the reports per library, and checks the result in [`Program.cs`](./src/dotnet/Ogooreck.Build/Program.cs). This does more than confirm the tests run the code they're meant to. It also surfaces code no test can reach. A branch you can't cover is often one that can't execute: a null check on a value that's never null, or a `default` case the type already rules out. When that's the case, the better fix is usually to remove the branch, not to write a test that only satisfies the check. So treat a coverage gap as a question about the code first, and the test second. To see a library's gaps without the full build, run its test project through the MCP server's `ogooreck_test_run` with `coverage` set to the library name and `--configuration Release` in `arguments`. It uses coverlet with the project's `testconfig.json` and merges the reports the same way, so in Release it counts what the build counts; a Debug build has more lines and branches.
 
-We reach the coverage from the outside in. Tests drive the public API the same way calling code does: `Spec.Given(...).When(...).Then(...)`. The internals are covered because real usage runs through them, not because a test reaches into an internal method. Tests written this way survive refactors and read as examples of the API. [`BankAccountTests`](./src/dotnet/Ogooreck.BusinessLogic.Tests/Deciders/BankAccountTests.cs) is a good place to start for business logic, and [`CausationTests`](./src/dotnet/Ogooreck.Api.Tests/API/Messages/CausationTests.cs) for API specifications.
+We reach the coverage from the outside in. Tests drive the public API the same way calling code does: `Spec.Given(...).When(...).Then(...)`. The internals are covered because real usage runs through them, not because a test reaches into an internal method. Tests written this way survive refactors and read as examples of the API. [`ShoppingCartTests`](./src/dotnet/Ogooreck.BusinessLogic.Tests/Deciders/ShoppingCartTests.cs) is a good place to start for business logic, and [`CausationTests`](./src/dotnet/Ogooreck.Api.Tests/API/Messages/CausationTests.cs) for API specifications.
 
 ### Documented public API
 

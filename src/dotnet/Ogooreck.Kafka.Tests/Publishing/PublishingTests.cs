@@ -15,8 +15,6 @@ public class PublishingTests(KafkaBroker broker)
 {
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
-    #region KafkaPublisherOverride
-
     [Fact]
     public async Task CustomPublisher_UsesTheAppsTopicAndShippingStillCatchesUp()
     {
@@ -37,8 +35,6 @@ public class PublishingTests(KafkaBroker broker)
             ], ct);
     }
 
-    #endregion
-
     [Fact]
     public async Task PublishStep_WithAMessagePublisherRegisteredInTheApp_PublishesThroughIt_AndStillRecords()
     {
@@ -53,8 +49,6 @@ public class PublishingTests(KafkaBroker broker)
 
         Assert.Equal([new OrderPlaced(id)], Assert.Single(published).Messages);
     }
-
-    #region KafkaPublishToTopic
 
     [Fact]
     public async Task PublishToTopic_ProducesToTheTopicItNames()
@@ -78,8 +72,6 @@ public class PublishingTests(KafkaBroker broker)
                     KafkaOptions.DefaultTopic)
             ], ct);
     }
-
-    #endregion
 
     [Fact]
     public async Task Publishing_WritesTheHeadersAndJsonThePluginReads()

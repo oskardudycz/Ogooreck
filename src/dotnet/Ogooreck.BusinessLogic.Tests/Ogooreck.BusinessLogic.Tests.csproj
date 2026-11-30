@@ -16,6 +16,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Ogooreck\Ogooreck.csproj" />
+      <ProjectReference Include="..\Ogooreck.Sample.Wolverine\Ogooreck.Sample.Wolverine.csproj" />
     </ItemGroup>
 
 </Project>

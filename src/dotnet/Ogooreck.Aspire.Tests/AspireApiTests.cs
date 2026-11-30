@@ -48,7 +48,7 @@ public class AspireApiTests(AspireApi api)
                     ExpectTrace(Span("POST /carts/{id}/orders",
                         new Dictionary<string, string>
                         {
-                            ["cart.id"] = cartId.ToString(), ["cart.closed"] = "true", ["cart.total"] = "1.5"
+                            ["cart.id"] = cartId.ToString(), ["cart.closed"] = "true", ["cart.total"] = "7.5"
                         }))
                 ], Ct);
         }
@@ -77,7 +77,7 @@ public class AspireApiTests(AspireApi api)
             .When(PlaceOrder(cartId))
             .Then([
                 ExpectResponse(Created),
-                ExpectPublished(new OrderPlaced(cartId, 1.5))
+                ExpectPublished(new OrderPlaced(cartId, 7.5))
             ], Ct);
     }
 
@@ -90,7 +90,7 @@ public class AspireApiTests(AspireApi api)
         await api.Given(AddProduct(cartId, "socks"))
             .When(PlaceOrder(cartId))
             .Then([
-                ExpectCausation(PublishedIn(kafka.Published, new OrderPlaced(cartId, 1.5),
+                ExpectCausation(PublishedIn(kafka.Published, new OrderPlaced(cartId, 7.5),
                     SentIn(kafka.Published, new ShipOrder(cartId))))
             ], Ct);
     }

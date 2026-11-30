@@ -59,7 +59,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
                     TestContext.Current.CancellationToken));
 
         Assert.Contains(
-            $"No span '{PlaceOrderSpan}' with attributes {{cart.id={otherCartId}}}, the spans of that name have [{{cart.closed=true, cart.id={secondCartId}, cart.total=0.75,",
+            $"No span '{PlaceOrderSpan}' with attributes {{cart.id={otherCartId}}}, the spans of that name have [{{cart.closed=true, cart.id={secondCartId}, cart.total=7.5,",
             error.Message);
     }
 
@@ -112,7 +112,7 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
             await spec.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
                 .When(PlaceOrder(cartId))
                 .Then([ExpectTrace(Span(PlaceOrderSpan,
-                        new Dictionary<string, string> { ["cart.closed"] = "true", ["cart.total"] = "1.5" }))],
+                        new Dictionary<string, string> { ["cart.closed"] = "true", ["cart.total"] = "57.4" }))],
                     TestContext.Current.CancellationToken);
         }
         finally

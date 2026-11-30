@@ -15,8 +15,6 @@ public class Tests: IClassFixture<ApiSpecification<Program>>
     private readonly ApiSpecification<Program> API;
     public Tests(ApiSpecification<Program> api) => API = api;
 
-    #region ApiGetSample
-
     [Fact]
     public Task GetProducts()
     {
@@ -27,10 +25,6 @@ public class Tests: IClassFixture<ApiSpecification<Program>>
             .Then([ExpectResponse(OK)], ct);
     }
 
-    #endregion ApiGetSample
-
-
-    #region ApiPostSample
 
     [Fact]
     public Task RegisterProduct()
@@ -43,8 +37,6 @@ public class Tests: IClassFixture<ApiSpecification<Program>>
             .Then([ExpectResponse(Created,
                 Location(l => l.StartsWith("/api/products/")))], ct);
     }
-
-    #endregion ApiPostSample
 
     [Fact]
     public Task CanRegisterAndReadAProductUsingAClassFixture() =>

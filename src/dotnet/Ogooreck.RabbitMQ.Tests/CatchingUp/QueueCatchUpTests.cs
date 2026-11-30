@@ -15,7 +15,7 @@ namespace Ogooreck.RabbitMQ.Tests.CatchingUp;
 
 public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
 {
-    private readonly Guid orderId = Guid.NewGuid();
+    private readonly Guid cartId = Guid.NewGuid();
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
     private readonly FakeTimeProvider clock = new();
     private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -24,7 +24,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
 
     public void Dispose() => listener?.Dispose();
 
-    private string Json => $"{{\"orderId\":\"{orderId}\"}}";
+    private string Json => $"{{\"cartId\":\"{cartId}\"}}";
 
     private RabbitMQApi App(RabbitMQPlugin? plugin = null) =>
         new(broker, AppSettings.Own() with { Deadline = TimeSpan.FromSeconds(30) }, plugin);
@@ -59,7 +59,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
             .Select(span => span.GetTagItem("ogooreck.catch_up.skipped"))
             .OfType<string[]>()
             .SelectMany(items => items)
-            .Where(item => item.Contains(orderId.ToString()))
+            .Where(item => item.Contains(cartId.ToString()))
     ];
 
     [Fact]
@@ -68,8 +68,8 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         await using var app = App();
         await using var shop = app.With(spec => spec.Clock(clock));
 
-        await shop.Given(PlaceOrder(orderId))
-            .When(GetOrder(orderId))
+        await shop.Given(PlaceOrder(cartId))
+            .When(GetOrder(cartId))
             .Then([ExpectResponse(OK, Body(new { status = "Shipped" }))], ct);
     }
 
@@ -81,7 +81,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         var queue = new TestQueue(app);
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given(queue.Consumed(NackedWithRequeueUntil(4))).When(queue.Published(new ShipOrder(orderId))).Then([], ct));
+            shop.Given(queue.Consumed(NackedWithRequeueUntil(4))).When(queue.Published(new ShipOrder(cartId))).Then([], ct));
 
         Assert.Equal($"When action: RabbitMQ queue {queue.Name} failed on ShipOrder {Json}: delivered 4 times", error.Message);
     }
@@ -105,7 +105,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
                     await channel.BasicNackAsync(tag, false, true);
                     throw new InvalidOperationException($"The warehouse is closed, delivery {delivered}");
                 }))
-                .When(queue.Published(new ShipOrder(orderId))).Then([], ct));
+                .When(queue.Published(new ShipOrder(cartId))).Then([], ct));
 
         Assert.Equal($"When action: RabbitMQ queue {queue.Name} failed on ShipOrder {Json}: The warehouse is closed, delivery 3",
             error.Message);
@@ -119,7 +119,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         var queue = new TestQueue(app);
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given(queue.Consumed(NackedWithRequeueUntil(4))).When(queue.Published(new ShipOrder(orderId))).Then([], ct));
+            shop.Given(queue.Consumed(NackedWithRequeueUntil(4))).When(queue.Published(new ShipOrder(cartId))).Then([], ct));
 
         Assert.EndsWith(": delivered 4 times", error.Message);
     }
@@ -131,7 +131,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         await using var shop = app.With(spec => spec.Clock(clock));
         var queue = new TestQueue(app);
 
-        await shop.Given(queue.Consumed(NackedWithRequeueUntil(2))).When(queue.Published(new ShipOrder(orderId))).Then([], ct);
+        await shop.Given(queue.Consumed(NackedWithRequeueUntil(2))).When(queue.Published(new ShipOrder(cartId))).Then([], ct);
     }
 
     [Fact]
@@ -142,8 +142,8 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         var queue = new TestQueue(app);
 
         await shop.Given(queue.Consumed(NackedWithRequeueUntil(4)))
-            .When(queue.Published(new ShipOrder(orderId)))
-            .Then([Messaging.RabbitMQ.ExpectQueueConsumerFailure(queue.Name, new ShipOrder(orderId))], ct);
+            .When(queue.Published(new ShipOrder(cartId)))
+            .Then([Messaging.RabbitMQ.ExpectQueueConsumerFailure(queue.Name, new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -154,8 +154,8 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         var queue = new TestQueue(app);
 
         await shop.Given(queue.Consumed(NackedWithRequeueUntil(4)))
-            .When(queue.Published(new ShipOrder(orderId)))
-            .Then([Messaging.RabbitMQ.ExpectConsumerFailure(new ShipOrder(orderId))], ct);
+            .When(queue.Published(new ShipOrder(cartId)))
+            .Then([Messaging.RabbitMQ.ExpectConsumerFailure(new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -167,8 +167,8 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             shop.Given(queue.Consumed(NackedWithRequeueUntil(4)))
-                .When(queue.Published(new ShipOrder(orderId)))
-                .Then([Messaging.RabbitMQ.ExpectQueueConsumerFailure("billing", new ShipOrder(orderId))], ct));
+                .When(queue.Published(new ShipOrder(cartId)))
+                .Then([Messaging.RabbitMQ.ExpectQueueConsumerFailure("billing", new ShipOrder(cartId))], ct));
 
         Assert.Equal($"When action: RabbitMQ queue {queue.Name} failed on ShipOrder {Json}: delivered 4 times", error.Message);
     }
@@ -181,7 +181,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         await using var shop = app.With(spec => spec.Clock(clock));
         var queue = new TestQueue(app);
 
-        await shop.Given(queue.Consumed(Rejected)).When(queue.Published(new ShipOrder(orderId))).Then([], ct);
+        await shop.Given(queue.Consumed(Rejected)).When(queue.Published(new ShipOrder(cartId))).Then([], ct);
 
         Assert.Equal([$"RabbitMQ queue {queue.Name} skipped ShipOrder {Json}"], SkippedOnTheCatchUpSpans());
     }
@@ -194,7 +194,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         await using var shop = app.With(spec => spec.Clock(clock));
         var queue = new TestQueue(app);
 
-        await shop.Given(queue.Consumed(NackedWithoutRequeue)).When(queue.Published(new ShipOrder(orderId))).Then([], ct);
+        await shop.Given(queue.Consumed(NackedWithoutRequeue)).When(queue.Published(new ShipOrder(cartId))).Then([], ct);
 
         Assert.Equal([$"RabbitMQ queue {queue.Name} skipped ShipOrder {Json}"], SkippedOnTheCatchUpSpans());
     }
@@ -207,8 +207,8 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         var queue = new TestQueue(app);
 
         await shop.Given(queue.Consumed(Rejected))
-            .When(queue.Published(new ShipOrder(orderId)))
-            .Then([Messaging.RabbitMQ.ExpectQueueConsumerRejected(queue.Name, new ShipOrder(orderId))], ct);
+            .When(queue.Published(new ShipOrder(cartId)))
+            .Then([Messaging.RabbitMQ.ExpectQueueConsumerRejected(queue.Name, new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -219,8 +219,8 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         var queue = new TestQueue(app);
 
         await shop.Given(queue.Consumed(Rejected))
-            .When(queue.Published(new ShipOrder(orderId)))
-            .Then([Messaging.RabbitMQ.ExpectConsumerSkip(new ShipOrder(orderId))], ct);
+            .When(queue.Published(new ShipOrder(cartId)))
+            .Then([Messaging.RabbitMQ.ExpectConsumerSkip(new ShipOrder(cartId))], ct);
     }
 
     [Fact]
@@ -232,8 +232,8 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             shop.Given(queue.Consumed(Rejected))
-                .When(queue.Published(new ShipOrder(orderId)))
-                .Then([Messaging.RabbitMQ.ExpectQueueConsumerRejected("billing", new ShipOrder(orderId))], ct));
+                .When(queue.Published(new ShipOrder(cartId)))
+                .Then([Messaging.RabbitMQ.ExpectQueueConsumerRejected("billing", new ShipOrder(cartId))], ct));
 
         Assert.Equal(
             $"When action: ExpectConsumerSkip(...): expected RabbitMQ queue billing to skip ShipOrder {Json}, but it didn't.",
@@ -250,8 +250,8 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
 
         try
         {
-            await shop.Given(blocked.Consumed((_, _, _) => release.Task), blocked.Published(new ShipOrder(orderId)), PlaceOrder(orderId))
-                .When(GetOrder(orderId))
+            await shop.Given(blocked.Consumed((_, _, _) => release.Task), blocked.Published(new ShipOrder(cartId)), PlaceOrder(cartId))
+                .When(GetOrder(cartId))
                 .Then([ExpectResponse(OK, Body(new { status = "Shipped" }))], ct);
         }
         finally
@@ -267,7 +267,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
         await using var shop = new RabbitMQApi(broker, settings, Messaging.RabbitMQ.WaitingOnlyFor("billing"));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            shop.Given().When(GetOrder(orderId)).Then([], ct));
+            shop.Given().When(GetOrder(cartId)).Then([], ct));
 
         Assert.Equal(
             $"When request: plugin RabbitMQPlugin failed to start: RabbitMQ plugin: WaitingOnlyFor names queue billing, but the app consumes only: {settings.Queues.ShippingQueue}.",
@@ -298,7 +298,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
                         handling.TrySetResult();
                         return release.Task;
                     }))
-                    .When(blocked.Published(new ShipOrder(orderId), handlerStarted: handling.Task)).Then([], ct);
+                    .When(blocked.Published(new ShipOrder(cartId), handlerStarted: handling.Task)).Then([], ct);
             }
             finally
             {
@@ -318,7 +318,7 @@ public class QueueCatchUpTests(RabbitMQBroker broker): IDisposable
             Messaging.RabbitMQ.CatchingUpWith(new UntilEmpty(broker, settings.Queues.ShippingQueue)));
 
         await shop.Given()
-            .When(GetOrder(orderId))
+            .When(GetOrder(cartId))
             .Then([ExpectResponse(NotFound)], ct);
     }
 

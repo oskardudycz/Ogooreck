@@ -52,14 +52,14 @@ public sealed class ShippingConsumer(
 
         var messageId = Text(headers, "messageId");
         var placed = JsonSerializer.Deserialize<OrderPlaced>(delivery.Body.Span, JsonSerializerOptions.Web)!;
-        if (faults.Blocks(placed.OrderId))
+        if (faults.Blocks(placed.CartId))
         {
             faults.BlockedTheHandler();
             await Task.Delay(Timeout.Infinite, stopping.Token);
         }
 
-        await faults.ShippingOf(placed.OrderId).WaitAsync(stopping.Token);
-        if (faults.FirstTryOf(placed.OrderId) is { } firstTry)
+        await faults.ShippingOf(placed.CartId).WaitAsync(stopping.Token);
+        if (faults.FirstTryOf(placed.CartId) is { } firstTry)
         {
             await Settle(() => firstTry == FirstTry.Nack
                 ? channel!.BasicNackAsync(delivery.DeliveryTag, false, true)
@@ -67,9 +67,9 @@ public sealed class ShippingConsumer(
             return;
         }
 
-        await events.Publish(new ShipOrder(placed.OrderId), Text(headers, "traceparent"),
+        await events.Publish(new ShipOrder(placed.CartId), Text(headers, "traceparent"),
             Text(headers, "correlationId"), messageId);
-        orders.Ship(placed.OrderId);
+        orders.Ship(placed.CartId);
         await Settle(() => channel!.BasicAckAsync(delivery.DeliveryTag, false));
     }
 

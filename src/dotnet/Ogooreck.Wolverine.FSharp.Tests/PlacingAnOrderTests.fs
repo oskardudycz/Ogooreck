@@ -24,7 +24,7 @@ let ``placing an order publishes OrderPlaced`` () =
                        ExpectPublished(
                            OrderPlaced(
                                cartId,
-                               Total = 5m,
+                               Total = 7.5m,
                                Products = [ "socks" ]
                            )
                        ) |],

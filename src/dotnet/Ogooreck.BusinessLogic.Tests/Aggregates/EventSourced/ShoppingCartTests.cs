@@ -1,81 +1,35 @@
-#region EventSourcedShoppingCartTests
-
 using Ogooreck.BusinessLogic;
 using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Core;
-using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Pricing;
-using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Products;
-using Ogooreck.BusinessLogic.Tests.Functions.EventSourced;
 
 namespace Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced;
 
+#region EventSourcedAggregateTests
+
+using Ogooreck.Sample.Wolverine.Events;
 using static AggregateTestExtensions<ShoppingCart>;
-using static ProductItemBuilder;
-using static ShoppingCartEventsBuilder;
 
 public class ShoppingCartTests
 {
-    private readonly Random random = new();
+    private static readonly DateTimeOffset now =
+        new(2026, 11, 30, 10, 0, 0, TimeSpan.Zero);
+
+    private readonly Guid cartId = Guid.NewGuid();
 
     private readonly HandlerSpecification<ShoppingCart> Spec =
-        Specification.For<ShoppingCart>(Handle, ShoppingCart.Evolve);
-
-    private class DummyProductPriceCalculator: IProductPriceCalculator
-    {
-        private readonly decimal price;
-
-        public DummyProductPriceCalculator(decimal price) => this.price = price;
-
-        public IReadOnlyList<PricedProductItem> Calculate(
-            params ProductItem[] productItems) =>
-            productItems.Select(pi => PricedProductItem.For(pi, price))
-                .ToList();
-    }
+        Specification.For<ShoppingCart>(
+            Handle, ShoppingCart.Evolve, ShoppingCart.Initial);
 
     [Fact]
-    public void
-        GivenNonExistingShoppingCart_WhenOpenWithValidParams_ThenSucceeds()
-    {
-        var shoppingCartId = Guid.NewGuid();
-        var clientId = Guid.NewGuid();
-
+    public void CreatingACart_AddsItsFirstProduct() =>
         Spec.Given()
-            .When(() => ShoppingCart.Open(shoppingCartId, clientId))
-            .Then(new ShoppingCartOpened(shoppingCartId, clientId));
-    }
+            .When(() => ShoppingCart.Create(cartId, "socks", 7.5m, now))
+            .Then(new ProductAdded(cartId, "socks", 7.5m, now));
 
     [Fact]
-    public void
-        GivenOpenShoppingCart_WhenAddProductWithValidParams_ThenSucceeds()
-    {
-        var shoppingCartId = Guid.NewGuid();
-
-        var productItem = ValidProductItem();
-        var price = random.Next(1, 1000);
-        var priceCalculator = new DummyProductPriceCalculator(price);
-
-        Spec.Given(ShoppingCartOpened(shoppingCartId))
-            .When(cart => cart.AddProduct(priceCalculator, productItem))
-            .Then(new ProductAdded(shoppingCartId,
-                PricedProductItem.For(productItem, price)));
-    }
-}
-
-public static class ShoppingCartEventsBuilder
-{
-    public static ShoppingCartOpened ShoppingCartOpened(Guid shoppingCartId)
-    {
-        var clientId = Guid.NewGuid();
-
-        return new ShoppingCartOpened(shoppingCartId, clientId);
-    }
-}
-
-public static class ProductItemBuilder
-{
-    private static readonly Random Random = new();
-
-    public static ProductItem ValidProductItem() =>
-        ProductItem.From(Guid.NewGuid(), Random.Next(1, 100));
+    public void ConfirmingACart_ConfirmsIt() =>
+        Spec.Given(new ProductAdded(cartId, "socks", 7.5m, now))
+            .When(cart => cart.Confirm(now))
+            .Then(new CartConfirmed(cartId, now));
 }
 
 public static class AggregateTestExtensions<TAggregate>

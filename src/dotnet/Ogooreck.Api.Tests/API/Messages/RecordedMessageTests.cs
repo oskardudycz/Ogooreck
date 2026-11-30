@@ -124,8 +124,21 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
                 .When(recorded.Adding(new OrderPlaced(cartId), new CartClosed(cartId)))
                 .Then([ExpectAppendedIn(recorded.Items, new OrderPlaced(cartId))], ct));
 
-        Assert.Contains("ExpectAppendedIn(Recorded<Observed>, ...): expected 1 events, but the When step appended 2.", error.Message);
+        Assert.Contains("ExpectAppendedIn(Recorded<Observed>, ...): expected 1 event, but the When step appended 2.", error.Message);
         Assert.Matches(@"Expected:\s+1\. OrderPlaced \{[^\n]*\}\s+Appended by the When step:\s+1\. OrderPlaced \{[^\n]*\}\s+2\. CartClosed \{", error.Message);
+    }
+
+    [Fact]
+    public async Task ExpectAppended_WithMoreEventsThanAppended_CountsTheExpectedEventsInThePlural()
+    {
+        await using var spec = recorded.AppendingSpec(withCatchUp: true);
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            spec.Given()
+                .When(recorded.Adding(new OrderPlaced(cartId)))
+                .Then([ExpectAppendedIn(recorded.Items, new OrderPlaced(cartId), new CartClosed(cartId))], ct));
+
+        Assert.Contains("ExpectAppendedIn(Recorded<Observed>, ...): expected 2 events, but the When step appended 1.", error.Message);
     }
 
     [Fact]

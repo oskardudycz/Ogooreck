@@ -1,0 +1,364 @@
+# Testing the API
+
+[Ogooreck](../README.md) · [Business logic](business-logic.md) · **API** · [Messaging](messaging.md) · [Telemetry](telemetry.md) · [Given / When / Then](given-when-then.md) · [Agents](coding-agents.md) · [Reference](reference.md)
+
+`ApiSpecification<Program>` starts your app in the test process with `WebApplicationFactory<Program>`, sends the requests of each step, and checks what the app did. Add these usings to your tests:
+
+<!-- snippet: ApiUsings -->
+<a id='snippet-ApiUsings'></a>
+```cs
+using Ogooreck.API;
+using Xunit;
+using static System.Net.HttpStatusCode;
+using static Ogooreck.API.ApiSpecification;
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/API/Responses/ApiTests.cs#L2-L9' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiUsings' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The samples on this page test the shop from the [getting started](../README.md#getting-started): carts, products and orders. Most of them call the version of the shop that keeps its data in memory; the last sections use its Marten and Wolverine versions.
+
+## Share one app
+
+Inject `ApiSpecification<Program>` as a class fixture. It starts the app on the first step and stops it after the last test of the class. Each test then uses its own new ids, so the tests of a class, or of several classes, share the app without seeing each other's data.
+
+When the tests need a changed host, such as other settings or a replaced service, write the setup once in a subclass, such as `ShopApi: ApiSpecification<Program>`, and pass it to the base constructor. The Marten version of the shop points the app at the test database this way:
+
+<!-- snippet: MartenShopApi -->
+<a id='snippet-MartenShopApi'></a>
+```cs
+public class ShopApi(PostgresDatabase database): ApiSpecification<Program>(
+    factory => factory.WithWebHostBuilder(builder => builder
+        .UseSetting("ConnectionStrings:Marten", database.ConnectionString)
+        .UseSetting("Marten:Schema", $"shop_{Guid.NewGuid():N}")),
+    spec => spec.Use(EventStore.Marten));
+```
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Fixtures/ShopApi.cs#L5-L13' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenShopApi' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Share that subclass through your test framework's fixtures: `IClassFixture`, a collection or assembly fixture, NUnit's `SetUpFixture` or MSTest's `AssemblyInitialize`. The [reference](reference.md#setting-up-the-specification) lists the other ways to start an app, including one that runs out of process.
+
+## Write each request once
+
+A step is a function of `HttpClient`. Write the requests of a module once, named after what they do, and reuse them in Given and When:
+
+<!-- snippet: ApiRequests -->
+<a id='snippet-ApiRequests'></a>
+```cs
+public static TestStep CreateCart() =>
+    Request(client => client.PostAsync("/carts", null,
+        TestContext.Current.CancellationToken));
+
+public static TestStep AddProduct(Guid cartId, string product) =>
+    Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products",
+        new { product }, TestContext.Current.CancellationToken));
+
+public static TestStep GetCart(Guid cartId) =>
+    Request(client => client.GetAsync($"/carts/{cartId}",
+        TestContext.Current.CancellationToken));
+
+public static TestStep ConfirmCart(Guid cartId, long version) =>
+    Request(client =>
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put,
+            $"/carts/{cartId}/confirmation");
+        request.Headers.IfMatch.Add(
+            EntityTagHeaderValue.Parse(WeakETag(version)));
+        return client.SendAsync(request,
+            TestContext.Current.CancellationToken);
+    });
+
+public static TestStep RemoveProduct(Guid cartId, string product,
+    long version) =>
+    Request(client =>
+    {
+        var request = new HttpRequestMessage(HttpMethod.Delete,
+            $"/carts/{cartId}/products/{product}");
+        request.Headers.IfMatch.Add(
+            EntityTagHeaderValue.Parse(WeakETag(version)));
+        return client.SendAsync(request,
+            TestContext.Current.CancellationToken);
+    });
+
+public static TestStep PlaceOrder(Guid cartId) =>
+    Request(client => client.PostAsync($"/carts/{cartId}/orders", null,
+        TestContext.Current.CancellationToken));
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Fixtures/ShopRequests.cs#L11-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRequests' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A request that needs headers, such as `If-Match` for an optimistic concurrency check, builds an `HttpRequestMessage`, as `ConfirmCart` and `RemoveProduct` do.
+
+## Name the state with scenarios
+
+Most behaviour happens in a state: confirming a cart that has products, or ordering from a confirmed cart. Group the Given steps that build a state into an array named after it, and reuse it across tests:
+
+<!-- snippet: ApiScenario -->
+<a id='snippet-ApiScenario'></a>
+```cs
+public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
+{
+    private readonly ApiSpecification<Program> api;
+    private readonly Guid cartId = Guid.NewGuid();
+    private readonly TestStep[] cartWithTwoProducts;
+    private readonly TestStep[] confirmedCart;
+    private readonly CancellationToken ct =
+        TestContext.Current.CancellationToken;
+
+    public CartScenarioTests(ApiSpecification<Program> api)
+    {
+        this.api = api;
+        cartWithTwoProducts =
+        [
+            AddProduct(cartId, "socks"),
+            AddProduct(cartId, "shoes")
+        ];
+        confirmedCart = Scenario(cartWithTwoProducts,
+            ConfirmCart(cartId, version: 2));
+    }
+
+    [Fact]
+    public Task ConfirmingACart_ClosesIt() =>
+        api.Given(cartWithTwoProducts)
+            .When(ConfirmCart(cartId, version: 2))
+            .Then([ExpectResponse(NoContent)], ct);
+
+    [Fact]
+    public Task RemovingAProduct_LeavesTheOtherProduct() =>
+        api.Given(cartWithTwoProducts,
+                RemoveProduct(cartId, "socks", version: 2))
+            .When(GetCart(cartId))
+            .Then([ExpectResponse(OK,
+                Body(new { products = new[] { "shoes" } }))], ct);
+
+    [Fact]
+    public Task PlacingAnOrder_ForAConfirmedCart_IsAConflict() =>
+        api.Given(confirmedCart)
+            .When(PlaceOrder(cartId))
+            .Then([ExpectError(Conflict,
+                new { title = "Cart already closed" })], ct);
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartScenarioTests.cs#L9-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiScenario' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Given(scenario, more...)` adds steps for one test, and `Scenario(scenario, more...)` builds another reusable array. A scenario can mix requests with the [published messages, appended events and actions](#set-up-the-state-with-events-messages-and-time) below.
+
+## Check the response
+
+`ExpectResponse` checks the status and, optionally, the body and the headers. `Body` compares the fields you list and allows others, and the order and length of arrays matter:
+
+<!-- snippet: ApiGetCart -->
+<a id='snippet-ApiGetCart'></a>
+```cs
+[Fact]
+public Task AddingAProduct_ShowsItInTheCart() =>
+    api.Given(AddProduct(cartId, "socks"))
+        .When(GetCart(cartId))
+        .Then([
+            ExpectResponse(OK,
+                Body(new { products = new[] { "socks" } }),
+                ETag(WeakETag(1)))
+        ], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L17-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiGetCart' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: ApiPostCreated -->
+<a id='snippet-ApiPostCreated'></a>
+```cs
+[Fact]
+public Task PlacingAnOrder_RespondsWithTheOrderAndItsLocation() =>
+    api.Given(AddProduct(cartId, "socks"))
+        .When(PlaceOrder(cartId))
+        .Then([
+            ExpectResponse(Created,
+                Location($"/orders/{cartId}"),
+                Body(new { status = "Placed" }))
+        ], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L72-L84' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiPostCreated' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A request with a stale `If-Match` version gets a different answer than one with the current version:
+
+<!-- snippet: ApiPutWithIfMatch -->
+<a id='snippet-ApiPutWithIfMatch'></a>
+```cs
+[Fact]
+public Task ConfirmingACart_WithItsVersion_ConfirmsIt() =>
+    api.Given(AddProduct(cartId, "socks"))
+        .When(ConfirmCart(cartId, version: 1))
+        .Then([ExpectResponse(NoContent)], ct);
+
+[Fact]
+public Task ConfirmingACart_WithAnOutdatedVersion_IsRejected() =>
+    api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
+        .When(ConfirmCart(cartId, version: 1))
+        .Then([ExpectError(PreconditionFailed)], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L42-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiPutWithIfMatch' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Ogooreck doesn't follow redirects and keeps no cookies, so the test sees what the app answered:
+
+<!-- snippet: ApiRedirectsAndHtml -->
+<a id='snippet-ApiRedirectsAndHtml'></a>
+```cs
+[Fact]
+public Task CartSummary_RedirectsToTheCart() =>
+    api.Given(AddProduct(cartId, "socks"))
+        .When(GetCartSummary(cartId))
+        .Then([ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))], ct);
+
+[Fact]
+public Task OrderPage_ShowsThatTheOrderWasPlaced() =>
+    api.Given(AddProduct(cartId, "socks"), PlaceOrder(cartId))
+        .When(GetOrderPage(cartId))
+        .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L96-L110' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+For any other check, `Satisfying(response => ...)` runs your own assertion on the response.
+
+## Check errors
+
+`ExpectError` checks an error status and, optionally, the problem details the client gets, field by field:
+
+<!-- snippet: ApiErrors -->
+<a id='snippet-ApiErrors'></a>
+```cs
+[Fact]
+public Task GettingAnUnknownCart_IsNotFound() =>
+    api.Given()
+        .When(GetCart(cartId))
+        .Then([ExpectError(NotFound, new { title = "Cart not found" })], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L86-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiErrors' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A Given request that fails stops the test with its step, status and body. Wrap a Given request that may fail, such as reading an order that may not exist yet, in `Attempt(...)`.
+
+## Use an id the server created
+
+A step that needs an id the server generated takes a second argument, the step context. `ctx.CreatedId()` reads the id from the `Location` header of the first `201 Created` response, and `ctx.CreatedId<T>()` converts it:
+
+<!-- snippet: ApiCreatedId -->
+<a id='snippet-ApiCreatedId'></a>
+```cs
+[Fact]
+public Task CreatedCart_CanBeReadByItsId() =>
+    api.Given(CreateCart())
+        .When(Request((client, ctx) =>
+            client.GetAsync($"/carts/{ctx.CreatedId()}", ct)))
+        .Then([ExpectResponse(OK, Body(new { status = "Open" }))], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L31-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCreatedId' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`ctx.Responses` holds all earlier responses, for anything else a step needs from them.
+
+## Set up the state with events, messages and time
+
+A Given step can also append events, publish a message or run an action. With Marten, append the events the app would have written; the projection catch-up runs after the step, so the request reads the result:
+
+<!-- snippet: MartenAppendSetup -->
+<a id='snippet-MartenAppendSetup'></a>
+```cs
+[Fact]
+public Task AppendedProducts_AppearInTheCartProjection() =>
+    shop.Given(AppendToStream(cartId,
+            new ProductAdded(cartId, "socks"),
+            new ProductAdded(cartId, "shoes")))
+        .When(GetCart(cartId))
+        .Then([
+            ExpectResponse(OK,
+                Body(new { products = new[] { "socks", "shoes" } }))
+        ], ct);
+
+[Fact]
+public Task PlacingAnOrder_AfterAppendingProducts_AppendsOnlyTheOrder() =>
+    shop.Given(AppendToStream(cartId, new ProductAdded(cartId, "socks")))
+        .When(PlaceOrder(cartId))
+        .Then([ExpectAppended(new OrderPlaced(cartId))], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Marten.Tests/Appending/EventSetupTests.cs#L42-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-MartenAppendSetup' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+With Wolverine, publish the events as another module would; the handlers finish before the next step:
+
+<!-- snippet: WolverinePublishSetup -->
+<a id='snippet-WolverinePublishSetup'></a>
+```cs
+[Fact]
+public Task PublishedProducts_AppearInTheCartView() =>
+    api.Given(Publish(
+            new ProductAdded(cartId, "socks", 7.5m, now),
+            new ProductAdded(cartId, "shoes", 49.9m, now)))
+        .When(GetCart(cartId))
+        .Then([
+            ExpectResponse(OK,
+                Body(new { products = new[] { "socks", "shoes" } }))
+        ], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L49-L62' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverinePublishSetup' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Action(...)` runs any code between steps, such as moving a fake clock:
+
+<!-- snippet: WolverineAction -->
+<a id='snippet-WolverineAction'></a>
+```cs
+[Fact]
+public async Task AnAbandonedCart_ExpiresAfterADay()
+{
+    await using var shop = new ShopApi();
+
+    await shop.Given(AddProduct(cartId, "socks"))
+        .When(Action(_ =>
+        {
+            shop.AppClock.Advance(TimeSpan.FromDays(1));
+            return Task.CompletedTask;
+        }))
+        .Then([ExpectPublished(new CartExpired(cartId))], ct);
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Orders/OrdersApiTests.cs#L80-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-WolverineAction' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+[Choosing the Given](given-when-then.md#choosing-the-given) explains when to use which.
+
+## Other test frameworks and F#
+
+Ogooreck throws its own `AssertionException`, so it works with any test framework. The [NUnit](/src/dotnet/Ogooreck.NUnit.Tests/CartTests.cs), [MSTest](/src/dotnet/Ogooreck.MSTest.Tests/CartTests.cs) and [TUnit](/src/dotnet/Ogooreck.TUnit.Tests/CartTests.cs) samples run the same cart test.
+
+From F#, open `Ogooreck.API.ApiSpecification` as a type:
+
+<!-- snippet: FSharpApiTest -->
+<a id='snippet-FSharpApiTest'></a>
+```fs
+[<Fact>]
+let ``placing an order publishes OrderPlaced`` () =
+    task {
+        use shop = new Shop()
+        let cartId = Guid.NewGuid()
+
+        do!
+            shop
+                .Given(addProduct cartId "socks")
+                .When(placeOrder cartId)
+                .Then(
+                    [| ExpectResponse(HttpStatusCode.Created)
+                       ExpectPublished(
+                           OrderPlaced(
+                               cartId,
+                               Total = 7.5m,
+                               Products = [ "socks" ]
+                           )
+                       ) |],
+                    TestContext.Current.CancellationToken
+                )
+    }
+```
+<sup><a href='/src/dotnet/Ogooreck.Wolverine.FSharp.Tests/PlacingAnOrderTests.fs#L11-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-FSharpApiTest' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->

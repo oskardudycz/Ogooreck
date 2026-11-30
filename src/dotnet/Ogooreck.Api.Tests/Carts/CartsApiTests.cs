@@ -6,8 +6,6 @@ using static Ogooreck.API.ApiSpecification;
 
 namespace Ogooreck.Api.Tests.Carts;
 
-#region ApiClassFixture
-
 public class CartsApiTests(ApiSpecification<Program> api)
     : IClassFixture<ApiSpecification<Program>>
 {
@@ -15,8 +13,6 @@ public class CartsApiTests(ApiSpecification<Program> api)
 
     private readonly CancellationToken ct =
         TestContext.Current.CancellationToken;
-
-    #endregion
 
     #region ApiGetCart
 

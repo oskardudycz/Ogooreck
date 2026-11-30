@@ -1,179 +1,69 @@
 using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Core;
-using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Pricing;
-using Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced.Products;
 
 namespace Ogooreck.BusinessLogic.Tests.Aggregates.EventSourced;
 
+using Ogooreck.Sample.Wolverine.Events;
+
 public class ShoppingCart: Aggregate
 {
-    public Guid ClientId { get; private set; }
+    private readonly List<string> products = [];
 
-    public ShoppingCartStatus Status { get; private set; }
+    private bool isConfirmed;
 
-    public IList<PricedProductItem> ProductItems { get; private set; } = default!;
+    public static ShoppingCart Initial() => new();
 
-    public decimal TotalPrice => ProductItems.Sum(pi => pi.TotalPrice);
-
-    public static ShoppingCart Open(
-        Guid cartId,
-        Guid clientId)
+    public static ShoppingCart Create(Guid cartId, string product, decimal unitPrice, DateTimeOffset now)
     {
-        return new ShoppingCart(cartId, clientId);
+        var cart = new ShoppingCart();
+        cart.AddProduct(cartId, product, unitPrice, now);
+        return cart;
     }
 
     private ShoppingCart() { }
-
-    private ShoppingCart(
-        Guid id,
-        Guid clientId)
-    {
-        var @event = ShoppingCartOpened.Create(
-            id,
-            clientId
-        );
-
-        Enqueue(@event);
-        Apply(@event);
-    }
 
     public static ShoppingCart Evolve(ShoppingCart cart, object @event)
     {
         switch (@event)
         {
-            case ShoppingCartOpened opened:
-                cart.Apply(opened);
+            case ProductAdded added:
+                cart.Apply(added);
                 break;
-            case ProductAdded productAdded:
-                cart.Apply(productAdded);
-                break;
-            case ProductRemoved productRemoved:
-                cart.Apply(productRemoved);
-                break;
-            case ShoppingCartConfirmed confirmed:
-                cart.Apply(confirmed);
-                break;
-            case ShoppingCartCanceled canceled:
-                cart.Apply(canceled);
+            case CartConfirmed:
+                cart.isConfirmed = true;
                 break;
         }
 
         return cart;
     }
 
-    public void Apply(ShoppingCartOpened @event)
+    public void AddProduct(string product, decimal unitPrice, DateTimeOffset now) =>
+        AddProduct(Id, product, unitPrice, now);
+
+    public void Confirm(DateTimeOffset now)
+    {
+        if (isConfirmed)
+            throw new InvalidOperationException("Cart already closed");
+        if (products.Count == 0)
+            throw new InvalidOperationException("Cart is empty");
+
+        Enqueue(new CartConfirmed(Id, now));
+        isConfirmed = true;
+    }
+
+    private void AddProduct(Guid cartId, string product, decimal unitPrice, DateTimeOffset now)
+    {
+        if (isConfirmed)
+            throw new InvalidOperationException("Cart already closed");
+
+        var @event = new ProductAdded(cartId, product, unitPrice, now);
+
+        Enqueue(@event);
+        Apply(@event);
+    }
+
+    private void Apply(ProductAdded @event)
     {
         Id = @event.CartId;
-        ClientId = @event.ClientId;
-        ProductItems = new List<PricedProductItem>();
-        Status = ShoppingCartStatus.Pending;
-    }
-
-    public void AddProduct(
-        IProductPriceCalculator productPriceCalculator,
-        ProductItem productItem)
-    {
-        if (Status != ShoppingCartStatus.Pending)
-            throw new InvalidOperationException($"Adding product for the cart in '{Status}' status is not allowed.");
-
-        var pricedProductItem = productPriceCalculator.Calculate(productItem).Single();
-
-        var @event = ProductAdded.Create(Id, pricedProductItem);
-
-        Enqueue(@event);
-        Apply(@event);
-    }
-
-    public void Apply(ProductAdded @event)
-    {
-        var newProductItem = @event.ProductItem;
-
-        var existingProductItem = FindProductItemMatchingWith(newProductItem);
-
-        if (existingProductItem is null)
-        {
-            ProductItems.Add(newProductItem);
-            return;
-        }
-
-        ProductItems.Replace(
-            existingProductItem,
-            existingProductItem.MergeWith(newProductItem)
-        );
-    }
-
-    public void RemoveProduct(
-        PricedProductItem productItemToBeRemoved)
-    {
-        if (Status != ShoppingCartStatus.Pending)
-            throw new InvalidOperationException($"Removing product from the cart in '{Status}' status is not allowed.");
-
-        var existingProductItem = FindProductItemMatchingWith(productItemToBeRemoved) ?? throw new InvalidOperationException($"Product with id `{productItemToBeRemoved.ProductId}` and price '{productItemToBeRemoved.UnitPrice}' was not found in cart.");
-
-        if (!existingProductItem.HasEnough(productItemToBeRemoved.Quantity))
-            throw new InvalidOperationException($"Cannot remove {productItemToBeRemoved.Quantity} items of Product with id `{productItemToBeRemoved.ProductId}` as there are only ${existingProductItem.Quantity} items in card");
-
-        var @event = ProductRemoved.Create(Id, productItemToBeRemoved);
-
-        Enqueue(@event);
-        Apply(@event);
-    }
-
-    public void Apply(ProductRemoved @event)
-    {
-        var productItemToBeRemoved = @event.ProductItem;
-
-        var existingProductItem = FindProductItemMatchingWith(@event.ProductItem);
-
-        if (existingProductItem == null)
-            return;
-
-        if (existingProductItem.HasTheSameQuantity(productItemToBeRemoved))
-        {
-            ProductItems.Remove(existingProductItem);
-            return;
-        }
-
-        ProductItems.Replace(
-            existingProductItem,
-            existingProductItem.Subtract(productItemToBeRemoved)
-        );
-    }
-
-    public void Confirm()
-    {
-        if (Status != ShoppingCartStatus.Pending)
-            throw new InvalidOperationException($"Confirming cart in '{Status}' status is not allowed.");
-
-        var @event = ShoppingCartConfirmed.Create(Id, DateTime.UtcNow);
-
-        Enqueue(@event);
-        Apply(@event);
-    }
-
-    public void Apply(ShoppingCartConfirmed @event)
-    {
-        Status = ShoppingCartStatus.Confirmed;
-    }
-
-    public void Cancel()
-    {
-        if (Status != ShoppingCartStatus.Pending)
-            throw new InvalidOperationException($"Canceling cart in '{Status}' status is not allowed.");
-
-        var @event = ShoppingCartCanceled.Create(Id, DateTime.UtcNow);
-
-        Enqueue(@event);
-        Apply(@event);
-    }
-
-    public void Apply(ShoppingCartCanceled @event)
-    {
-        Status = ShoppingCartStatus.Canceled;
-    }
-
-    private PricedProductItem? FindProductItemMatchingWith(PricedProductItem productItem)
-    {
-        return ProductItems
-            .SingleOrDefault(pi => pi.MatchesProductAndPrice(productItem));
+        products.Add(@event.Product);
     }
 }
