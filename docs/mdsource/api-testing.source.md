@@ -50,7 +50,13 @@ Ogooreck doesn't follow redirects and keeps no cookies, so the test sees what th
 
 snippet: ApiRedirectsAndHtml
 
-For any other check, `Satisfying(response => ...)` runs your own assertion on the response.
+`Body(expected)` serializes the expected fields with the app's response JSON settings: MVC's output formatter settings when registered, otherwise the minimal API settings. That includes string enums, naming policies and custom converters. `api.With(spec => spec.Json(options))` overrides these settings for that specification.
+
+For a check that needs a typed body, use `Body<T>(check)`. It deserializes with those same settings:
+
+snippet: ApiTypedBody
+
+For a check on the raw HTTP response, use `Satisfying(response => ...)`. The standalone helpers `GetResultFromJson<T>()` and `ReadFromJsonAsync<T>()` use web defaults unless you pass JSON options; they cannot discover the app's settings from an `HttpResponseMessage`. Prefer the built-in body expectations to copying serializer configuration into the tests.
 
 ## Check errors
 

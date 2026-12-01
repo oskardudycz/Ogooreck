@@ -139,6 +139,7 @@ The Ogooreck package also ships an agent skill that teaches agents to write Ogoo
 - [Testing telemetry and apps out of process](docs/telemetry.md): spans, metrics, Aspire, and test runs as traces.
 - [How to test with Given / When / Then](docs/given-when-then.md): what goes into each part, and why.
 - [Ogooreck for coding agents](docs/coding-agents.md): the MCP server, the agent skill, and finding why a test fails.
+- [Migrating from 0.x](docs/migration.md): request steps, scenarios, JSON assertions and runner setup.
 - [Reference](docs/reference.md): setup options, expectations and plugins at a glance.
 
 Check also my articles: 

@@ -65,6 +65,8 @@ public static class HttpResponseMessageExtensions
 
     /// <summary>
     /// Deserializes the JSON body into <typeparamref name="T"/>, with web defaults when you pass no <paramref name="options"/>.
+    /// This standalone helper cannot discover the app's JSON settings. For response assertions, use <c>Body(expected)</c>
+    /// or <c>Body&lt;T&gt;(check)</c>, which inherit the specification's settings, including enum and custom converters.
     /// It can be called more than once on the same response, and fails with a clear message when the body is <c>null</c>.
     /// </summary>
     /// <example>

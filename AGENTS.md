@@ -187,6 +187,7 @@ Read the code and the logs only after that, to explain what the spans show. If a
 
 ## Working rules
 
+- Use Git worktrees only when explicitly requested by the user.
 - Use simple, direct, straightforward language (STE English). Keep explanations concise, example-based, and focused on the problem. Simplify without oversimplifying.
 - If a requirement or intended behavior is unclear, ask instead of assuming.
 - Do not monkey-patch globals, prototypes, or third-party modules. If a change appears to require monkey-patching, stop and ask first.

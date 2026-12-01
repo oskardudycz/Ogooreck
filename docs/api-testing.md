@@ -219,7 +219,33 @@ public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
 <sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L96-L110' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-For any other check, `Satisfying(response => ...)` runs your own assertion on the response.
+`Body(expected)` serializes the expected fields with the app's response JSON settings: MVC's output formatter settings when registered, otherwise the minimal API settings. That includes string enums, naming policies and custom converters. `api.With(spec => spec.Json(options))` overrides these settings for that specification.
+
+For a check that needs a typed body, use `Body<T>(check)`. It deserializes with those same settings:
+
+<!-- snippet: ApiTypedBody -->
+<a id='snippet-ApiTypedBody'></a>
+```cs
+[Fact]
+public async Task CheckingATypedBody_UsesTheAppsStringEnums()
+{
+    var cartId = Guid.NewGuid();
+
+    await api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
+        .When(GetOrder(cartId))
+        .Then([
+            ExpectResponse(OK, Body<Order>(order =>
+            {
+                Assert.Equal(cartId.ToString(), order.Id);
+                Assert.Equal(OrderStatus.Placed, order.Status);
+            }))
+        ], TestContext.Current.CancellationToken);
+}
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/API/Responses/AppJsonOptionsTests.cs#L24-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiTypedBody' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+For a check on the raw HTTP response, use `Satisfying(response => ...)`. The standalone helpers `GetResultFromJson<T>()` and `ReadFromJsonAsync<T>()` use web defaults unless you pass JSON options; they cannot discover the app's settings from an `HttpResponseMessage`. Prefer the built-in body expectations to copying serializer configuration into the tests.
 
 ## Check errors
 
