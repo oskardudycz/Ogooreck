@@ -143,6 +143,41 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
         Assert.Contains("differs from the expected {\"orderStatus\":\"Placed\"} at: $[orderStatus]: expected <Placed>, but found <no such field>", error.Message);
     }
 
+    [Fact]
+    public async Task MatchingJsonFieldsWithoutCaseSensitivity_MatchesNestedObjectsAndArrays()
+    {
+        var cartId = Guid.NewGuid();
+        await using var insensitive = api.With(spec => spec.Json(new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        }));
+
+        await insensitive.Given(CheckedOutCart(cartId)).When(Ogooreck.Api.Tests.Fixtures.ShopRequests.GetOrder(cartId))
+            .Then([
+                ExpectResponse(OK, Body(new
+                {
+                    Status = "Placed",
+                    Cart = new { Lines = new[] { new { Product = "socks" } } }
+                }))
+            ], TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task MatchingJsonFieldsWithCaseSensitivity_RejectsDifferentCasing()
+    {
+        var cartId = Guid.NewGuid();
+        await using var sensitive = api.With(spec => spec.Json(new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = false
+        }));
+
+        var error = await Assert.ThrowsAsync<Ogooreck.Assertions.AssertionException>(() =>
+            sensitive.Given(CheckedOutCart(cartId)).When(Ogooreck.Api.Tests.Fixtures.ShopRequests.GetOrder(cartId))
+                .Then([ExpectResponse(OK, Body(new { Status = "Placed" }))], TestContext.Current.CancellationToken));
+
+        Assert.Contains("$[Status]: expected <Placed>, but found <no such field>", error.Message);
+    }
+
     private static TestStep[] CheckedOutCart(Guid cartId) =>
     [
         Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products", new { product = "socks" }, TestContext.Current.CancellationToken)),

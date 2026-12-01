@@ -244,7 +244,7 @@ public Task RemovingOneOfTwoProducts_TakesItOutOfTheCart() =>
 
 The table in [Checking the Then](#checking-the-then) lists the checks these samples use.
 
-`Body(expected)` uses the app's response JSON settings, including string enums, naming policies and custom converters. Prefer it for comparisons of known fields. Use `Body<T>(body => ...)` for checks that need a typed value; it deserializes with the same settings. `api.With(spec => spec.Json(options))` overrides those settings for that specification. Keep `Satisfying` for checks on the raw HTTP response. Calling `response.GetResultFromJson<T>()` or `ReadFromJsonAsync<T>()` there uses web defaults, not the app's settings, unless you explicitly pass options. Do not copy the app's JSON configuration into a test to work around that.
+`Body(expected)` uses the app's response JSON settings, including string enums, naming policies and custom converters. Field names are compared using the inherited `PropertyNameCaseInsensitive` setting, including inside nested objects and arrays. Prefer it for comparisons of known fields. Use `Body<T>(body => ...)` for checks that need a typed value; it deserializes with the same settings. `api.With(spec => spec.Json(options))` overrides those settings for that specification. Keep `Satisfying` for checks on the raw HTTP response. Calling `response.GetResultFromJson<T>()` or `ReadFromJsonAsync<T>()` there uses web defaults, not the app's settings, unless you explicitly pass options. Do not copy the app's JSON configuration into a test to work around that.
 
 <!-- snippet: ApiTypedBody -->
 ```cs
