@@ -50,7 +50,7 @@ Ogooreck doesn't follow redirects and keeps no cookies, so the test sees what th
 
 snippet: ApiRedirectsAndHtml
 
-`Body(expected)` serializes the expected fields with the app's response JSON settings: MVC's output formatter settings when registered, otherwise the minimal API settings. That includes string enums, naming policies and custom converters. `api.With(spec => spec.Json(options))` overrides these settings for that specification.
+`Body(expected)` serializes the expected fields with the app's response JSON settings: MVC's output formatter settings when registered, otherwise the minimal API settings. That includes string enums, naming policies and custom converters. Field names are compared using the inherited `PropertyNameCaseInsensitive` setting, including inside nested objects and arrays. `api.With(spec => spec.Json(options))` overrides these settings for that specification.
 
 For a check that needs a typed body, use `Body<T>(check)`. It deserializes with those same settings:
 

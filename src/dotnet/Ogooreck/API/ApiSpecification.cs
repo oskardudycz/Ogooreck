@@ -159,6 +159,7 @@ public partial class ApiSpecification
 
     /// <summary>
     /// Matches the response JSON partially: every field of <paramref name="expected"/>, serialized with the specification's JSON options, must match.
+    /// Field names follow the JSON options' <c>PropertyNameCaseInsensitive</c> setting.
     /// Extra response fields are allowed. Array order and length matter at every level.
     /// </summary>
     /// <example>
@@ -178,7 +179,7 @@ public partial class ApiSpecification
             using var expectedDocument = JsonDocument.Parse(expectedJson);
             using var actualDocument = ParseResponse(actualJson, expectedJson, outcome);
             Expect.EquivalentWithEveryCollectionInOrder(
-                ResponseJson.FieldsOf(actualDocument.RootElement, expectedDocument.RootElement),
+                ResponseJson.FieldsOf(actualDocument.RootElement, expectedDocument.RootElement, outcome.Json.PropertyNameCaseInsensitive),
                 ResponseJson.Value(expectedDocument.RootElement),
                 $"{outcome.When}: response body {actualJson} differs from the expected {expectedJson} at");
         });
