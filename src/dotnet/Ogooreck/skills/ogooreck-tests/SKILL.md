@@ -82,6 +82,7 @@ Then lists the expectations of the When step, run in order; the first that fails
 | Outcome | Expectation |
 |---|---|
 | Status and body | `ExpectResponse(OK, Body(new { ... }))`: `Body` matches the given fields, allows others; array order and length matter |
+| Custom assertions on a JSON body | `Body<T>(body => ...)` inside `ExpectResponse` |
 | Headers | `Location(...)`, `ETag(WeakETag(n))`, `Headers(...)` inside `ExpectResponse` |
 | Redirect or HTML page | `RedirectsTo(...)`, `HtmlContaining(...)` inside `ExpectResponse`; redirects aren't followed |
 | Anything else about the response | `Satisfying(response => ...)` inside `ExpectResponse` |
@@ -242,6 +243,28 @@ public Task RemovingOneOfTwoProducts_TakesItOutOfTheCart() =>
 <!-- endSnippet -->
 
 The table in [Checking the Then](#checking-the-then) lists the checks these samples use.
+
+`Body(expected)` uses the app's response JSON settings, including string enums, naming policies and custom converters. Prefer it for comparisons of known fields. Use `Body<T>(body => ...)` for checks that need a typed value; it deserializes with the same settings. `api.With(spec => spec.Json(options))` overrides those settings for that specification. Keep `Satisfying` for checks on the raw HTTP response. Calling `response.GetResultFromJson<T>()` or `ReadFromJsonAsync<T>()` there uses web defaults, not the app's settings, unless you explicitly pass options. Do not copy the app's JSON configuration into a test to work around that.
+
+<!-- snippet: ApiTypedBody -->
+```cs
+[Fact]
+public async Task CheckingATypedBody_UsesTheAppsStringEnums()
+{
+    var cartId = Guid.NewGuid();
+
+    await api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
+        .When(GetOrder(cartId))
+        .Then([
+            ExpectResponse(OK, Body<Order>(order =>
+            {
+                Assert.Equal(cartId.ToString(), order.Id);
+                Assert.Equal(OrderStatus.Placed, order.Status);
+            }))
+        ], TestContext.Current.CancellationToken);
+}
+```
+<!-- endSnippet -->
 
 ### Ids the server generated
 
@@ -483,6 +506,8 @@ Measurements without a trace id (observable instruments, counters outside a requ
 ## Troubleshooting
 
 Start from the failure message and the spans, not from the code. If the MCP server is configured, run the tests through `ogooreck_test_run`, on a project with a filter or on a whole solution in one call; it sets `OTEL_EXPORTER_OTLP_ENDPOINT`, so Ogooreck exports the spans with no telemetry code in the tests (`OGOORECK_OTLP_EXPORT=false` turns it off). Every Ogooreck span names its test in `test.case.name`.
+
+The MCP server reads TRX results for runner outcomes, skipped tests, timings and cleanup errors; spans explain the work inside the tests. On Microsoft.Testing.Platform, the test project must register a TRX reporter. If the test framework does not provide one, add `Microsoft.Testing.Extensions.TrxReport` with `PrivateAssets="all"`. VSTest supplies its own TRX logger. The reporter is a test-runner prerequisite, not a requirement for using the Ogooreck assertions. See the [migration guide](https://github.com/oskardudycz/Ogooreck/blob/main/docs/migration.md) when upgrading from 0.x.
 
 ### A failing test
 

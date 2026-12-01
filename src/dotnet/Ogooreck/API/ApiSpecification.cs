@@ -183,6 +183,18 @@ public partial class ApiSpecification
                 $"{outcome.When}: response body {actualJson} differs from the expected {expectedJson} at");
         });
 
+    /// <summary>
+    /// Deserializes the response with the specification's JSON options and runs your assertions.
+    /// Use this when comparing known fields with <see cref="Body(object)"/> cannot express the check.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// ExpectResponse(OK, Body&lt;Order&gt;(order =&gt; Assert.Equal(OrderStatus.Placed, order.Status)))
+    /// </code>
+    /// </example>
+    public static ResponseExpectation Body<T>(Action<T> check) =>
+        new(async (response, outcome) => check(await response.GetResultFromJson<T>(outcome.Json)));
+
     /// <summary>Requires exact values of the given response headers.</summary>
     /// <example>
     /// <code>

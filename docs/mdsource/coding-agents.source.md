@@ -12,7 +12,18 @@ Install it as a dotnet tool:
 dotnet tool install --global Ogooreck.Mcp
 ```
 
-Then add it to your agent's configuration, for example `.mcp.json` for Claude Code:
+The MCP server reads TRX results to get the runner's outcomes, skipped tests, timings and failures outside a test, such as fixture cleanup errors. Spans explain what happened during the tests; they do not replace the runner's results.
+
+For Microsoft.Testing.Platform, the test project must register a TRX reporter. If the test framework does not already provide one, add it to each test project the server runs:
+
+```xml
+<PackageReference Include="Microsoft.Testing.Extensions.TrxReport"
+                  Version="2.5.2" PrivateAssets="all" />
+```
+
+With central package management, put the version in `Directory.Packages.props` and omit it from the reference. VSTest includes a TRX logger already. The server supplies the reporting flags for both runners; no reporting flags or file paths belong in the test code. This reporter is needed by the MCP server, not by the Ogooreck assertions.
+
+Then add the server to your agent's configuration, for example `.mcp.json` for Claude Code:
 
 ```json
 {

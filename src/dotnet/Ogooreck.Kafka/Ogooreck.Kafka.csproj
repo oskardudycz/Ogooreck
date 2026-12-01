@@ -26,7 +26,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Confluent.Kafka" Version="2.16.0" />
+        <PackageReference Include="Confluent.Kafka" Version="[2.16.0, 3.0.0)" />
         <InternalsVisibleTo Include="Ogooreck.Kafka.Tests" />
     </ItemGroup>
 

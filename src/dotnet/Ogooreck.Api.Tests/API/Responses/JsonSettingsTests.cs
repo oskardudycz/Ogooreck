@@ -33,13 +33,18 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
 
         await api.Given(sendExample)
             .When(sendExample)
-            .Then([ExpectResponse(OK, Body(Example), Satisfying(async response =>
-            {
-                var json = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-                Assert.Contains("\"display_name\":", json);
-                Assert.Contains($"{prefix}:123", json);
-                Assert.Contains("\"ready\"", json);
-            }))], TestContext.Current.CancellationToken);
+            .Then([
+                ExpectResponse(OK,
+                    Body(Example),
+                    Body<Payload>(body => Assert.Equal(Example, body)),
+                    Satisfying(async response =>
+                    {
+                        var json = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+                        Assert.Contains("\"display_name\":", json);
+                        Assert.Contains($"{prefix}:123", json);
+                        Assert.Contains("\"ready\"", json);
+                    }))
+            ], TestContext.Current.CancellationToken);
 
         var requestBodies = factory!.Services.GetRequiredService<RequestBodies>().Bodies;
         Assert.Equal(2, requestBodies.Count);
@@ -59,8 +64,13 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
 
         await api.Given()
             .When(Request(client => client.PostAsJsonAsync("/json/mvc", Example, Options("mvc"), TestContext.Current.CancellationToken)))
-            .Then([ExpectResponse(OK, Body(Example), Satisfying(async response =>
-                Assert.Contains("output:123", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))))], TestContext.Current.CancellationToken);
+            .Then([
+                ExpectResponse(OK,
+                    Body(Example),
+                    Body<Payload>(body => Assert.Equal(Example, body)),
+                    Satisfying(async response => Assert.Contains("output:123",
+                        await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))))
+            ], TestContext.Current.CancellationToken);
 
         Assert.Contains("mvc:123", Assert.Single(factory!.Services.GetRequiredService<RequestBodies>().Bodies));
     }
@@ -97,8 +107,13 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
             var (api, prefix) = i % 2 == 0 ? (first, "first") : (second, "second");
             return api.Given()
                 .When(Request(client => client.PostAsJsonAsync("/json/minimal", Example, Options(prefix), TestContext.Current.CancellationToken)))
-                .Then([ExpectResponse(OK, Body(Example), Satisfying(async response =>
-                    Assert.Contains($"{prefix}:123", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))))], TestContext.Current.CancellationToken);
+                .Then([
+                    ExpectResponse(OK,
+                        Body(Example),
+                        Body<Payload>(body => Assert.Equal(Example, body)),
+                        Satisfying(async response => Assert.Contains($"{prefix}:123",
+                            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))))
+                ], TestContext.Current.CancellationToken);
         }));
     }
 
@@ -109,7 +124,11 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
         await using var snakeCase = api.With(setup => setup.Json(new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }));
 
         await snakeCase.Given(CheckedOutCart(cartId)).When(GetOrderExport(cartId))
-            .Then([ExpectResponse(OK, Body(new { OrderStatus = "Placed" }))], TestContext.Current.CancellationToken);
+            .Then([
+                ExpectResponse(OK,
+                    Body(new { OrderStatus = "Placed" }),
+                    Body<OrderExport>(body => Assert.Equal("Placed", body.OrderStatus)))
+            ], TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -195,6 +214,7 @@ public class JsonSettingsTests(ApiSpecification<Program> api): IClassFixture<Api
         options.Converters.Add(new JsonStringEnumConverter<Status>(JsonNamingPolicy.CamelCase));
     }
 
+    public record OrderExport(string OrderStatus);
     public record Token(string Value);
     public enum Status { Ready }
     public record Payload(string DisplayName, Token Token, Status Status);

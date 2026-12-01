@@ -53,6 +53,7 @@ Call these before the first step. Each replaces a default.
 | Outcome | Expectation |
 |---|---|
 | Status and body | `ExpectResponse(status, Body(new { ... }))` |
+| Custom assertions on a JSON body | `Body<T>(body => ...)`, using the specification's JSON settings |
 | Headers | `Location(...)`, `ETag(WeakETag(version))`, `Headers(...)` inside `ExpectResponse` |
 | Redirect or page | `RedirectsTo(...)`, `HtmlContaining(...)` inside `ExpectResponse` |
 | Anything else about the response | `Satisfying(response => ...)` inside `ExpectResponse` |
