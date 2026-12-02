@@ -45,20 +45,16 @@ A step is a function of `HttpClient`. Write the requests of a module once, named
 <a id='snippet-ApiRequests'></a>
 ```cs
 public static TestStep CreateCart() =>
-    Request(client => client.PostAsync("/carts", null,
-        TestContext.Current.CancellationToken));
+    Post("/carts");
 
 public static TestStep AddProduct(Guid cartId, string product) =>
-    Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products",
-        new { product }, TestContext.Current.CancellationToken));
+    Post($"/carts/{cartId}/products", new { product });
 
 public static TestStep GetCart(Guid cartId) =>
-    Request(client => client.GetAsync($"/carts/{cartId}",
-        TestContext.Current.CancellationToken));
+    Get($"/carts/{cartId}");
 
 public static TestStep CheckOut(Guid cartId) =>
-    Request(client => client.PostAsync($"/carts/{cartId}/checkout", null,
-        TestContext.Current.CancellationToken));
+    Post($"/carts/{cartId}/checkout");
 
 public static TestStep CheckOut(Guid cartId, long version) =>
     Request(client =>
@@ -83,7 +79,7 @@ public static TestStep RemoveProduct(Guid cartId, string product,
             TestContext.Current.CancellationToken);
     });
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Fixtures/ShopRequests.cs#L11-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRequests' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Fixtures/ShopRequests.cs#L10-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRequests' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A request that needs headers, such as `If-Match` for an optimistic concurrency check, builds an `HttpRequestMessage`, as `CheckOut` and `RemoveProduct` do.
@@ -176,7 +172,7 @@ public Task CheckingOut_RespondsWithTheOrderAndItsLocation() =>
                 Body(new { status = "Placed" }))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L72-L84' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiPostCreated' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L74-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiPostCreated' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A request with a stale `If-Match` version gets a different answer than one with the current version:
@@ -196,7 +192,7 @@ public Task CheckingOutWithAnOutdatedVersion_IsRejected() =>
         .When(CheckOut(cartId, version: 1))
         .Then([ExpectError(PreconditionFailed)], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L42-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiIfMatch' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L44-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiIfMatch' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Ogooreck doesn't follow redirects and keeps no cookies, so the test sees what the app answered:
@@ -216,7 +212,7 @@ public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
         .When(GetOrderPage(cartId))
         .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L96-L110' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L98-L112' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Body(expected)` serializes the expected fields with the app's response JSON settings: MVC's output formatter settings when registered, otherwise the minimal API settings. That includes string enums, naming policies and custom converters. Field names are compared using the inherited `PropertyNameCaseInsensitive` setting, including inside nested objects and arrays. `api.With(spec => spec.Json(options))` overrides these settings for that specification.
@@ -260,14 +256,14 @@ public Task ViewingACartThatDoesNotExist_IsNotFound() =>
         .When(GetCart(cartId))
         .Then([ExpectError(NotFound, new { title = "Cart not found" })], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L86-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiErrors' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L88-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiErrors' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A Given request that fails stops the test with its step, status and body. Wrap a Given request that may fail, such as reading an order that may not exist yet, in `Attempt(...)`.
 
 ## Use an id the server created
 
-A step that needs an id the server generated takes a second argument, the step context. `ctx.CreatedId()` reads the id from the `Location` header of the first `201 Created` response, and `ctx.CreatedId<T>()` converts it:
+A step that needs an id the server generated builds its path from the step context: `Get(ctx => ...)`, or `Request((client, ctx) => ...)`. `ctx.CreatedId()` reads the id from the `Location` header of the first `201 Created` response, and `ctx.CreatedId<T>()` converts it. `Body(ctx => ...)` builds the expected body when Then checks the response, so it sees that id, and any value the test captured while Given and When ran. `Body(new { ... })` builds its object earlier, when the test defines Then. A typed record states every field, so a null field must be null in the response:
 
 <!-- snippet: ApiCreatedId -->
 <a id='snippet-ApiCreatedId'></a>
@@ -275,11 +271,13 @@ A step that needs an id the server generated takes a second argument, the step c
 [Fact]
 public Task ReadingACreatedCartByItsId_ShowsItOpen() =>
     api.Given(CreateCart())
-        .When(Request((client, ctx) =>
-            client.GetAsync($"/carts/{ctx.CreatedId()}", ct)))
-        .Then([ExpectResponse(OK, Body(new { status = "Open" }))], ct);
+        .When(Get(ctx => $"/carts/{ctx.CreatedId()}"))
+        .Then([
+            ExpectResponse(OK, Body(ctx =>
+                new Cart(ctx.CreatedId(), [], CartStatus.Open, 0)))
+        ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L31-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCreatedId' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L31-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCreatedId' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `ctx.Responses` holds all earlier responses, for anything else a step needs from them.

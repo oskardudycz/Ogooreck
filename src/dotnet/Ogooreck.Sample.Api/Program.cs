@@ -106,6 +106,16 @@ app.MapGet("/stream", async (HttpResponse response, CancellationToken ct) =>
 
 app.MapGet("/failure", () => Results.StatusCode(StatusCodes.Status500InternalServerError));
 
+app.MapMethods("/requests/{**rest}", ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "QUERY"],
+    async (HttpRequest request, HttpResponse response) =>
+    {
+        response.Headers["X-Method"] = request.Method;
+        response.Headers["X-Query"] = request.QueryString.Value;
+        foreach (var (name, value) in request.Headers)
+            response.Headers[$"Echo-{name}"] = value;
+        return Results.Ok(new SentRequest(request.Method, request.Path, await new StreamReader(request.Body).ReadToEndAsync()));
+    });
+
 app.MapPost("/drafts", () => Results.Json(new { draft = true }, statusCode: StatusCodes.Status201Created));
 
 app.MapPost("/carts", () =>
@@ -253,6 +263,8 @@ public record Product(
 );
 
 public record AddProductRequest(string Product);
+
+public record SentRequest(string Method, string Path, string Body);
 
 public record CartCreated(Guid Id);
 

@@ -350,5 +350,39 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
             error.Message);
     }
 
+    [Fact]
+    public Task CreatingACart_RespondsWithItsServerGeneratedId() =>
+        api.Given()
+            .When(CreateCart())
+            .Then([ExpectResponse(Created, Body(ctx => new CartCreated(ctx.CreatedId<Guid>())))], TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ExpectingABodyBuiltFromAValueTheGivenStepCaptured_SeesTheValue()
+    {
+        var createdCartId = Guid.Empty;
+
+        return api.Given(Request(async client =>
+            {
+                var response = await client.PostAsync("/carts", null, TestContext.Current.CancellationToken);
+                createdCartId = (await response.Content.ReadFromJsonAsync<CartCreated>(TestContext.Current.CancellationToken))!.Id;
+                return response;
+            }))
+            .When(Request((client, ctx) => client.GetAsync($"/carts/{ctx.CreatedId()}", TestContext.Current.CancellationToken)))
+            .Then([ExpectResponse(OK, Body(_ => new { id = createdCartId.ToString() }))], TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ExpectingABodyBuiltFromTheStepsThatDiffersFromTheResponse_FailsAtTheDifferentField()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(CreateCart())
+                .When(Request((client, ctx) => client.GetAsync($"/carts/{ctx.CreatedId()}", TestContext.Current.CancellationToken)))
+                .Then([ExpectResponse(OK, Body(ctx => new Cart(ctx.CreatedId(), ["socks"], CartStatus.Open, 0)))],
+                    TestContext.Current.CancellationToken));
+
+        Assert.Contains("When request GET /carts/", error.Message);
+        Assert.Contains("$[products]", error.Message);
+    }
+
     private record OrderStatusOnly(string Status);
 }

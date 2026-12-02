@@ -1,5 +1,9 @@
+using System.Collections;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Reflection;
 using System.Text.Json;
 using Ogooreck.Assertions;
 
@@ -54,6 +58,303 @@ public partial class ApiSpecification
     /// </example>
     public static TestStep Request(Func<HttpClient, StepContext, Task<HttpResponseMessage>> send) =>
         new RequestStep(send);
+
+    /// <summary>A <c>GET</c> request to <paramref name="path"/>.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(AddProduct(cartId, "socks")).When(Get("/carts", new() { Query = new { product = "socks" } }))
+    /// </code>
+    /// </example>
+    public static TestStep Get(string path, RequestOptions? options = null) => Get(_ => path, options);
+
+    /// <summary>A <c>GET</c> request to the path that <paramref name="path"/> builds from the earlier steps.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Get(ctx =&gt; $"/carts/{ctx.CreatedId()}"))
+    /// </code>
+    /// </example>
+    public static TestStep Get(Func<StepContext, string> path, RequestOptions? options = null) =>
+        Send(HttpMethod.Get, path, null, options);
+
+    /// <summary>A <c>HEAD</c> request to <paramref name="path"/>.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(AddProduct(cartId, "socks")).When(Head("/carts", new() { Query = new { product = "socks" } }))
+    /// </code>
+    /// </example>
+    public static TestStep Head(string path, RequestOptions? options = null) => Head(_ => path, options);
+
+    /// <summary>A <c>HEAD</c> request to the path that <paramref name="path"/> builds from the earlier steps.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Head(ctx =&gt; $"/carts/{ctx.CreatedId()}"))
+    /// </code>
+    /// </example>
+    public static TestStep Head(Func<StepContext, string> path, RequestOptions? options = null) =>
+        Send(HttpMethod.Head, path, null, options);
+
+    /// <summary>A <c>DELETE</c> request to <paramref name="path"/>.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(AddProduct(cartId, "socks")).When(Delete("/carts", new() { Query = new { product = "socks" } }))
+    /// </code>
+    /// </example>
+    public static TestStep Delete(string path, RequestOptions? options = null) => Delete(_ => path, options);
+
+    /// <summary>A <c>DELETE</c> request to the path that <paramref name="path"/> builds from the earlier steps.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Delete(ctx =&gt; $"/carts/{ctx.CreatedId()}"))
+    /// </code>
+    /// </example>
+    public static TestStep Delete(Func<StepContext, string> path, RequestOptions? options = null) =>
+        Send(HttpMethod.Delete, path, null, options);
+
+    /// <summary>A <c>POST</c> request to <paramref name="path"/>, with <paramref name="body"/> as JSON, or without a body.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Post($"/carts/{cartId}", new AddProductRequest("socks"), new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Post(string path, object? body = null, RequestOptions? options = null) => Post(_ => path, body, options);
+
+    /// <summary>A <c>POST</c> request to <paramref name="path"/> without a body.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Post($"/carts/{cartId}", new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Post(string path, RequestOptions options) => Post(_ => path, null, options);
+
+    /// <summary>A <c>POST</c> request to the path that <paramref name="path"/> builds from the earlier steps, with <paramref name="body"/> as JSON, or without a body.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Post(ctx =&gt; $"/carts/{ctx.CreatedId()}", new AddProductRequest("socks")))
+    /// </code>
+    /// </example>
+    public static TestStep Post(Func<StepContext, string> path, object? body = null, RequestOptions? options = null) =>
+        Send(HttpMethod.Post, path, body, options);
+
+    /// <summary>A <c>POST</c> request without a body to the path that <paramref name="path"/> builds from the earlier steps.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Post(ctx =&gt; $"/carts/{ctx.CreatedId()}", new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Post(Func<StepContext, string> path, RequestOptions options) => Post(path, null, options);
+
+    /// <summary>A <c>PUT</c> request to <paramref name="path"/>, with <paramref name="body"/> as JSON, or without a body.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Put($"/carts/{cartId}", new AddProductRequest("socks"), new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Put(string path, object? body = null, RequestOptions? options = null) => Put(_ => path, body, options);
+
+    /// <summary>A <c>PUT</c> request to <paramref name="path"/> without a body.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Put($"/carts/{cartId}", new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Put(string path, RequestOptions options) => Put(_ => path, null, options);
+
+    /// <summary>A <c>PUT</c> request to the path that <paramref name="path"/> builds from the earlier steps, with <paramref name="body"/> as JSON, or without a body.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Put(ctx =&gt; $"/carts/{ctx.CreatedId()}", new AddProductRequest("socks")))
+    /// </code>
+    /// </example>
+    public static TestStep Put(Func<StepContext, string> path, object? body = null, RequestOptions? options = null) =>
+        Send(HttpMethod.Put, path, body, options);
+
+    /// <summary>A <c>PUT</c> request without a body to the path that <paramref name="path"/> builds from the earlier steps.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Put(ctx =&gt; $"/carts/{ctx.CreatedId()}", new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Put(Func<StepContext, string> path, RequestOptions options) => Put(path, null, options);
+
+    /// <summary>A <c>PATCH</c> request to <paramref name="path"/>, with <paramref name="body"/> as JSON, or without a body.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Patch($"/carts/{cartId}", new AddProductRequest("socks"), new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Patch(string path, object? body = null, RequestOptions? options = null) => Patch(_ => path, body, options);
+
+    /// <summary>A <c>PATCH</c> request to <paramref name="path"/> without a body.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Patch($"/carts/{cartId}", new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Patch(string path, RequestOptions options) => Patch(_ => path, null, options);
+
+    /// <summary>A <c>PATCH</c> request to the path that <paramref name="path"/> builds from the earlier steps, with <paramref name="body"/> as JSON, or without a body.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Patch(ctx =&gt; $"/carts/{ctx.CreatedId()}", new AddProductRequest("socks")))
+    /// </code>
+    /// </example>
+    public static TestStep Patch(Func<StepContext, string> path, object? body = null, RequestOptions? options = null) =>
+        Send(HttpMethod.Patch, path, body, options);
+
+    /// <summary>A <c>PATCH</c> request without a body to the path that <paramref name="path"/> builds from the earlier steps.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Patch(ctx =&gt; $"/carts/{ctx.CreatedId()}", new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Patch(Func<StepContext, string> path, RequestOptions options) => Patch(path, null, options);
+
+    /// <summary>An HTTP <c>QUERY</c> request to <paramref name="path"/>: a safe read whose query goes in <paramref name="body"/>, as JSON, or without a body.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Query($"/carts/{cartId}", new AddProductRequest("socks"), new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Query(string path, object? body = null, RequestOptions? options = null) => Query(_ => path, body, options);
+
+    /// <summary>A <c>QUERY</c> request to <paramref name="path"/> without a body.</summary>
+    /// <param name="path">The path, relative to the app.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Query($"/carts/{cartId}", new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Query(string path, RequestOptions options) => Query(_ => path, null, options);
+
+    /// <summary>A <c>QUERY</c> request to the path that <paramref name="path"/> builds from the earlier steps, with <paramref name="body"/> as JSON, or without a body.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Query(ctx =&gt; $"/carts/{ctx.CreatedId()}", new AddProductRequest("socks")))
+    /// </code>
+    /// </example>
+    public static TestStep Query(Func<StepContext, string> path, object? body = null, RequestOptions? options = null) =>
+        Send(HttpMethod.Query, path, body, options);
+
+    /// <summary>A <c>QUERY</c> request without a body to the path that <paramref name="path"/> builds from the earlier steps.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/carts")).When(Query(ctx =&gt; $"/carts/{ctx.CreatedId()}", new() { Headers = [("If-Match", etag)] }))
+    /// </code>
+    /// </example>
+    public static TestStep Query(Func<StepContext, string> path, RequestOptions options) => Query(path, null, options);
+
+    private static TestStep Send(HttpMethod method, Func<StepContext, string> path, object? body, RequestOptions? options) =>
+        new RequestStep((client, ctx) =>
+        {
+            var request = new HttpRequestMessage(method, WithQuery(path(ctx), options?.Query))
+            {
+                Content = body is null ? null : JsonContent.Create(body, body.GetType(), options: ctx.Json)
+            };
+            foreach (var (name, value) in options?.Headers ?? [])
+                AddHeader(request, name, value);
+            options?.Configure?.Invoke(request, ctx);
+            return client.SendAsync(request, ctx.CancellationToken);
+        });
+
+    private static void AddHeader(HttpRequestMessage request, string name, string value)
+    {
+        if (request.Headers.TryAddWithoutValidation(name, value))
+            return;
+
+        if (request.Content is null)
+            throw new ArgumentException(
+                $"Header {name} describes a request body, but the {request.Method} request to {request.RequestUri} has no body.", nameof(name));
+
+        request.Content.Headers.Remove(name);
+        request.Content.Headers.TryAddWithoutValidation(name, value);
+    }
+
+    private static string WithQuery(string path, object? query)
+    {
+        var parameters = QueryParameters(query)
+            .Where(parameter => parameter.Value is not null)
+            .Select(parameter => $"{Uri.EscapeDataString(parameter.Name)}={Uri.EscapeDataString(parameter.Value!)}")
+            .ToArray();
+
+        return parameters.Length == 0 ? path : $"{path}{(path.Contains('?') ? '&' : '?')}{string.Join('&', parameters)}";
+    }
+
+    private static IEnumerable<(string Name, string? Value)> QueryParameters(object? query) =>
+        query switch
+        {
+            null => [],
+            IDictionary dictionary => dictionary.Keys.Cast<object>()
+                .SelectMany(key => QueryValues(Convert.ToString(key, CultureInfo.InvariantCulture)!, dictionary[key])),
+            _ => query.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .SelectMany(property => QueryValues(property.Name, property.GetValue(query)))
+        };
+
+    private static IEnumerable<(string Name, string? Value)> QueryValues(string name, object? value) =>
+        value is IEnumerable values and not string
+            ? values.Cast<object?>().Select(item => (name, QueryValue(item)))
+            : [(name, QueryValue(value))];
+
+    private static string? QueryValue(object? value) =>
+        value switch
+        {
+            null => null,
+            bool flag => flag ? "true" : "false",
+            DateTime dateTime => dateTime.ToString("O", CultureInfo.InvariantCulture),
+            DateTimeOffset dateTimeOffset => dateTimeOffset.ToString("O", CultureInfo.InvariantCulture),
+            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+            _ => value.ToString()
+        };
 
     /// <summary>A Given request that is allowed to fail.</summary>
     /// <example>
@@ -183,6 +484,20 @@ public partial class ApiSpecification
                 ResponseJson.Value(expectedDocument.RootElement),
                 $"{outcome.When}: response body {actualJson} differs from the expected {expectedJson} at");
         });
+
+    /// <summary>
+    /// Matches the response JSON partially, like <see cref="Body(object)"/>, against the object that <paramref name="expected"/> builds when Then checks the response.
+    /// The function runs after the Given and When steps, so it sees the ids the server generated, through <see cref="StepContext.CreatedId{T}"/>,
+    /// and the values the test captured while those steps ran. <c>Body(new { ... })</c> builds its object when the test defines Then, before any step runs.
+    /// A typed record states every field, so its null fields must be null in the response too.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// ExpectResponse(OK, Body(ctx =&gt; new Cart(ctx.CreatedId(), [], CartStatus.Open, 0)))
+    /// </code>
+    /// </example>
+    public static ResponseExpectation Body(Func<StepContext, object> expected) =>
+        new((response, outcome) => Body(expected(outcome.Context)).Verify(response, outcome));
 
     /// <summary>
     /// Deserializes the response with the specification's JSON options and runs your assertions.

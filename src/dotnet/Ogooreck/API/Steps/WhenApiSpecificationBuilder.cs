@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Ogooreck.Assertions;
 
 namespace Ogooreck.API;
@@ -117,7 +118,8 @@ public sealed class WhenApiSpecificationBuilder
             settings.Recordings.Items, telemetry, settings.Deadline, settings.Clock, ct)
         {
             Failures = whenCatchUp.Failures,
-            Skips = whenCatchUp.Skips
+            Skips = whenCatchUp.Skips,
+            Context = ThenContext(responses, whenTraceId, settings.Json ?? started.Json, ct)
         };
 
         using var then = Diagnostics.Start("Then", null, run);
@@ -132,6 +134,11 @@ public sealed class WhenApiSpecificationBuilder
                 await expectations[index].Verify(outcome);
         }
     }
+
+    private StepContext ThenContext(IEnumerable<HttpResponseMessage> responses, ActivityTraceId traceId, JsonSerializerOptions json,
+        CancellationToken ct) =>
+        new(responses.ToArray(), "Then", $"00-{traceId}-{ActivitySpanId.CreateRandom()}-01", settings.Publishing, settings.AppendingToStream,
+            json, ct);
 
     private async Task<StartedHost> Before(Diagnostics run, string firstStep, CancellationToken ct)
     {
@@ -193,7 +200,7 @@ public sealed class WhenApiSpecificationBuilder
                 {
                     return await step.Run(client,
                         new StepContext(responses.ToArray(), $"{phase} {step.Kind}", traceparent, settings.Publishing,
-                            settings.AppendingToStream, token),
+                            settings.AppendingToStream, settings.Json ?? started.Json, token),
                         token);
                 }
                 finally
@@ -211,7 +218,10 @@ public sealed class WhenApiSpecificationBuilder
                 var sent = (await Send(token))!;
                 token.ThrowIfCancellationRequested();
                 var attemptOutcome = new Outcome(sent, Where(), step.Kind, settings.Json ?? started.Json, traceId,
-                    settings.Recordings.Items, telemetry, settings.Deadline, settings.Clock, ct);
+                    settings.Recordings.Items, telemetry, settings.Deadline, settings.Clock, ct)
+                {
+                    Context = ThenContext([.. responses, sent], traceId, settings.Json ?? started.Json, ct)
+                };
                 var failure = await ResponseFailureOf(responseExpectations, attemptOutcome);
                 if (failure is null)
                     return sent;

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Ogooreck.Assertions;
 
 namespace Ogooreck.API;
@@ -8,9 +9,10 @@ public sealed class StepContext
 {
     internal StepContext(IReadOnlyList<HttpResponseMessage> responses, string step, string traceparent,
         Func<PublishRequest, CancellationToken, Task>? publishing,
-        Func<AppendToStreamRequest, CancellationToken, Task>? appending, CancellationToken cancellationToken)
+        Func<AppendToStreamRequest, CancellationToken, Task>? appending, JsonSerializerOptions json, CancellationToken cancellationToken)
     {
         Responses = responses;
+        Json = json;
         Step = step;
         Traceparent = traceparent;
         Publishing = publishing;
@@ -19,6 +21,8 @@ public sealed class StepContext
     }
 
     internal string Step { get; }
+
+    internal JsonSerializerOptions Json { get; }
 
     internal Func<PublishRequest, CancellationToken, Task>? Publishing { get; }
 

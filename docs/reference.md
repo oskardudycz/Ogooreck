@@ -40,7 +40,10 @@ Call these before the first step. Each replaces a default.
 
 | Step | Does |
 |---|---|
-| `Request(client => ...)`, `Request((client, ctx) => ...)` | Sends a request; `ctx` has the earlier responses and `CreatedId()` |
+| `Get(path, options)`, `Head(path, options)`, `Delete(path, options)` | Sends a request without a body; `path` is a string or `ctx => ...`; `options` is optional |
+| `Post(path, body, options)`, `Put(...)`, `Patch(...)`, `Query(...)` | Sends a request with an optional JSON body, serialized with the app's JSON settings; `path` is a string or `ctx => ...`; `options` is optional, also without a body: `Post(path, options)` |
+| `new RequestOptions { Query, Headers, Configure }` | `Query` is an object or dictionary of query parameters, `Headers` is `[(name, value)]`, and `Configure = (request, ctx) => ...` changes the request before it's sent |
+| `Request(client => ...)`, `Request((client, ctx) => ...)` | Sends any other request, for example one whose response the step reads; `ctx` has the earlier responses and `CreatedId()` |
 | `Publish(messages...)` | Publishes messages as another system would |
 | `AppendToStream(streamId, events...)` | Appends events to a stream |
 | `Action(ctx => ...)` | Runs any code, such as moving a fake clock |
@@ -53,6 +56,7 @@ Call these before the first step. Each replaces a default.
 | Outcome | Expectation |
 |---|---|
 | Status and body | `ExpectResponse(status, Body(new { ... }))` |
+| Body with values known only after Given or When | `Body(ctx => new { ... })` or `Body(ctx => new TypedRecord(ctx.CreatedId<Guid>(), ...))` |
 | Custom assertions on a JSON body | `Body<T>(body => ...)`, using the specification's JSON settings |
 | Headers | `Location(...)`, `ETag(WeakETag(version))`, `Headers(...)` inside `ExpectResponse` |
 | Redirect or page | `RedirectsTo(...)`, `HtmlContaining(...)` inside `ExpectResponse` |
