@@ -42,6 +42,27 @@ public class TrxReportTestRunTests(McpServer server, SharedRuns runs): IClassFix
     }
 
     [Fact]
+    public async Task RunningASolutionWhoseProjectsShareNoTrxReportOptionOnCI_ReadsTheResultsFromTheOutput()
+    {
+        await using var onCI = new McpServer
+        {
+            Environment = new()
+            {
+                ["GITHUB_ACTIONS"] = "true",
+                ["CLAUDECODE"] = null,
+                ["CLAUDE_CODE"] = null,
+                ["CLAUDE_CODE_ENTRYPOINT"] = null
+            }
+        };
+        await onCI.InitializeAsync();
+
+        var run = await onCI.TestRun(TrxOptionsSolution, ["--framework", "net11.0"]);
+
+        Assert.Equal("dotnet test output", run.ResultsFrom);
+        Assert.True(run.Tests == new TestCounts(4, 3, 1, 0), $"Counted {run.Tests} from the dotnet test output:\n{string.Join('\n', run.OutputTail)}");
+    }
+
+    [Fact]
     public async Task RunningASolutionWhoseProjectsShareNoTrxReportOption_ReadsTheResultsFromTheOutputAndSaysWhatIsLost()
     {
         var run = await server.TestRun(TrxOptionsSolution, ["--framework", "net11.0"]);
