@@ -48,4 +48,6 @@ internal sealed record Outcome(HttpResponseMessage? Response, string When, strin
     public IReadOnlyList<ConsumerReport> Failures { get; init; } = [];
 
     public IReadOnlyList<ConsumerReport> Skips { get; init; } = [];
+
+    public required StepContext Context { get; init; }
 }

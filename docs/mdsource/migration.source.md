@@ -18,11 +18,11 @@ Keep `using static Ogooreck.API.ApiSpecification;` and import statuses with `usi
 
 | Before (0.x) | After (1.x) |
 |---|---|
-| `SEND(URI(path), POST, BODY(value))` | `Request(client => client.PostAsJsonAsync(path, value, ct))` |
-| `SEND(URI(path), GET)` | `Request(client => client.GetAsync(path, ct))` |
+| `SEND(URI(path), POST, BODY(value))` | `Post(path, value)` |
+| `SEND(URI(path), GET)` | `Get(path)` |
 | `RequestDefinition` | `TestStep` |
 | `TestContext` in a request callback | `StepContext` |
-| `URI(ctx => ...GetCreatedId())` | `Request((client, ctx) => client.GetAsync($"/carts/{ctx.CreatedId()}", ctx.CancellationToken))` |
+| `URI(ctx => ...GetCreatedId())` | `Get(ctx => $"/carts/{ctx.CreatedId()}")` |
 | `HEADERS(IF_MATCH(version))` | Set `request.Headers.IfMatch` on an `HttpRequestMessage` |
 | `Then(OK, RESPONSE_BODY(expected), ct)` | `Then([ExpectResponse(OK, Body(expected))], ct)` |
 | `RESPONSE_BODY<T>(assert)` | Prefer `Body(expected)` for known fields; use `Body<T>(assert)` for typed assertions |
@@ -67,4 +67,4 @@ The client no longer follows redirects or keeps cookies. Check the redirect itse
 
 Add the plugin for the app's messaging or event-store tool with `Use(...)`, so each step waits for its handlers and projections. Add `CatchUp(...)` for a consumer without a plugin. Use `Eventually(...)` only for an app that exposes no idle signal; it repeats the When request until the response expectations pass. See [messaging and event stores](messaging.md).
 
-When using the MCP server to run tests on Microsoft.Testing.Platform, ensure the test project registers a TRX reporter. [Coding agents](coding-agents.md#set-up-the-mcp-server) explains the dependency and why the server reads it.
+The MCP server needs no TRX package in the test projects. [Coding agents](coding-agents.md#set-up-the-mcp-server) explains which TRX report it reads and what it reports without one.

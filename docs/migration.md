@@ -18,11 +18,11 @@ Keep `using static Ogooreck.API.ApiSpecification;` and import statuses with `usi
 
 | Before (0.x) | After (1.x) |
 |---|---|
-| `SEND(URI(path), POST, BODY(value))` | `Request(client => client.PostAsJsonAsync(path, value, ct))` |
-| `SEND(URI(path), GET)` | `Request(client => client.GetAsync(path, ct))` |
+| `SEND(URI(path), POST, BODY(value))` | `Post(path, value)` |
+| `SEND(URI(path), GET)` | `Get(path)` |
 | `RequestDefinition` | `TestStep` |
 | `TestContext` in a request callback | `StepContext` |
-| `URI(ctx => ...GetCreatedId())` | `Request((client, ctx) => client.GetAsync($"/carts/{ctx.CreatedId()}", ctx.CancellationToken))` |
+| `URI(ctx => ...GetCreatedId())` | `Get(ctx => $"/carts/{ctx.CreatedId()}")` |
 | `HEADERS(IF_MATCH(version))` | Set `request.Headers.IfMatch` on an `HttpRequestMessage` |
 | `Then(OK, RESPONSE_BODY(expected), ct)` | `Then([ExpectResponse(OK, Body(expected))], ct)` |
 | `RESPONSE_BODY<T>(assert)` | Prefer `Body(expected)` for known fields; use `Body<T>(assert)` for typed assertions |
@@ -39,20 +39,16 @@ Write each request once as a step and reuse it in Given and When:
 <a id='snippet-ApiRequests'></a>
 ```cs
 public static TestStep CreateCart() =>
-    Request(client => client.PostAsync("/carts", null,
-        TestContext.Current.CancellationToken));
+    Post("/carts");
 
 public static TestStep AddProduct(Guid cartId, string product) =>
-    Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products",
-        new { product }, TestContext.Current.CancellationToken));
+    Post($"/carts/{cartId}/products", new { product });
 
 public static TestStep GetCart(Guid cartId) =>
-    Request(client => client.GetAsync($"/carts/{cartId}",
-        TestContext.Current.CancellationToken));
+    Get($"/carts/{cartId}");
 
 public static TestStep CheckOut(Guid cartId) =>
-    Request(client => client.PostAsync($"/carts/{cartId}/checkout", null,
-        TestContext.Current.CancellationToken));
+    Post($"/carts/{cartId}/checkout");
 
 public static TestStep CheckOut(Guid cartId, long version) =>
     Request(client =>
@@ -77,7 +73,7 @@ public static TestStep RemoveProduct(Guid cartId, string product,
             TestContext.Current.CancellationToken);
     });
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Fixtures/ShopRequests.cs#L11-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRequests' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Fixtures/ShopRequests.cs#L10-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRequests' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Pass the test's cancellation token to `Then` and the HTTP requests. In xUnit v3 it is `Xunit.TestContext.Current.CancellationToken`; inside a two-argument request callback, `ctx.CancellationToken` carries the step's token.
@@ -92,11 +88,13 @@ Each test has one When. Requests that create its starting state belong in Given.
 [Fact]
 public Task ReadingACreatedCartByItsId_ShowsItOpen() =>
     api.Given(CreateCart())
-        .When(Request((client, ctx) =>
-            client.GetAsync($"/carts/{ctx.CreatedId()}", ct)))
-        .Then([ExpectResponse(OK, Body(new { status = "Open" }))], ct);
+        .When(Get(ctx => $"/carts/{ctx.CreatedId()}"))
+        .Then([
+            ExpectResponse(OK, Body(ctx =>
+                new Cart(ctx.CreatedId(), [], CartStatus.Open, 0)))
+        ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L31-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCreatedId' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L31-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCreatedId' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Name reusable sequences with `TestStep[]`, and join them with `Scenario(existing, more...)`:
@@ -188,4 +186,4 @@ The client no longer follows redirects or keeps cookies. Check the redirect itse
 
 Add the plugin for the app's messaging or event-store tool with `Use(...)`, so each step waits for its handlers and projections. Add `CatchUp(...)` for a consumer without a plugin. Use `Eventually(...)` only for an app that exposes no idle signal; it repeats the When request until the response expectations pass. See [messaging and event stores](messaging.md).
 
-When using the MCP server to run tests on Microsoft.Testing.Platform, ensure the test project registers a TRX reporter. [Coding agents](coding-agents.md#set-up-the-mcp-server) explains the dependency and why the server reads it.
+The MCP server needs no TRX package in the test projects. [Coding agents](coding-agents.md#set-up-the-mcp-server) explains which TRX report it reads and what it reports without one.

@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using Ogooreck.API;
 using Xunit;
 using static Ogooreck.API.ApiSpecification;
@@ -11,20 +10,16 @@ public static class ShopRequests
     #region ApiRequests
 
     public static TestStep CreateCart() =>
-        Request(client => client.PostAsync("/carts", null,
-            TestContext.Current.CancellationToken));
+        Post("/carts");
 
     public static TestStep AddProduct(Guid cartId, string product) =>
-        Request(client => client.PostAsJsonAsync($"/carts/{cartId}/products",
-            new { product }, TestContext.Current.CancellationToken));
+        Post($"/carts/{cartId}/products", new { product });
 
     public static TestStep GetCart(Guid cartId) =>
-        Request(client => client.GetAsync($"/carts/{cartId}",
-            TestContext.Current.CancellationToken));
+        Get($"/carts/{cartId}");
 
     public static TestStep CheckOut(Guid cartId) =>
-        Request(client => client.PostAsync($"/carts/{cartId}/checkout", null,
-            TestContext.Current.CancellationToken));
+        Post($"/carts/{cartId}/checkout");
 
     public static TestStep CheckOut(Guid cartId, long version) =>
         Request(client =>

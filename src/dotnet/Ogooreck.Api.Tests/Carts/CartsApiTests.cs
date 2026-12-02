@@ -33,9 +33,11 @@ public class CartsApiTests(ApiSpecification<Program> api)
     [Fact]
     public Task ReadingACreatedCartByItsId_ShowsItOpen() =>
         api.Given(CreateCart())
-            .When(Request((client, ctx) =>
-                client.GetAsync($"/carts/{ctx.CreatedId()}", ct)))
-            .Then([ExpectResponse(OK, Body(new { status = "Open" }))], ct);
+            .When(Get(ctx => $"/carts/{ctx.CreatedId()}"))
+            .Then([
+                ExpectResponse(OK, Body(ctx =>
+                    new Cart(ctx.CreatedId(), [], CartStatus.Open, 0)))
+            ], ct);
 
     #endregion
 
