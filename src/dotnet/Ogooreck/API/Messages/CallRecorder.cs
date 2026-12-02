@@ -11,8 +11,9 @@ namespace Ogooreck.API;
 public static class CallRecorder
 {
     /// <summary>
-    /// Returns a proxy that forwards every call to <paramref name="inner"/> and calls <paramref name="record"/> with the arguments of each successful call of <paramref name="method"/>.
-    /// For a method that returns a <see cref="Task"/>, <c>Task&lt;T&gt;</c>, <see cref="ValueTask"/> or <c>ValueTask&lt;T&gt;</c>, it records when the task completes successfully, and the caller awaits the same task once.
+    /// Returns a proxy that forwards every call to <paramref name="inner"/> and calls <paramref name="record"/> with the arguments of each successful call of <paramref name="method"/>, in the order the calls were made.
+    /// For a method that returns a <see cref="Task"/>, <c>Task&lt;T&gt;</c>, <see cref="ValueTask"/> or <c>ValueTask&lt;T&gt;</c>, a call succeeds when its task completes successfully, and the caller awaits the same task once.
+    /// A call that succeeds before an earlier one is recorded once the earlier one succeeds or fails.
     /// A failing call records nothing and rethrows the original exception, not a <see cref="TargetInvocationException"/>. <typeparamref name="TService"/> must be an interface.
     /// </summary>
     /// <example>
@@ -22,10 +23,24 @@ public static class CallRecorder
     /// </code>
     /// </example>
     public static TService Wrap<TService>(TService inner, string method, Action<object?[]> record)
+        where TService : class =>
+        Wrap(inner, method, record, new CallOrder());
+
+    /// <summary>
+    /// Returns a proxy like <see cref="Wrap{TService}(TService, string, Action{object[]})"/> that records in <paramref name="order"/>,
+    /// so the calls of every service wrapped with the same <paramref name="order"/> are recorded in the order the app made them.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// var order = new CallOrder();
+    /// var channel = CallRecorder.Wrap(inner, nameof(IChannel.BasicPublishAsync), Record, order);
+    /// </code>
+    /// </example>
+    public static TService Wrap<TService>(TService inner, string method, Action<object?[]> record, CallOrder order)
         where TService : class
     {
         var proxy = DispatchProxy.Create<TService, RecordingProxy<TService>>();
-        ((RecordingProxy<TService>)(object)proxy).Initialize(inner, method, record);
+        ((RecordingProxy<TService>)(object)proxy).Initialize(inner, method, record, order);
         return proxy;
     }
 
@@ -34,68 +49,78 @@ public static class CallRecorder
         private TService inner = null!;
         private string method = null!;
         private Action<object?[]> record = null!;
+        private CallOrder order = null!;
 
-        public void Initialize(TService inner, string method, Action<object?[]> record)
+        public void Initialize(TService inner, string method, Action<object?[]> record, CallOrder order)
         {
             this.inner = inner;
             this.method = method;
             this.record = record;
+            this.order = order;
         }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             var called = targetMethod!;
-            var result = called.Invoke(inner, BindingFlags.DoNotWrapExceptions, null, args, null);
-
             if (called.Name != method)
-                return result;
+                return called.Invoke(inner, BindingFlags.DoNotWrapExceptions, null, args, null);
 
             var arguments = args!;
+            var call = order.Called(record);
+            object? result;
+            try
+            {
+                result = called.Invoke(inner, BindingFlags.DoNotWrapExceptions, null, arguments, null);
+            }
+            catch
+            {
+                order.Failed(call);
+                throw;
+            }
+
             var returned = called.ReturnType;
             var shape = returned.IsGenericType ? returned.GetGenericTypeDefinition() : returned;
             if (shape == typeof(Task))
-                return AfterTask((Task)result!, arguments);
+                return Settled((Task)result!, call, arguments);
             if (shape == typeof(ValueTask))
-                return AfterValueTask((ValueTask)result!, arguments);
+                return new ValueTask(Settled(((ValueTask)result!).AsTask(), call, arguments));
             if (shape == typeof(Task<>))
-                return Generic(nameof(AfterTaskOf), returned, result, arguments);
+                return Generic(nameof(AfterTaskOf), returned, result, call, arguments);
             if (shape == typeof(ValueTask<>))
-                return Generic(nameof(AfterValueTaskOf), returned, result, arguments);
+                return Generic(nameof(AfterValueTaskOf), returned, result, call, arguments);
 
-            record(arguments);
+            order.Succeeded(call, arguments);
             return result;
         }
 
-        private object? Generic(string name, Type returned, object? result, object?[] arguments) =>
+        private object? Generic(string name, Type returned, object? result, CallOrder.Call call, object?[] arguments) =>
             GetType().BaseType!
                 .GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!
                 .MakeGenericMethod(returned.GetGenericArguments()[0])
-                .Invoke(this, [result, arguments]);
+                .Invoke(this, [result, call, arguments]);
 
-        private async Task AfterTask(Task task, object?[] arguments)
+        private async Task Settled(Task task, CallOrder.Call call, object?[] arguments)
         {
-            await task;
-            record(arguments);
+            try
+            {
+                await task;
+            }
+            catch
+            {
+                order.Failed(call);
+                throw;
+            }
+
+            order.Succeeded(call, arguments);
         }
 
-        private async ValueTask AfterValueTask(ValueTask task, object?[] arguments)
+        private async Task<T> AfterTaskOf<T>(Task<T> task, CallOrder.Call call, object?[] arguments)
         {
-            await task;
-            record(arguments);
+            await Settled(task, call, arguments);
+            return task.Result;
         }
 
-        private async Task<T> AfterTaskOf<T>(Task<T> task, object?[] arguments)
-        {
-            var value = await task;
-            record(arguments);
-            return value;
-        }
-
-        private async ValueTask<T> AfterValueTaskOf<T>(ValueTask<T> task, object?[] arguments)
-        {
-            var value = await task;
-            record(arguments);
-            return value;
-        }
+        private ValueTask<T> AfterValueTaskOf<T>(ValueTask<T> task, CallOrder.Call call, object?[] arguments) =>
+            new(AfterTaskOf(task.AsTask(), call, arguments));
     }
 }
