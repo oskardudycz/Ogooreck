@@ -465,3 +465,38 @@ virtual Ogooreck.BusinessLogic.TestResult<TState, TEvent>.<Clone>$() -> Ogooreck
 virtual Ogooreck.BusinessLogic.TestResult<TState, TEvent>.EqualityContract.get -> System.Type!
 virtual Ogooreck.BusinessLogic.TestResult<TState, TEvent>.Equals(Ogooreck.BusinessLogic.TestResult<TState, TEvent>? other) -> bool
 virtual Ogooreck.BusinessLogic.TestResult<TState, TEvent>.PrintMembers(System.Text.StringBuilder! builder) -> bool
+Ogooreck.API.CallOrder
+Ogooreck.API.CallOrder.CallOrder() -> void
+Ogooreck.API.RequestOptions
+Ogooreck.API.RequestOptions.Configure.get -> System.Action<System.Net.Http.HttpRequestMessage!, Ogooreck.API.StepContext!>?
+Ogooreck.API.RequestOptions.Configure.init -> void
+Ogooreck.API.RequestOptions.Headers.get -> (string! Name, string! Value)[]?
+Ogooreck.API.RequestOptions.Headers.init -> void
+Ogooreck.API.RequestOptions.Query.get -> object?
+Ogooreck.API.RequestOptions.Query.init -> void
+Ogooreck.API.RequestOptions.RequestOptions() -> void
+static Ogooreck.API.ApiSpecification.Body(System.Func<Ogooreck.API.StepContext!, object!>! expected) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.Body<T>(System.Action<T>! check) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.Delete(string! path, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Delete(System.Func<Ogooreck.API.StepContext!, string!>! path, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Get(string! path, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Get(System.Func<Ogooreck.API.StepContext!, string!>! path, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Head(string! path, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Head(System.Func<Ogooreck.API.StepContext!, string!>! path, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Patch(string! path, object? body = null, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Patch(string! path, Ogooreck.API.RequestOptions! options) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Patch(System.Func<Ogooreck.API.StepContext!, string!>! path, object? body = null, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Patch(System.Func<Ogooreck.API.StepContext!, string!>! path, Ogooreck.API.RequestOptions! options) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Post(string! path, object? body = null, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Post(string! path, Ogooreck.API.RequestOptions! options) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Post(System.Func<Ogooreck.API.StepContext!, string!>! path, object? body = null, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Post(System.Func<Ogooreck.API.StepContext!, string!>! path, Ogooreck.API.RequestOptions! options) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Put(string! path, object? body = null, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Put(string! path, Ogooreck.API.RequestOptions! options) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Put(System.Func<Ogooreck.API.StepContext!, string!>! path, object? body = null, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Put(System.Func<Ogooreck.API.StepContext!, string!>! path, Ogooreck.API.RequestOptions! options) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Query(string! path, object? body = null, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Query(string! path, Ogooreck.API.RequestOptions! options) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Query(System.Func<Ogooreck.API.StepContext!, string!>! path, object? body = null, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Query(System.Func<Ogooreck.API.StepContext!, string!>! path, Ogooreck.API.RequestOptions! options) -> Ogooreck.API.TestStep!
+static Ogooreck.API.CallRecorder.Wrap<TService>(TService! inner, string! method, System.Action<object?[]!>! record, Ogooreck.API.CallOrder! order) -> TService!
