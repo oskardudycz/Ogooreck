@@ -153,7 +153,7 @@ public partial class ApiSpecification
     /// </code>
     /// </example>
     public static TestStep Post(Func<StepContext, string> path, object? body = null, RequestOptions? options = null) =>
-        Send(HttpMethod.Post, path, body, options);
+        Send(HttpMethod.Post, path, _ => body, options);
 
     /// <summary>A <c>POST</c> request without a body to the path that <paramref name="path"/> builds from the earlier steps.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
@@ -164,6 +164,18 @@ public partial class ApiSpecification
     /// </code>
     /// </example>
     public static TestStep Post(Func<StepContext, string> path, RequestOptions options) => Post(path, null, options);
+
+    /// <summary>A <c>POST</c> request to the path that <paramref name="path"/> builds from the earlier steps, with the body that <paramref name="body"/> builds from them as JSON.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options. Without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/incidents")).When(Post(ctx =&gt; $"/incidents/{ctx.CreatedId()}/resolve", ctx =&gt; new ResolveIncident(ctx.CreatedId&lt;Guid&gt;())))
+    /// </code>
+    /// </example>
+    public static TestStep Post(Func<StepContext, string> path, Func<StepContext, object>? body, RequestOptions? options = null) =>
+        Send(HttpMethod.Post, path, body, options);
 
     /// <summary>A <c>PUT</c> request to <paramref name="path"/>, with <paramref name="body"/> as JSON, or without a body.</summary>
     /// <param name="path">The path, relative to the app.</param>
@@ -196,7 +208,7 @@ public partial class ApiSpecification
     /// </code>
     /// </example>
     public static TestStep Put(Func<StepContext, string> path, object? body = null, RequestOptions? options = null) =>
-        Send(HttpMethod.Put, path, body, options);
+        Send(HttpMethod.Put, path, _ => body, options);
 
     /// <summary>A <c>PUT</c> request without a body to the path that <paramref name="path"/> builds from the earlier steps.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
@@ -207,6 +219,18 @@ public partial class ApiSpecification
     /// </code>
     /// </example>
     public static TestStep Put(Func<StepContext, string> path, RequestOptions options) => Put(path, null, options);
+
+    /// <summary>A <c>PUT</c> request to the path that <paramref name="path"/> builds from the earlier steps, with the body that <paramref name="body"/> builds from them as JSON.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options. Without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/incidents")).When(Put(ctx =&gt; $"/incidents/{ctx.CreatedId()}/resolve", ctx =&gt; new ResolveIncident(ctx.CreatedId&lt;Guid&gt;())))
+    /// </code>
+    /// </example>
+    public static TestStep Put(Func<StepContext, string> path, Func<StepContext, object>? body, RequestOptions? options = null) =>
+        Send(HttpMethod.Put, path, body, options);
 
     /// <summary>A <c>PATCH</c> request to <paramref name="path"/>, with <paramref name="body"/> as JSON, or without a body.</summary>
     /// <param name="path">The path, relative to the app.</param>
@@ -239,7 +263,7 @@ public partial class ApiSpecification
     /// </code>
     /// </example>
     public static TestStep Patch(Func<StepContext, string> path, object? body = null, RequestOptions? options = null) =>
-        Send(HttpMethod.Patch, path, body, options);
+        Send(HttpMethod.Patch, path, _ => body, options);
 
     /// <summary>A <c>PATCH</c> request without a body to the path that <paramref name="path"/> builds from the earlier steps.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
@@ -250,6 +274,18 @@ public partial class ApiSpecification
     /// </code>
     /// </example>
     public static TestStep Patch(Func<StepContext, string> path, RequestOptions options) => Patch(path, null, options);
+
+    /// <summary>A <c>PATCH</c> request to the path that <paramref name="path"/> builds from the earlier steps, with the body that <paramref name="body"/> builds from them as JSON.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options. Without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/incidents")).When(Patch(ctx =&gt; $"/incidents/{ctx.CreatedId()}/resolve", ctx =&gt; new ResolveIncident(ctx.CreatedId&lt;Guid&gt;())))
+    /// </code>
+    /// </example>
+    public static TestStep Patch(Func<StepContext, string> path, Func<StepContext, object>? body, RequestOptions? options = null) =>
+        Send(HttpMethod.Patch, path, body, options);
 
     /// <summary>An HTTP <c>QUERY</c> request to <paramref name="path"/>: a safe read whose query goes in <paramref name="body"/>, as JSON, or without a body.</summary>
     /// <param name="path">The path, relative to the app.</param>
@@ -282,7 +318,7 @@ public partial class ApiSpecification
     /// </code>
     /// </example>
     public static TestStep Query(Func<StepContext, string> path, object? body = null, RequestOptions? options = null) =>
-        Send(HttpMethod.Query, path, body, options);
+        Send(HttpMethod.Query, path, _ => body, options);
 
     /// <summary>A <c>QUERY</c> request without a body to the path that <paramref name="path"/> builds from the earlier steps.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
@@ -294,9 +330,22 @@ public partial class ApiSpecification
     /// </example>
     public static TestStep Query(Func<StepContext, string> path, RequestOptions options) => Query(path, null, options);
 
-    private static TestStep Send(HttpMethod method, Func<StepContext, string> path, object? body, RequestOptions? options) =>
+    /// <summary>A <c>QUERY</c> request to the path that <paramref name="path"/> builds from the earlier steps, with the body that <paramref name="body"/> builds from them as JSON.</summary>
+    /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
+    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options. Without it, the request has no body.</param>
+    /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
+    /// <example>
+    /// <code>
+    /// api.Given(Post("/customers")).When(Query(ctx =&gt; $"/customers/{ctx.CreatedId()}/incidents", ctx =&gt; new IncidentsFilter(ctx.CreatedId&lt;Guid&gt;(), "Pending")))
+    /// </code>
+    /// </example>
+    public static TestStep Query(Func<StepContext, string> path, Func<StepContext, object>? body, RequestOptions? options = null) =>
+        Send(HttpMethod.Query, path, body, options);
+
+    private static TestStep Send(HttpMethod method, Func<StepContext, string> path, Func<StepContext, object?>? buildBody, RequestOptions? options) =>
         new RequestStep((client, ctx) =>
         {
+            var body = buildBody?.Invoke(ctx);
             var request = new HttpRequestMessage(method, WithQuery(path(ctx), options?.Query))
             {
                 Content = body is null ? null : JsonContent.Create(body, body.GetType(), options: ctx.Json)

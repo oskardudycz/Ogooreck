@@ -263,7 +263,7 @@ A Given request that fails stops the test with its step, status and body. Wrap a
 
 ## Use an id the server created
 
-A step that needs an id the server generated builds its path from the step context: `Get(ctx => ...)`, or `Request((client, ctx) => ...)`. `ctx.CreatedId()` reads the id from the `Location` header of the first `201 Created` response, and `ctx.CreatedId<T>()` converts it. `Body(ctx => ...)` builds the expected body when Then checks the response, so it sees that id, and any value the test captured while Given and When ran. `Body(new { ... })` builds its object earlier, when the test defines Then. A typed record states every field, so a null field must be null in the response:
+A step that needs an id the server generated builds its path, and its body, from the step context: `Get(ctx => ...)`, `Post(ctx => ..., ctx => new ResolveIncident(ctx.CreatedId<Guid>()))`, or `Request((client, ctx) => ...)`. `ctx.CreatedId()` reads the id from the last path segment of the `Location` header of the first `201 Created` response, ignoring its query string, and `ctx.CreatedId<T>()` converts it. `Body(ctx => ...)` builds the expected body when Then checks the response, so it sees that id, and any value the test captured while Given and When ran. `Body(new { ... })` builds its object earlier, when the test defines Then. A typed record states every field, so a null field must be null in the response:
 
 <!-- snippet: ApiCreatedId -->
 <a id='snippet-ApiCreatedId'></a>

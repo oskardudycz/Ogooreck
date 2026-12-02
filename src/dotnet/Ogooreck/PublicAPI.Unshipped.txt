@@ -1,1 +1,5 @@
 #nullable enable
+static Ogooreck.API.ApiSpecification.Patch(System.Func<Ogooreck.API.StepContext!, string!>! path, System.Func<Ogooreck.API.StepContext!, object!>? body, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Post(System.Func<Ogooreck.API.StepContext!, string!>! path, System.Func<Ogooreck.API.StepContext!, object!>? body, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Put(System.Func<Ogooreck.API.StepContext!, string!>! path, System.Func<Ogooreck.API.StepContext!, object!>? body, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Query(System.Func<Ogooreck.API.StepContext!, string!>! path, System.Func<Ogooreck.API.StepContext!, object!>? body, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!

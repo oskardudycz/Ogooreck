@@ -68,6 +68,34 @@ public class HttpMethodStepTests(ApiSpecification<Program> api): IClassFixture<A
             .When(Head(ctx => $"/requests/{ctx.CreatedId()}"))
             .Then([ExpectResponse(OK, Headers(("X-Method", "HEAD")))], TestContext.Current.CancellationToken);
 
+    public static TheoryData<string, TestStep> RequestsWithABodyBuiltFromTheCreatedId => new()
+    {
+        { "POST", Post(ctx => $"/requests/{ctx.CreatedId()}", ctx => new { cartId = ctx.CreatedId() }) },
+        { "PUT", Put(ctx => $"/requests/{ctx.CreatedId()}", ctx => new { cartId = ctx.CreatedId() }) },
+        { "PATCH", Patch(ctx => $"/requests/{ctx.CreatedId()}", ctx => new { cartId = ctx.CreatedId() }) },
+        { "QUERY", Query(ctx => $"/requests/{ctx.CreatedId()}", ctx => new { cartId = ctx.CreatedId() }) }
+    };
+
+    [Theory]
+    [MemberData(nameof(RequestsWithABodyBuiltFromTheCreatedId))]
+    public Task SendingABodyBuiltFromTheCreatedId_SendsTheCreatedIdInTheBody(string method, TestStep request) =>
+        api.Given(Post("/carts"))
+            .When(request)
+            .Then([
+                ExpectResponse(OK, Body(ctx => new SentRequest(method, $"/requests/{ctx.CreatedId()}",
+                    $$"""{"cartId":"{{ctx.CreatedId()}}"}""")))
+            ], TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task SendingABodyBuiltFromTheCreatedIdWithHeaders_SendsBoth() =>
+        api.Given(Post("/carts"))
+            .When(Post(ctx => $"/requests/{ctx.CreatedId()}", ctx => new { cartId = ctx.CreatedId() },
+                new() { Headers = [("X-Tenant", "acme")] }))
+            .Then([
+                ExpectResponse(OK, Headers(("Echo-X-Tenant", "acme")), Body(ctx => new SentRequest("POST",
+                    $"/requests/{ctx.CreatedId()}", $$"""{"cartId":"{{ctx.CreatedId()}}"}""")))
+            ], TestContext.Current.CancellationToken);
+
     public static TheoryData<TestStep> RequestsWithQueryParameters => new()
     {
         Get("/requests", new() { Query = new { filter = "socks", page = 2 } }),
