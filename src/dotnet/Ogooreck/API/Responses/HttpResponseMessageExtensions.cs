@@ -11,7 +11,8 @@ namespace Ogooreck.API;
 public static class HttpResponseMessageExtensions
 {
     /// <summary>
-    /// Reads the id of a created resource from the last segment of the <c>Location</c> header, converted to <typeparamref name="T"/>.
+    /// Reads the id of a created resource from the last path segment of the <c>Location</c> header, converted to <typeparamref name="T"/>.
+    /// The query string and the fragment are ignored, so <c>/incidents/7?version=1</c> gives <c>7</c>.
     /// Returns <c>false</c> when there is no <c>Location</c> header or the segment is empty.
     /// </summary>
     /// <example>
@@ -23,7 +24,7 @@ public static class HttpResponseMessageExtensions
     {
         value = default;
 
-        var locationHeader = response.Headers.Location?.OriginalString.TrimEnd('/');
+        var locationHeader = response.Headers.Location?.OriginalString.Split('?', '#')[0].TrimEnd('/');
 
         if (string.IsNullOrEmpty(locationHeader))
             return false;

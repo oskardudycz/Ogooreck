@@ -107,6 +107,10 @@ public class HandmadeResponseTests
     [InlineData("items/7", 7)]
     [InlineData("/items/7/", 7)]
     [InlineData("https://example.com/items/7", 7)]
+    [InlineData("/items/7?version=1", 7)]
+    [InlineData("/items/7/?redirect=/carts/1", 7)]
+    [InlineData("https://example.com/items/7?version=1#top", 7)]
+    [InlineData("/items/7#top", 7)]
     public void ReadingTheCreatedIdOfAnyLocation_TakesItsLastSegment(string location, int expected)
     {
         using var response = new HttpResponseMessage { Headers = { Location = new Uri(location, UriKind.RelativeOrAbsolute) } };
