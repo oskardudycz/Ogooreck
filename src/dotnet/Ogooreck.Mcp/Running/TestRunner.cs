@@ -36,9 +36,9 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
             return new TestProcess(runner, TrxLogger, vsTest.ExitCode, vsTest.Output, vsTest.Span, vsTest.Hung);
         }
 
-        var report = await TrxReportOption(["test", "--project", project, .. arguments], workingDirectory, ct);
+        var (report, reported) = await TrxReport(["test", "--project", project, .. arguments], workingDirectory, ct);
         var test = await Dotnet(
-            ["test", "--project", project, .. Reported(report), "--results-directory", results, .. Coverlet(coverage), .. arguments],
+            ["test", "--project", project, .. reported, "--results-directory", results, .. Coverlet(coverage), .. arguments],
             ct, workingDirectory, hangTimeout);
         return new TestProcess(runner, report, test.ExitCode, test.Output, test.Span, test.Hung);
     }
@@ -51,20 +51,19 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
             throw new McpException(
                 $"ogooreck_test_run runs a solution only in the Microsoft.Testing.Platform mode, which no global.json of {directory} selects. Run each test project of the solution on its own, or select the mode with \"test\": {{ \"runner\": \"Microsoft.Testing.Platform\" }} in global.json.");
 
-        var report = await TrxReportOption(["test", "--solution", solution, .. arguments], directory, ct);
+        var (report, reported) = await TrxReport(["test", "--solution", solution, .. arguments], directory, ct);
         var test = await Dotnet(
-            ["test", "--solution", solution, .. Reported(report), "--results-directory", results, .. Coverlet(coverage), .. arguments],
+            ["test", "--solution", solution, .. reported, "--results-directory", results, .. Coverlet(coverage), .. arguments],
             ct, directory, hangTimeout);
         return new TestProcess(TestingPlatform, report, test.ExitCode, test.Output, test.Span, test.Hung);
     }
 
-    private async Task<string> TrxReportOption(string[] test, string workingDirectory, CancellationToken ct)
+    private async Task<(string Report, string[] Arguments)> TrxReport(string[] test, string workingDirectory, CancellationToken ct)
     {
         var help = await Dotnet([.. test, "--help"], ct, workingDirectory, name: "dotnet test --help");
-        return TestApplicationHelp.TrxReportOption(help.Output) ?? DotnetTestOutput;
+        var report = TestApplicationHelp.TrxReportOption(help.Output);
+        return report is null ? (DotnetTestOutput, []) : (report, TestApplicationHelp.ReportArguments(report, help.Output));
     }
-
-    private static string[] Reported(string report) => report == DotnetTestOutput ? [] : [report];
 
     private static bool SelectsTestingPlatform(string directory)
     {
@@ -123,6 +122,7 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
                 ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
             }
         };
+        start.Environment.Remove("TESTINGPLATFORM_DOTNETTEST_EXECUTIONID");
         string[] commandArguments = ["dotnet", .. arguments];
         using var activity = McpTracing.Source.StartActivity(name ?? $"dotnet {arguments[0]}")!;
         activity.SetTag("process.command_args", commandArguments);

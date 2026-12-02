@@ -21,7 +21,16 @@
   <Project Path="Ogooreck.Mcp.Fixture/Ogooreck.Mcp.Fixture.csproj">
     <Build Project="false" />
   </Project>
+  <Project Path="Ogooreck.Mcp.SameAssemblyNameFixture/Ogooreck.Mcp.SameAssemblyNameFixture.csproj">
+    <Build Project="false" />
+  </Project>
   <Project Path="Ogooreck.Mcp.TestingPlatformFixture/Ogooreck.Mcp.TestingPlatformFixture.csproj">
+    <Build Project="false" />
+  </Project>
+  <Project Path="Ogooreck.Mcp.TimestampedTrxFixture/Ogooreck.Mcp.TimestampedTrxFixture.csproj">
+    <Build Project="false" />
+  </Project>
+  <Project Path="Ogooreck.Mcp.TimestampedTrxSameAssemblyNameFixture/Ogooreck.Mcp.TimestampedTrxSameAssemblyNameFixture.csproj">
     <Build Project="false" />
   </Project>
   <Project Path="Ogooreck.Mcp.XunitFixture/Ogooreck.Mcp.XunitFixture.csproj">

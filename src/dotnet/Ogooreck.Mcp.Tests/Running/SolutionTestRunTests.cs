@@ -18,6 +18,35 @@ public class SolutionTestRunTests(McpServer server): IClassFixture<McpServer>
         Assert.Single((await server.TestRunSpans()), span => span.Name == "dotnet test");
     }
 
+    [Fact]
+    public async Task RunningASolutionWhoseProjectsShareAnAssemblyName_CountsTheTestsOfEach()
+    {
+        var run = await server.TestRun(SameAssemblyNameSolution, ["--framework", "net11.0"]);
+
+        Assert.Equal("--report-trx", run.ResultsFrom);
+        Assert.True(run.Tests == new TestCounts(4, 4, 0, 0), $"Counted {run.Tests}:\n{string.Join('\n', run.OutputTail)}");
+    }
+
+    [Fact]
+    public async Task RunningASolutionWhoseTrxReportsAreNamedByTimeAndWhoseProjectsShareAnAssemblyName_CountsTheTestsOfEach()
+    {
+        var run = await server.TestRun(TimestampedTrxSolution, ["--framework", "net11.0"]);
+
+        Assert.Equal("--report-trx", run.ResultsFrom);
+        Assert.True(run.Tests == new TestCounts(4, 4, 0, 0), $"Counted {run.Tests}:\n{string.Join('\n', run.OutputTail)}");
+    }
+
+    [Fact]
+    public async Task RunningASolutionOnAServerStartedInsideAnotherTestRun_CountsTheTestsOfEachProject()
+    {
+        await using var nested = new McpServer { Environment = new() { ["TESTINGPLATFORM_DOTNETTEST_EXECUTIONID"] = "outer-test-run" } };
+        await nested.InitializeAsync();
+
+        var run = await nested.TestRun(TimestampedTrxSolution, ["--framework", "net11.0"]);
+
+        Assert.True(run.Tests == new TestCounts(4, 4, 0, 0), $"Counted {run.Tests}:\n{string.Join('\n', run.OutputTail)}");
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("{}")]

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="../../Ogooreck.Mcp.TimestampedTrxFixture/Ogooreck.Mcp.TimestampedTrxFixture.csproj" />
+  <Project Path="../../Ogooreck.Mcp.TimestampedTrxSameAssemblyNameFixture/Ogooreck.Mcp.TimestampedTrxSameAssemblyNameFixture.csproj" />
+</Solution>

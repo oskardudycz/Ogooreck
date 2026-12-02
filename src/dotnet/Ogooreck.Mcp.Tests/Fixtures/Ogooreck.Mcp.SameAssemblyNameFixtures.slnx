@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="../../Ogooreck.Mcp.TestingPlatformFixture/Ogooreck.Mcp.TestingPlatformFixture.csproj" />
+  <Project Path="../../Ogooreck.Mcp.SameAssemblyNameFixture/Ogooreck.Mcp.SameAssemblyNameFixture.csproj" />
+</Solution>
