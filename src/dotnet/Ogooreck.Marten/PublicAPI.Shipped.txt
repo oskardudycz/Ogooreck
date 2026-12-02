@@ -1,0 +1,11 @@
+#nullable enable
+Ogooreck.Marten.MartenPlugin
+Ogooreck.Marten.MartenPlugin.Appended.get -> Ogooreck.API.Recorded<JasperFx.Events.IEvent!>!
+Ogooreck.Marten.MartenPlugin.ExpectConsumerFailure(object! event) -> Ogooreck.API.Expectation!
+Ogooreck.Marten.MartenPlugin.ExpectConsumerSkip(object! event) -> Ogooreck.API.Expectation!
+Ogooreck.Marten.MartenPlugin.ExpectProjectionFailure<TView>(object! event) -> Ogooreck.API.Expectation!
+Ogooreck.Marten.MartenPlugin.ExpectProjectionSkipped<TView>(object! event) -> Ogooreck.API.Expectation!
+Ogooreck.Marten.MartenPlugin.MartenPlugin() -> void
+Ogooreck.Marten.MartenPlugin.Origin.get -> object!
+Ogooreck.Marten.MartenPlugin.Register(Ogooreck.API.SpecificationPluginRegistration! registration) -> void
+Ogooreck.Marten.MartenPlugin.WaitingOnlyFor<TView>() -> Ogooreck.Marten.MartenPlugin!

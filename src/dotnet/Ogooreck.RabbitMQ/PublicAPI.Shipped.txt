@@ -1,0 +1,40 @@
+#nullable enable
+Ogooreck.RabbitMQ.IRabbitMQPublisher
+Ogooreck.RabbitMQ.IRabbitMQPublisher.PublishToExchange(string! exchange, Ogooreck.API.PublishRequest! request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+Ogooreck.RabbitMQ.RabbitMQMessage
+Ogooreck.RabbitMQ.RabbitMQMessage.<Clone>$() -> Ogooreck.RabbitMQ.RabbitMQMessage!
+Ogooreck.RabbitMQ.RabbitMQMessage.Body.get -> System.ReadOnlyMemory<byte>
+Ogooreck.RabbitMQ.RabbitMQMessage.Body.init -> void
+Ogooreck.RabbitMQ.RabbitMQMessage.Deconstruct(out string! Exchange, out string! RoutingKey, out RabbitMQ.Client.IReadOnlyBasicProperties! Properties, out System.ReadOnlyMemory<byte> Body) -> void
+Ogooreck.RabbitMQ.RabbitMQMessage.Equals(Ogooreck.RabbitMQ.RabbitMQMessage? other) -> bool
+Ogooreck.RabbitMQ.RabbitMQMessage.Exchange.get -> string!
+Ogooreck.RabbitMQ.RabbitMQMessage.Exchange.init -> void
+Ogooreck.RabbitMQ.RabbitMQMessage.Properties.get -> RabbitMQ.Client.IReadOnlyBasicProperties!
+Ogooreck.RabbitMQ.RabbitMQMessage.Properties.init -> void
+Ogooreck.RabbitMQ.RabbitMQMessage.RabbitMQMessage(string! Exchange, string! RoutingKey, RabbitMQ.Client.IReadOnlyBasicProperties! Properties, System.ReadOnlyMemory<byte> Body) -> void
+Ogooreck.RabbitMQ.RabbitMQMessage.RoutingKey.get -> string!
+Ogooreck.RabbitMQ.RabbitMQMessage.RoutingKey.init -> void
+Ogooreck.RabbitMQ.RabbitMQPlugin
+Ogooreck.RabbitMQ.RabbitMQPlugin.CatchingUpWith(Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.RabbitMQ.RabbitMQPlugin!
+Ogooreck.RabbitMQ.RabbitMQPlugin.CatchingUpWith(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.RabbitMQ.RabbitMQPlugin!
+Ogooreck.RabbitMQ.RabbitMQPlugin.ConsumerFailsAfter(int attempts) -> Ogooreck.RabbitMQ.RabbitMQPlugin!
+Ogooreck.RabbitMQ.RabbitMQPlugin.ExpectConsumerFailure(object! message) -> Ogooreck.API.Expectation!
+Ogooreck.RabbitMQ.RabbitMQPlugin.ExpectConsumerSkip(object! message) -> Ogooreck.API.Expectation!
+Ogooreck.RabbitMQ.RabbitMQPlugin.ExpectQueueConsumerFailure(string! queue, object! message) -> Ogooreck.API.Expectation!
+Ogooreck.RabbitMQ.RabbitMQPlugin.ExpectQueueConsumerRejected(string! queue, object! message) -> Ogooreck.API.Expectation!
+Ogooreck.RabbitMQ.RabbitMQPlugin.Headers(Ogooreck.API.MessageHeaders! names) -> Ogooreck.RabbitMQ.RabbitMQPlugin!
+Ogooreck.RabbitMQ.RabbitMQPlugin.Json(System.Text.Json.JsonSerializerOptions! options) -> Ogooreck.RabbitMQ.RabbitMQPlugin!
+Ogooreck.RabbitMQ.RabbitMQPlugin.MessageTypes(params System.Type![]! types) -> Ogooreck.RabbitMQ.RabbitMQPlugin!
+Ogooreck.RabbitMQ.RabbitMQPlugin.MessageTypes(System.Func<string!, System.Type?>! lookupType) -> Ogooreck.RabbitMQ.RabbitMQPlugin!
+Ogooreck.RabbitMQ.RabbitMQPlugin.Origin.get -> object!
+Ogooreck.RabbitMQ.RabbitMQPlugin.Published.get -> Ogooreck.API.Recorded<Ogooreck.RabbitMQ.RabbitMQMessage!>!
+Ogooreck.RabbitMQ.RabbitMQPlugin.PublishingTo(string! exchange, System.Func<object!, string!>? routingKey = null) -> Ogooreck.RabbitMQ.RabbitMQPlugin!
+Ogooreck.RabbitMQ.RabbitMQPlugin.Read(System.Func<Ogooreck.RabbitMQ.RabbitMQMessage!, Ogooreck.API.Observed!>! read) -> Ogooreck.RabbitMQ.RabbitMQPlugin!
+Ogooreck.RabbitMQ.RabbitMQPlugin.Register(Ogooreck.API.SpecificationPluginRegistration! registration) -> void
+Ogooreck.RabbitMQ.RabbitMQPlugin.WaitingOnlyFor(params string![]! queues) -> Ogooreck.RabbitMQ.RabbitMQPlugin!
+override Ogooreck.RabbitMQ.RabbitMQMessage.Equals(object? obj) -> bool
+override Ogooreck.RabbitMQ.RabbitMQMessage.GetHashCode() -> int
+override Ogooreck.RabbitMQ.RabbitMQMessage.ToString() -> string!
+static Ogooreck.RabbitMQ.RabbitMQMessage.operator !=(Ogooreck.RabbitMQ.RabbitMQMessage? left, Ogooreck.RabbitMQ.RabbitMQMessage? right) -> bool
+static Ogooreck.RabbitMQ.RabbitMQMessage.operator ==(Ogooreck.RabbitMQ.RabbitMQMessage? left, Ogooreck.RabbitMQ.RabbitMQMessage? right) -> bool
+static Ogooreck.RabbitMQ.RabbitMQPlugin.Decorating() -> Ogooreck.RabbitMQ.RabbitMQPlugin!
