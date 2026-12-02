@@ -14,14 +14,7 @@ dotnet tool install --global Ogooreck.Mcp
 
 The MCP server reads TRX results to get the runner's outcomes, skipped tests, timings and failures outside a test, such as fixture cleanup errors. Spans explain what happened during the tests; they do not replace the runner's results.
 
-For Microsoft.Testing.Platform, the test project must register a TRX reporter. If the test framework does not already provide one, add it to each test project the server runs:
-
-```xml
-<PackageReference Include="Microsoft.Testing.Extensions.TrxReport"
-                  Version="2.5.2" PrivateAssets="all" />
-```
-
-With central package management, put the version in `Directory.Packages.props` and omit it from the reference. VSTest includes a TRX logger already. The server supplies the reporting flags for both runners; no reporting flags or file paths belong in the test code. This reporter is needed by the MCP server, not by the Ogooreck assertions.
+The test projects need no extra package for this. VSTest has a TRX logger built in. On Microsoft.Testing.Platform, the server asks the test projects which TRX option they offer, with `dotnet test --help`, and passes `--report-trx` when they use the `Microsoft.Testing.Extensions.TrxReport` extension (MSTest, NUnit and TUnit bring it), or `--report-xunit-trx`, which xUnit v3 offers by itself. When no TRX option is offered by every project of the run, for example in a solution that mixes xUnit v3 without the extension and TUnit, the server reads the status, the counts and the failed tests from the `dotnet test` output, and the result says in `LostDetails` what is missing: the slowest tests, the span of each test, and the names of the passed and skipped tests. `ResultsFrom` names the source of the results. The server supplies the reporting flags for both runners; no reporting flags or file paths belong in the test code.
 
 Then add the server to your agent's configuration, for example `.mcp.json` for Claude Code:
 

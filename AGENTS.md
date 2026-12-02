@@ -33,6 +33,7 @@ src/dotnet/
 ├── Ogooreck.Mcp.Tests/                          MCP server tests, run against the fixture below over stdio
 ├── Ogooreck.Mcp.Fixture/                        VSTest project the MCP tests run: passing, failing, skipped, hanging and failed-cleanup scenarios; in the solution, but its build and test run leave it out
 ├── Ogooreck.Mcp.TestingPlatformFixture/         TUnit project the MCP tests run on Microsoft.Testing.Platform; left out of the solution build the same way
+├── Ogooreck.Mcp.XunitFixture/                   xUnit v3 project without the TRX report extension that the MCP tests run on Microsoft.Testing.Platform; left out of the solution build the same way
 ├── Ogooreck.Tests/                              library tests
 ├── Ogooreck.Sample.Api/                         sample API used by the API tests
 ├── Ogooreck.Api.Tests/                          API testing samples

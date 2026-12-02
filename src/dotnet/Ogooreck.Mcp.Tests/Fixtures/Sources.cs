@@ -10,6 +10,10 @@ internal static class Sources
     public const string FailingTest = "Ogooreck.Mcp.Fixture.ProductTests.RegisteringAProduct_RespondsWithOk";
     public const string HangingTest = "Ogooreck.Mcp.Fixture.ProductTests.WaitingForAResponseThatNeverComes_Hangs";
     public const string FailingWhen = "src/dotnet/Ogooreck.Mcp.Fixture/ProductTests.cs:28";
+    public const string XunitProject = "Ogooreck.Mcp.XunitFixture";
+    public const string XunitFailingTest = "Ogooreck.Mcp.XunitFixture.ProductTests.RegisteringAProduct_RespondsWithOk";
+    public const string XunitFailingWhen = "src/dotnet/Ogooreck.Mcp.XunitFixture/ProductTests.cs:27";
+    public const string TrxOptionsSolution = "Ogooreck.Mcp.Tests/Fixtures/Ogooreck.Mcp.TrxOptionsFixtures.slnx";
 
     public static readonly string Configuration =
         typeof(Sources).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
