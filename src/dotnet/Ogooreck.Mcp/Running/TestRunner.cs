@@ -38,7 +38,7 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
 
         var (report, reported) = await TrxReport(["test", "--project", project, .. arguments], workingDirectory, ct);
         var test = await Dotnet(
-            ["test", "--project", project, .. reported, "--results-directory", results, .. Coverlet(coverage), .. arguments],
+            ["test", "--project", project, .. reported, "--no-ansi", "--results-directory", results, .. Coverlet(coverage), .. arguments],
             ct, workingDirectory, hangTimeout);
         return new TestProcess(runner, report, test.ExitCode, test.Output, test.Span, test.Hung);
     }
@@ -53,7 +53,7 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
 
         var (report, reported) = await TrxReport(["test", "--solution", solution, .. arguments], directory, ct);
         var test = await Dotnet(
-            ["test", "--solution", solution, .. reported, "--results-directory", results, .. Coverlet(coverage), .. arguments],
+            ["test", "--solution", solution, .. reported, "--no-ansi", "--results-directory", results, .. Coverlet(coverage), .. arguments],
             ct, directory, hangTimeout);
         return new TestProcess(TestingPlatform, report, test.ExitCode, test.Output, test.Span, test.Hung);
     }
