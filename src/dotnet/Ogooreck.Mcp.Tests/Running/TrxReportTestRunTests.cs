@@ -49,7 +49,7 @@ public class TrxReportTestRunTests(McpServer server, SharedRuns runs): IClassFix
         Assert.Equal("failed", run.Status);
         Assert.Equal("dotnet test output", run.ResultsFrom);
         Assert.Contains("SlowestTests", run.LostDetails);
-        Assert.Equal(new TestCounts(4, 3, 1, 0), run.Tests);
+        Assert.True(run.Tests == new TestCounts(4, 3, 1, 0), $"Counted {run.Tests} from the dotnet test output:\n{string.Join('\n', run.OutputTail)}");
         Assert.Equal(["net11.0"], run.Frameworks);
         var failed = Assert.Single(run.FailedTests);
         Assert.Equal(XunitFailingTest, failed.Name);
