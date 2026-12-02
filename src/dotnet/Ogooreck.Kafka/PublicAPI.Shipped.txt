@@ -1,0 +1,52 @@
+#nullable enable
+Ogooreck.Kafka.IKafkaPublisher
+Ogooreck.Kafka.IKafkaPublisher.PublishToTopic(string! topic, Ogooreck.API.PublishRequest! request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+Ogooreck.Kafka.KafkaConsumingPlugin
+Ogooreck.Kafka.KafkaConsumingPlugin.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Ogooreck.Kafka.KafkaConsumingPlugin.Headers(Ogooreck.API.MessageHeaders! names) -> Ogooreck.Kafka.KafkaConsumingPlugin!
+Ogooreck.Kafka.KafkaConsumingPlugin.Json(System.Text.Json.JsonSerializerOptions! options) -> Ogooreck.Kafka.KafkaConsumingPlugin!
+Ogooreck.Kafka.KafkaConsumingPlugin.MessageTypes(params System.Type![]! types) -> Ogooreck.Kafka.KafkaConsumingPlugin!
+Ogooreck.Kafka.KafkaConsumingPlugin.MessageTypes(System.Func<string!, System.Type?>! lookupType) -> Ogooreck.Kafka.KafkaConsumingPlugin!
+Ogooreck.Kafka.KafkaConsumingPlugin.Origin.get -> object!
+Ogooreck.Kafka.KafkaConsumingPlugin.Published.get -> Ogooreck.API.Recorded<Ogooreck.Kafka.KafkaMessage<string!, string!>!>!
+Ogooreck.Kafka.KafkaConsumingPlugin.Read(System.Func<Ogooreck.Kafka.KafkaMessage<string!, string!>!, Ogooreck.API.Observed!>! read) -> Ogooreck.Kafka.KafkaConsumingPlugin!
+Ogooreck.Kafka.KafkaConsumingPlugin.Register(Ogooreck.API.SpecificationPluginRegistration! registration) -> void
+Ogooreck.Kafka.KafkaMessage<TKey, TValue>
+Ogooreck.Kafka.KafkaMessage<TKey, TValue>.<Clone>$() -> Ogooreck.Kafka.KafkaMessage<TKey, TValue>!
+Ogooreck.Kafka.KafkaMessage<TKey, TValue>.Deconstruct(out string! Topic, out Confluent.Kafka.Message<TKey, TValue>! Message) -> void
+Ogooreck.Kafka.KafkaMessage<TKey, TValue>.Equals(Ogooreck.Kafka.KafkaMessage<TKey, TValue>? other) -> bool
+Ogooreck.Kafka.KafkaMessage<TKey, TValue>.KafkaMessage(string! Topic, Confluent.Kafka.Message<TKey, TValue>! Message) -> void
+Ogooreck.Kafka.KafkaMessage<TKey, TValue>.Message.get -> Confluent.Kafka.Message<TKey, TValue>!
+Ogooreck.Kafka.KafkaMessage<TKey, TValue>.Message.init -> void
+Ogooreck.Kafka.KafkaMessage<TKey, TValue>.Topic.get -> string!
+Ogooreck.Kafka.KafkaMessage<TKey, TValue>.Topic.init -> void
+Ogooreck.Kafka.KafkaPlugin
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.CatchingUpWith(Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.CatchingUpWith(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.ConsumerFailsAfter(int attempts) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.ExpectConsumerFailure(object! message) -> Ogooreck.API.Expectation!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.ExpectConsumerGroupFailure(string! group, object! message) -> Ogooreck.API.Expectation!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.Headers(Ogooreck.API.MessageHeaders! names) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.Json(System.Text.Json.JsonSerializerOptions! options) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.MessageTypes(params System.Type![]! types) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.MessageTypes(System.Func<string!, System.Type?>! lookupType) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.Origin.get -> object!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.Published.get -> Ogooreck.API.Recorded<Ogooreck.Kafka.KafkaMessage<TKey, TValue>!>!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.PublishingTo(string! topic, System.Func<object!, TKey>! key, System.Func<object!, TValue>! value) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.Read(System.Func<Ogooreck.Kafka.KafkaMessage<TKey, TValue>!, Ogooreck.API.Observed!>! read) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.Register(Ogooreck.API.SpecificationPluginRegistration! registration) -> void
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.WaitingOnlyFor(params string![]! groups) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+Ogooreck.Kafka.KafkaPublishingExtensions
+override Ogooreck.Kafka.KafkaMessage<TKey, TValue>.Equals(object? obj) -> bool
+override Ogooreck.Kafka.KafkaMessage<TKey, TValue>.GetHashCode() -> int
+override Ogooreck.Kafka.KafkaMessage<TKey, TValue>.ToString() -> string!
+static Ogooreck.Kafka.KafkaMessage<TKey, TValue>.operator !=(Ogooreck.Kafka.KafkaMessage<TKey, TValue>? left, Ogooreck.Kafka.KafkaMessage<TKey, TValue>? right) -> bool
+static Ogooreck.Kafka.KafkaMessage<TKey, TValue>.operator ==(Ogooreck.Kafka.KafkaMessage<TKey, TValue>? left, Ogooreck.Kafka.KafkaMessage<TKey, TValue>? right) -> bool
+static Ogooreck.Kafka.KafkaPlugin.Consuming(System.Func<System.Threading.Tasks.Task<string!>!>! bootstrapServers, string![]! topics) -> Ogooreck.Kafka.KafkaConsumingPlugin!
+static Ogooreck.Kafka.KafkaPlugin.Decorating() -> Ogooreck.Kafka.KafkaPlugin<string!, string!>!
+static Ogooreck.Kafka.KafkaPlugin.Decorating<TKey, TValue>() -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!
+static Ogooreck.Kafka.KafkaPublishingExtensions.PublishingTo(this Ogooreck.Kafka.KafkaPlugin<string!, byte[]!>! plugin, string! topic) -> Ogooreck.Kafka.KafkaPlugin<string!, byte[]!>!
+static Ogooreck.Kafka.KafkaPublishingExtensions.PublishingTo(this Ogooreck.Kafka.KafkaPlugin<string!, byte[]!>! plugin, string! topic, System.Func<object!, string!>! key) -> Ogooreck.Kafka.KafkaPlugin<string!, byte[]!>!
+static Ogooreck.Kafka.KafkaPublishingExtensions.PublishingTo(this Ogooreck.Kafka.KafkaPlugin<string!, string!>! plugin, string! topic) -> Ogooreck.Kafka.KafkaPlugin<string!, string!>!
+static Ogooreck.Kafka.KafkaPublishingExtensions.PublishingTo(this Ogooreck.Kafka.KafkaPlugin<string!, string!>! plugin, string! topic, System.Func<object!, string!>! key) -> Ogooreck.Kafka.KafkaPlugin<string!, string!>!

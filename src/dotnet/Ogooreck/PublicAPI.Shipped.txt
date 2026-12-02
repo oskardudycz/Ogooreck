@@ -1,0 +1,467 @@
+#nullable enable
+Ogooreck.API.ApiSpecification
+Ogooreck.API.ApiSpecification.ApiSpecification(System.Func<Ogooreck.API.ApiSpecification!, Ogooreck.API.ApiSpecification!>! configure) -> void
+Ogooreck.API.ApiSpecification.ApiSpecification(System.Func<System.Threading.Tasks.Task<System.Uri!>!>! baseAddress, System.Func<Ogooreck.API.ApiSpecification!, Ogooreck.API.ApiSpecification!>! configure) -> void
+Ogooreck.API.ApiSpecification.ApiSpecification(System.Func<System.Threading.Tasks.Task<System.Uri!>!>! baseAddress, System.Func<System.Net.Http.HttpMessageHandler!>! handler, System.Func<Ogooreck.API.ApiSpecification!, Ogooreck.API.ApiSpecification!>! configure) -> void
+Ogooreck.API.ApiSpecification.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.IStepTracker! tracker) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! aroundStep) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.AppendingToStream(System.Func<Ogooreck.API.AppendToStreamRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! append) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.CatchUp(Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.CatchUp(Ogooreck.API.IStepTracker! tracker) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.CatchUp(System.Func<System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! aroundStep) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.CatchUp(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Clock(System.TimeProvider! clock) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Deadline(System.TimeSpan deadline) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Dispose() -> void
+Ogooreck.API.ApiSpecification.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Ogooreck.API.ApiSpecification.Given(Ogooreck.API.TestStep![]! scenario, params Ogooreck.API.TestStep![]! more) -> Ogooreck.API.GivenApiSpecificationBuilder!
+Ogooreck.API.ApiSpecification.Given(params Ogooreck.API.TestStep![]! steps) -> Ogooreck.API.GivenApiSpecificationBuilder!
+Ogooreck.API.ApiSpecification.Host(System.Func<System.Threading.Tasks.Task<System.Uri!>!>! address) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Host(System.Func<System.Threading.Tasks.Task<System.Uri!>!>! address, System.Func<System.Net.Http.HttpMessageHandler!>! handler) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Json(System.Text.Json.JsonSerializerOptions! options) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Publishing(System.Func<Ogooreck.API.PublishRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! publish) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.IStepTracker! tracker) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! aroundStep) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.StartTimeout(System.TimeSpan startTimeout) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Telemetry(Ogooreck.API.ITelemetrySource! source) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification.Use(Ogooreck.API.ISpecificationPlugin! plugin) -> Ogooreck.API.ApiSpecification!
+Ogooreck.API.ApiSpecification<TProgram>
+Ogooreck.API.ApiSpecification<TProgram>.ApiSpecification() -> void
+Ogooreck.API.ApiSpecification<TProgram>.ApiSpecification(System.Func<Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<TProgram!>!, Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<TProgram!>!>! host, System.Func<Ogooreck.API.ApiSpecification<TProgram!>!, Ogooreck.API.ApiSpecification<TProgram!>!>! configure) -> void
+Ogooreck.API.ApiSpecification<TProgram>.ApiSpecification(System.Func<Ogooreck.API.ApiSpecification<TProgram!>!, Ogooreck.API.ApiSpecification<TProgram!>!>! configure) -> void
+Ogooreck.API.ApiSpecification<TProgram>.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.IStepTracker! tracker) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! aroundStep) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.AppendingToStream(System.Func<Ogooreck.API.AppendToStreamRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! append) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.AppendingToStreamWith<TAppender>() -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.AppendingToStreamWith<TAppender>(System.Func<TAppender!, Ogooreck.API.AppendToStreamRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! append) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.CatchUp(Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.CatchUp(Ogooreck.API.IStepTracker! tracker) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.CatchUp(System.Func<System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! aroundStep) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.CatchUp(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Clock(System.TimeProvider! clock) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Deadline(System.TimeSpan deadline) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Dispose() -> void
+Ogooreck.API.ApiSpecification<TProgram>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Ogooreck.API.ApiSpecification<TProgram>.Given(Ogooreck.API.TestStep![]! scenario, params Ogooreck.API.TestStep![]! more) -> Ogooreck.API.GivenApiSpecificationBuilder!
+Ogooreck.API.ApiSpecification<TProgram>.Given(params Ogooreck.API.TestStep![]! steps) -> Ogooreck.API.GivenApiSpecificationBuilder!
+Ogooreck.API.ApiSpecification<TProgram>.Json(System.Text.Json.JsonSerializerOptions! options) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Publishing(System.Func<Ogooreck.API.PublishRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! publish) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.PublishingWith<TPublisher>() -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.PublishingWith<TPublisher>(System.Func<TPublisher!, Ogooreck.API.PublishRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! publish) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.IStepTracker! tracker) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! aroundStep) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Telemetry(Ogooreck.API.ITelemetrySource! source) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.Use(Ogooreck.API.ISpecificationPlugin! plugin) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.With(System.Func<Ogooreck.API.ApiSpecification<TProgram!>!, Ogooreck.API.ApiSpecification<TProgram!>!>! configure) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.WithNewApp(System.Func<Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<TProgram!>!, Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<TProgram!>!>! host, System.Func<Ogooreck.API.ApiSpecification<TProgram!>!, Ogooreck.API.ApiSpecification<TProgram!>!>! configure) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.ApiSpecification<TProgram>.WithNewApp(System.Func<Ogooreck.API.ApiSpecification<TProgram!>!, Ogooreck.API.ApiSpecification<TProgram!>!>! configure) -> Ogooreck.API.ApiSpecification<TProgram!>!
+Ogooreck.API.AppendToStreamRequest
+Ogooreck.API.AppendToStreamRequest.<Clone>$() -> Ogooreck.API.AppendToStreamRequest!
+Ogooreck.API.AppendToStreamRequest.AppendToStreamRequest(object! StreamId, System.Collections.Generic.IReadOnlyList<object!>! Events, string! Traceparent) -> void
+Ogooreck.API.AppendToStreamRequest.Deconstruct(out object! StreamId, out System.Collections.Generic.IReadOnlyList<object!>! Events, out string! Traceparent) -> void
+Ogooreck.API.AppendToStreamRequest.Equals(Ogooreck.API.AppendToStreamRequest? other) -> bool
+Ogooreck.API.AppendToStreamRequest.Events.get -> System.Collections.Generic.IReadOnlyList<object!>!
+Ogooreck.API.AppendToStreamRequest.Events.init -> void
+Ogooreck.API.AppendToStreamRequest.StreamId.get -> object!
+Ogooreck.API.AppendToStreamRequest.StreamId.init -> void
+Ogooreck.API.AppendToStreamRequest.Traceparent.get -> string!
+Ogooreck.API.AppendToStreamRequest.Traceparent.init -> void
+Ogooreck.API.CallRecorder
+Ogooreck.API.CatchUpContext
+Ogooreck.API.CatchUpContext.CaughtUp(string! consumer) -> void
+Ogooreck.API.CatchUpContext.Failed(string! consumer, Ogooreck.API.Observed! message, System.Exception! error) -> void
+Ogooreck.API.CatchUpContext.NotCaughtUp(string! consumer, string! progress) -> void
+Ogooreck.API.CatchUpContext.Skipped(string! consumer, Ogooreck.API.Observed! message, System.Exception? error) -> void
+Ogooreck.API.CatchUpContext.TimeLeft.get -> System.TimeSpan
+Ogooreck.API.CatchUpContext.Token.get -> System.Threading.CancellationToken
+Ogooreck.API.Caused
+Ogooreck.API.Expectation
+Ogooreck.API.ExpectedSpan
+Ogooreck.API.ExpectedSpan.Attributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Ogooreck.API.ExpectedSpan.Children.get -> System.Collections.Generic.IReadOnlyList<Ogooreck.API.ExpectedSpan!>!
+Ogooreck.API.ExpectedSpan.Name.get -> string!
+Ogooreck.API.GivenApiSpecificationBuilder
+Ogooreck.API.GivenApiSpecificationBuilder.When(Ogooreck.API.TestStep! step, string! test = "", string! file = "", int line = 0) -> Ogooreck.API.WhenApiSpecificationBuilder!
+Ogooreck.API.HttpResponseMessageExtensions
+Ogooreck.API.ICatchUp
+Ogooreck.API.ICatchUp.CatchUp(Ogooreck.API.CatchUpContext! context) -> System.Threading.Tasks.Task!
+Ogooreck.API.IDerivedPlugin
+Ogooreck.API.IDerivedPlugin.Origin.get -> object!
+Ogooreck.API.IMessagePublisher
+Ogooreck.API.IMessagePublisher.Publish(Ogooreck.API.PublishRequest! request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+Ogooreck.API.ISpecificationPlugin
+Ogooreck.API.ISpecificationPlugin.Register(Ogooreck.API.SpecificationPluginRegistration! registration) -> void
+Ogooreck.API.IStepTracker
+Ogooreck.API.IStepTracker.Track(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! step, Ogooreck.API.CatchUpContext! context) -> System.Threading.Tasks.Task!
+Ogooreck.API.IStreamAppender
+Ogooreck.API.IStreamAppender.AppendToStream(Ogooreck.API.AppendToStreamRequest! request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+Ogooreck.API.ITelemetrySource
+Ogooreck.API.ITelemetrySource.Attach(Ogooreck.API.Recorded<Ogooreck.API.RecordedSpan!>! spans, Ogooreck.API.Recorded<Ogooreck.API.RecordedMeasurement!>! measurements) -> void
+Ogooreck.API.ITelemetrySource.Collect(System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+Ogooreck.API.MessageHeaders
+Ogooreck.API.MessageHeaders.CausationId.get -> string!
+Ogooreck.API.MessageHeaders.CausationId.init -> void
+Ogooreck.API.MessageHeaders.CorrelationId.get -> string!
+Ogooreck.API.MessageHeaders.CorrelationId.init -> void
+Ogooreck.API.MessageHeaders.MessageHeaders() -> void
+Ogooreck.API.MessageHeaders.MessageId.get -> string!
+Ogooreck.API.MessageHeaders.MessageId.init -> void
+Ogooreck.API.MessageHeaders.MessageType.get -> string!
+Ogooreck.API.MessageHeaders.MessageType.init -> void
+Ogooreck.API.MessageHeaders.Traceparent.get -> string!
+Ogooreck.API.MessageHeaders.Traceparent.init -> void
+Ogooreck.API.MessageReader
+Ogooreck.API.MessageReader.Headers(Ogooreck.API.MessageHeaders! names) -> Ogooreck.API.MessageReader!
+Ogooreck.API.MessageReader.Json(System.Text.Json.JsonSerializerOptions! options) -> Ogooreck.API.MessageReader!
+Ogooreck.API.MessageReader.MessageReader() -> void
+Ogooreck.API.MessageReader.MessageTypes(params System.Type![]! types) -> Ogooreck.API.MessageReader!
+Ogooreck.API.MessageReader.MessageTypes(System.Func<string!, System.Type?>! lookupType) -> Ogooreck.API.MessageReader!
+Ogooreck.API.MessageReader.Read(System.Func<string!, string?>! header, System.ReadOnlyMemory<byte> body) -> Ogooreck.API.Observed!
+Ogooreck.API.Observed
+Ogooreck.API.Observed.<Clone>$() -> Ogooreck.API.Observed!
+Ogooreck.API.Observed.CausationId.get -> string?
+Ogooreck.API.Observed.CausationId.init -> void
+Ogooreck.API.Observed.CorrelationId.get -> string?
+Ogooreck.API.Observed.CorrelationId.init -> void
+Ogooreck.API.Observed.Deconstruct(out object! Message, out string? Traceparent, out string? MessageId, out string? CorrelationId, out string? CausationId) -> void
+Ogooreck.API.Observed.Equals(Ogooreck.API.Observed? other) -> bool
+Ogooreck.API.Observed.Message.get -> object!
+Ogooreck.API.Observed.Message.init -> void
+Ogooreck.API.Observed.MessageId.get -> string?
+Ogooreck.API.Observed.MessageId.init -> void
+Ogooreck.API.Observed.Observed(object! message, string? traceparent) -> void
+Ogooreck.API.Observed.Observed(object! Message, string? Traceparent, string? MessageId, string? CorrelationId, string? CausationId) -> void
+Ogooreck.API.Observed.Traceparent.get -> string?
+Ogooreck.API.Observed.Traceparent.init -> void
+Ogooreck.API.OtlpReceiver
+Ogooreck.API.OtlpReceiver.Attach(Ogooreck.API.Recorded<Ogooreck.API.RecordedSpan!>! spans, Ogooreck.API.Recorded<Ogooreck.API.RecordedMeasurement!>! measurements) -> void
+Ogooreck.API.OtlpReceiver.Collect(System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+Ogooreck.API.OtlpReceiver.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Ogooreck.API.OtlpReceiver.Endpoint.get -> System.Uri!
+Ogooreck.API.OtlpReceiverOptions
+Ogooreck.API.OtlpReceiverOptions.ForwardTo.get -> System.Uri?
+Ogooreck.API.OtlpReceiverOptions.ForwardTo.init -> void
+Ogooreck.API.OtlpReceiverOptions.OtlpReceiverOptions() -> void
+Ogooreck.API.OtlpReceiverOptions.ServiceName.get -> string?
+Ogooreck.API.OtlpReceiverOptions.ServiceName.init -> void
+Ogooreck.API.OtlpReceiverOptions.WaitForMetricsExport.get -> bool
+Ogooreck.API.OtlpReceiverOptions.WaitForMetricsExport.init -> void
+Ogooreck.API.PublishRequest
+Ogooreck.API.PublishRequest.<Clone>$() -> Ogooreck.API.PublishRequest!
+Ogooreck.API.PublishRequest.Deconstruct(out System.Collections.Generic.IReadOnlyList<object!>! Messages, out string! Traceparent) -> void
+Ogooreck.API.PublishRequest.Equals(Ogooreck.API.PublishRequest? other) -> bool
+Ogooreck.API.PublishRequest.Messages.get -> System.Collections.Generic.IReadOnlyList<object!>!
+Ogooreck.API.PublishRequest.Messages.init -> void
+Ogooreck.API.PublishRequest.PublishRequest(System.Collections.Generic.IReadOnlyList<object!>! Messages, string! Traceparent) -> void
+Ogooreck.API.PublishRequest.Traceparent.get -> string!
+Ogooreck.API.PublishRequest.Traceparent.init -> void
+Ogooreck.API.Recorded<T>
+Ogooreck.API.Recorded<T>.Add(T item) -> void
+Ogooreck.API.Recorded<T>.Recorded() -> void
+Ogooreck.API.RecordedMeasurement
+Ogooreck.API.RecordedMeasurement.<Clone>$() -> Ogooreck.API.RecordedMeasurement!
+Ogooreck.API.RecordedMeasurement.Deconstruct(out string! Instrument, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Tags, out double Value, out string? TraceId, out bool IsCumulative) -> void
+Ogooreck.API.RecordedMeasurement.Equals(Ogooreck.API.RecordedMeasurement? other) -> bool
+Ogooreck.API.RecordedMeasurement.Instrument.get -> string!
+Ogooreck.API.RecordedMeasurement.Instrument.init -> void
+Ogooreck.API.RecordedMeasurement.IsCumulative.get -> bool
+Ogooreck.API.RecordedMeasurement.IsCumulative.init -> void
+Ogooreck.API.RecordedMeasurement.RecordedMeasurement(string! Instrument, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Tags, double Value, string? TraceId, bool IsCumulative) -> void
+Ogooreck.API.RecordedMeasurement.Tags.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Ogooreck.API.RecordedMeasurement.Tags.init -> void
+Ogooreck.API.RecordedMeasurement.TraceId.get -> string?
+Ogooreck.API.RecordedMeasurement.TraceId.init -> void
+Ogooreck.API.RecordedMeasurement.Value.get -> double
+Ogooreck.API.RecordedMeasurement.Value.init -> void
+Ogooreck.API.RecordedSpan
+Ogooreck.API.RecordedSpan.<Clone>$() -> Ogooreck.API.RecordedSpan!
+Ogooreck.API.RecordedSpan.Attributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Ogooreck.API.RecordedSpan.Attributes.init -> void
+Ogooreck.API.RecordedSpan.Deconstruct(out string! TraceId, out string! SpanId, out string? ParentSpanId, out string! Name, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Attributes) -> void
+Ogooreck.API.RecordedSpan.Equals(Ogooreck.API.RecordedSpan? other) -> bool
+Ogooreck.API.RecordedSpan.Name.get -> string!
+Ogooreck.API.RecordedSpan.Name.init -> void
+Ogooreck.API.RecordedSpan.ParentSpanId.get -> string?
+Ogooreck.API.RecordedSpan.ParentSpanId.init -> void
+Ogooreck.API.RecordedSpan.RecordedSpan(string! TraceId, string! SpanId, string? ParentSpanId, string! Name, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Attributes) -> void
+Ogooreck.API.RecordedSpan.SpanId.get -> string!
+Ogooreck.API.RecordedSpan.SpanId.init -> void
+Ogooreck.API.RecordedSpan.TraceId.get -> string!
+Ogooreck.API.RecordedSpan.TraceId.init -> void
+Ogooreck.API.ResponseExpectation
+Ogooreck.API.ServiceCollectionDecoration
+Ogooreck.API.SpecificationPluginRegistration
+Ogooreck.API.SpecificationPluginRegistration.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.IStepTracker! tracker) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! aroundStep) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Appending<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.AppendingToStream(System.Func<Ogooreck.API.AppendToStreamRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! append) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.AppServices.get -> System.IServiceProvider!
+Ogooreck.API.SpecificationPluginRegistration.CatchUp(Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.CatchUp(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Clock.get -> System.TimeProvider!
+Ogooreck.API.SpecificationPluginRegistration.Deadline.get -> System.TimeSpan
+Ogooreck.API.SpecificationPluginRegistration.Json.get -> System.Text.Json.JsonSerializerOptions!
+Ogooreck.API.SpecificationPluginRegistration.Publishing(System.Func<Ogooreck.API.PublishRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! publish) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.ICatchUp! catchUp) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, Ogooreck.API.IStepTracker! tracker) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! aroundStep) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Recording<T>(Ogooreck.API.Recorded<T>! recorded, System.Func<T, Ogooreck.API.Observed!>! read, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! catchUp) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Services(System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!>! configure) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Starting(Ogooreck.API.ICatchUp! start) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.SpecificationPluginRegistration.Starting(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! start) -> Ogooreck.API.SpecificationPluginRegistration!
+Ogooreck.API.StepContext
+Ogooreck.API.StepContext.CancellationToken.get -> System.Threading.CancellationToken
+Ogooreck.API.StepContext.CreatedId() -> string!
+Ogooreck.API.StepContext.CreatedId<T>() -> T
+Ogooreck.API.StepContext.Responses.get -> System.Collections.Generic.IReadOnlyList<System.Net.Http.HttpResponseMessage!>!
+Ogooreck.API.StepContext.Traceparent.get -> string!
+Ogooreck.API.TelemetrySources
+Ogooreck.API.TestStep
+Ogooreck.API.UnknownMessage
+Ogooreck.API.UnknownMessage.<Clone>$() -> Ogooreck.API.UnknownMessage!
+Ogooreck.API.UnknownMessage.Deconstruct(out string? TypeHeader, out System.Collections.Generic.IReadOnlyList<System.Type!>! ListedTypes) -> void
+Ogooreck.API.UnknownMessage.Equals(Ogooreck.API.UnknownMessage? other) -> bool
+Ogooreck.API.UnknownMessage.HeaderName.get -> string!
+Ogooreck.API.UnknownMessage.HeaderName.init -> void
+Ogooreck.API.UnknownMessage.ListedTypes.get -> System.Collections.Generic.IReadOnlyList<System.Type!>!
+Ogooreck.API.UnknownMessage.ListedTypes.init -> void
+Ogooreck.API.UnknownMessage.TypeHeader.get -> string?
+Ogooreck.API.UnknownMessage.TypeHeader.init -> void
+Ogooreck.API.UnknownMessage.UnknownMessage(string? TypeHeader, System.Collections.Generic.IReadOnlyList<System.Type!>! ListedTypes) -> void
+Ogooreck.API.WhenApiSpecificationBuilder
+Ogooreck.API.WhenApiSpecificationBuilder.Then(Ogooreck.API.Expectation![]! expectations, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+Ogooreck.API.WhenApiSpecificationBuilder.Then(params Ogooreck.API.Expectation![]! expectations) -> System.Threading.Tasks.Task!
+Ogooreck.Assertions.AssertionException
+Ogooreck.Assertions.AssertionException.AssertionException(string! message) -> void
+Ogooreck.Assertions.AssertionException.AssertionException(string! message, System.Exception! innerException) -> void
+Ogooreck.BusinessLogic.Decider
+Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>
+Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.Decide.get -> System.Func<TCommand, TState, Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!>!
+Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.Decide.init -> void
+Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.Decider(Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>! original) -> void
+Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.Decider(System.Func<TCommand, TState, Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!>! Decide, System.Func<TState, TEvent, TState>! Evolve, System.Func<TState>! GetInitialState) -> void
+Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.Deconstruct(out System.Func<TCommand, TState, Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!>! Decide, out System.Func<TState, TEvent, TState>! Evolve, out System.Func<TState>! GetInitialState) -> void
+Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.Evolve.get -> System.Func<TState, TEvent, TState>!
+Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.Evolve.init -> void
+Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.GetInitialState.get -> System.Func<TState>!
+Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.GetInitialState.init -> void
+Ogooreck.BusinessLogic.DecideResult
+Ogooreck.BusinessLogic.DecideResult<TEvent, TState>
+Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.DecideResult(Ogooreck.BusinessLogic.DecideResult<TEvent, TState>! original) -> void
+Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.DecideResult(TEvent[]! NewEvents, TState? NewState = default(TState?)) -> void
+Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.Deconstruct(out TEvent[]! NewEvents, out TState? NewState) -> void
+Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.NewEvents.get -> TEvent[]!
+Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.NewEvents.init -> void
+Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.NewState.get -> TState?
+Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.NewState.init -> void
+Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>
+Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>.DeciderSpecification(Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>! decider) -> void
+Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>.Given() -> Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<TCommand, TEvent, TState>!
+Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>.Given(params TEvent[]! events) -> Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<TCommand, TEvent, TState>!
+Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>.Given(System.Func<TState>! getCurrentState) -> Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<TCommand, TEvent, TState>!
+Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>.Given(TState currentState) -> Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<TCommand, TEvent, TState>!
+Ogooreck.BusinessLogic.DeciderSpecification<TState>
+Ogooreck.BusinessLogic.DeciderSpecification<TState>.DeciderSpecification(Ogooreck.BusinessLogic.Decider<object!, object!, TState>! decider) -> void
+Ogooreck.BusinessLogic.Handler<TEvent, TState>
+Ogooreck.BusinessLogic.HandlerSpecification<TEvent, TState>
+Ogooreck.BusinessLogic.HandlerSpecification<TEvent, TState>.HandlerSpecification(Ogooreck.BusinessLogic.Decider<Ogooreck.BusinessLogic.Handler<TEvent, TState>!, TEvent, TState>! decider) -> void
+Ogooreck.BusinessLogic.HandlerSpecification<TState>
+Ogooreck.BusinessLogic.HandlerSpecification<TState>.HandlerSpecification(Ogooreck.BusinessLogic.Decider<Ogooreck.BusinessLogic.Handler<object!, TState>!, object!, TState>! decider) -> void
+Ogooreck.BusinessLogic.HandlerSpecificationExtensions
+Ogooreck.BusinessLogic.Specification
+Ogooreck.BusinessLogic.TestResult<TState, TEvent>
+Ogooreck.BusinessLogic.TestResult<TState, TEvent>.CurrentState.get -> TState
+Ogooreck.BusinessLogic.TestResult<TState, TEvent>.CurrentState.init -> void
+Ogooreck.BusinessLogic.TestResult<TState, TEvent>.Deconstruct(out TState CurrentState, out TEvent[]! NewEvents) -> void
+Ogooreck.BusinessLogic.TestResult<TState, TEvent>.NewEvents.get -> TEvent[]!
+Ogooreck.BusinessLogic.TestResult<TState, TEvent>.NewEvents.init -> void
+Ogooreck.BusinessLogic.TestResult<TState, TEvent>.TestResult(Ogooreck.BusinessLogic.TestResult<TState, TEvent>! original) -> void
+Ogooreck.BusinessLogic.TestResult<TState, TEvent>.TestResult(TState CurrentState, TEvent[]! NewEvents) -> void
+Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>
+Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>.Then(params System.Action<TEvent[]!>![]! eventsAssertions) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>.Then(params System.Action<TState, TEvent[]!>![]! assertions) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>.Then(params System.Action<TState>![]! stateAssertions) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>.Then(params TEvent[]! expectedEvents) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>.Then(TState expectedState) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>.ThenDeciderSpecificationBuilder(System.Lazy<Ogooreck.BusinessLogic.TestResult<TState, TEvent>!>! getResult) -> void
+Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>.ThenThrows<TException>(System.Action<TException!>? assert = null) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<TCommand, TEvent, TState>
+Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<TCommand, TEvent, TState>.When(params TCommand[]! commands) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<TCommand, TEvent, TState>.WhenDeciderSpecificationBuilder(Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>! decider, System.Func<TState>? getCurrentState = null) -> void
+Ogooreck.BusinessLogic.WhenMapping<TEvent, TState>
+Ogooreck.Factories.ObjectFactory
+Ogooreck.Factories.ObjectFactory<T>
+override Ogooreck.API.AppendToStreamRequest.Equals(object? obj) -> bool
+override Ogooreck.API.AppendToStreamRequest.GetHashCode() -> int
+override Ogooreck.API.AppendToStreamRequest.ToString() -> string!
+override Ogooreck.API.ExpectedSpan.ToString() -> string!
+override Ogooreck.API.Observed.Equals(object? obj) -> bool
+override Ogooreck.API.Observed.GetHashCode() -> int
+override Ogooreck.API.Observed.ToString() -> string!
+override Ogooreck.API.PublishRequest.Equals(object? obj) -> bool
+override Ogooreck.API.PublishRequest.GetHashCode() -> int
+override Ogooreck.API.PublishRequest.ToString() -> string!
+override Ogooreck.API.RecordedMeasurement.Equals(object? obj) -> bool
+override Ogooreck.API.RecordedMeasurement.GetHashCode() -> int
+override Ogooreck.API.RecordedMeasurement.ToString() -> string!
+override Ogooreck.API.RecordedSpan.Equals(object? obj) -> bool
+override Ogooreck.API.RecordedSpan.GetHashCode() -> int
+override Ogooreck.API.RecordedSpan.ToString() -> string!
+override Ogooreck.API.UnknownMessage.Equals(object? obj) -> bool
+override Ogooreck.API.UnknownMessage.GetHashCode() -> int
+override Ogooreck.API.UnknownMessage.ToString() -> string!
+override Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.Equals(object? obj) -> bool
+override Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.GetHashCode() -> int
+override Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.ToString() -> string!
+override Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.Equals(object? obj) -> bool
+override Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.GetHashCode() -> int
+override Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.ToString() -> string!
+override Ogooreck.BusinessLogic.TestResult<TState, TEvent>.Equals(object? obj) -> bool
+override Ogooreck.BusinessLogic.TestResult<TState, TEvent>.GetHashCode() -> int
+override Ogooreck.BusinessLogic.TestResult<TState, TEvent>.ToString() -> string!
+static Ogooreck.API.ApiSpecification.Action(System.Func<Ogooreck.API.StepContext!, System.Threading.Tasks.Task!>! run) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Appended(object! message, params Ogooreck.API.Caused![]! caused) -> Ogooreck.API.Caused!
+static Ogooreck.API.ApiSpecification.AppendedIn<T>(Ogooreck.API.Recorded<T>! recorded, object! message, params Ogooreck.API.Caused![]! caused) -> Ogooreck.API.Caused!
+static Ogooreck.API.ApiSpecification.AppendToStream(string! streamId, params object![]! events) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.AppendToStream(System.Guid streamId, params object![]! events) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Attempt(Ogooreck.API.TestStep! request) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Body(object! expected) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.ETag(string! expected) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.Eventually(Ogooreck.API.TestStep! request) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.ExpectAppended(params object![]! expected) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectAppendedIn<T>(Ogooreck.API.Recorded<T>! recorded, params object![]! expected) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectCausation(params Ogooreck.API.Caused![]! roots) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectConsumerFailure(object! message) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectConsumerFailure(object! message, string! consumer) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectConsumerSkip(object! message) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectConsumerSkip(object! message, string! consumer) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectCorrelatedTrace() -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectError(System.Net.HttpStatusCode status) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectError(System.Net.HttpStatusCode status, object! problemDetails) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectMetric(string! name, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! tags, double increase) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectNothingAppended() -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectNothingAppendedIn<T>(Ogooreck.API.Recorded<T>! recorded) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectNothingPublished() -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectNothingPublishedIn<T>(Ogooreck.API.Recorded<T>! recorded) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectPublished(params object![]! expected) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectPublishedIn<T>(Ogooreck.API.Recorded<T>! recorded, params object![]! expected) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectResponse(System.Net.HttpStatusCode status, params Ogooreck.API.ResponseExpectation![]! expectations) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectTrace(Ogooreck.API.ExpectedSpan! root) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.For(Microsoft.Extensions.Hosting.IHost! host) -> Ogooreck.API.ApiSpecification!
+static Ogooreck.API.ApiSpecification.For(System.Func<System.Threading.Tasks.Task<System.Uri!>!>! baseAddress) -> Ogooreck.API.ApiSpecification!
+static Ogooreck.API.ApiSpecification.For(System.Func<System.Threading.Tasks.Task<System.Uri!>!>! baseAddress, System.Func<System.Net.Http.HttpMessageHandler!>! handler) -> Ogooreck.API.ApiSpecification!
+static Ogooreck.API.ApiSpecification.For<TProgram>() -> Ogooreck.API.ApiSpecification<TProgram!>!
+static Ogooreck.API.ApiSpecification.For<TProgram>(System.Func<Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<TProgram!>!, Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<TProgram!>!>! host) -> Ogooreck.API.ApiSpecification<TProgram!>!
+static Ogooreck.API.ApiSpecification.Headers(params (string! Name, string! Value)[]! expected) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.HtmlContaining(params string![]! fragments) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.HtmlNotContaining(params string![]! fragments) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.Location(string! expected) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.Location(System.Func<string!, bool>! matches) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.Publish(params object![]! messages) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Published(object! message, params Ogooreck.API.Caused![]! caused) -> Ogooreck.API.Caused!
+static Ogooreck.API.ApiSpecification.PublishedIn<T>(Ogooreck.API.Recorded<T>! recorded, object! message, params Ogooreck.API.Caused![]! caused) -> Ogooreck.API.Caused!
+static Ogooreck.API.ApiSpecification.RedirectsTo(string! path) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.Request(System.Func<System.Net.Http.HttpClient!, Ogooreck.API.StepContext!, System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!>! send) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Request(System.Func<System.Net.Http.HttpClient!, System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!>! send) -> Ogooreck.API.TestStep!
+static Ogooreck.API.ApiSpecification.Satisfying(System.Action<System.Net.Http.HttpResponseMessage!>! check) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.Satisfying(System.Func<System.Net.Http.HttpResponseMessage!, System.Threading.Tasks.Task!>! check) -> Ogooreck.API.ResponseExpectation!
+static Ogooreck.API.ApiSpecification.Scenario(Ogooreck.API.TestStep![]! scenario, params Ogooreck.API.TestStep![]! more) -> Ogooreck.API.TestStep![]!
+static Ogooreck.API.ApiSpecification.Sent(object! message, params Ogooreck.API.Caused![]! caused) -> Ogooreck.API.Caused!
+static Ogooreck.API.ApiSpecification.SentIn<T>(Ogooreck.API.Recorded<T>! recorded, object! message, params Ogooreck.API.Caused![]! caused) -> Ogooreck.API.Caused!
+static Ogooreck.API.ApiSpecification.Span(string! name, params Ogooreck.API.ExpectedSpan![]! children) -> Ogooreck.API.ExpectedSpan!
+static Ogooreck.API.ApiSpecification.Span(string! name, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! attributes, params Ogooreck.API.ExpectedSpan![]! children) -> Ogooreck.API.ExpectedSpan!
+static Ogooreck.API.ApiSpecification.WeakETag(long version) -> string!
+static Ogooreck.API.AppendToStreamRequest.operator !=(Ogooreck.API.AppendToStreamRequest? left, Ogooreck.API.AppendToStreamRequest? right) -> bool
+static Ogooreck.API.AppendToStreamRequest.operator ==(Ogooreck.API.AppendToStreamRequest? left, Ogooreck.API.AppendToStreamRequest? right) -> bool
+static Ogooreck.API.CallRecorder.Wrap<TService>(TService! inner, string! method, System.Action<object?[]!>! record) -> TService!
+static Ogooreck.API.HttpResponseMessageExtensions.GetCreatedId(this System.Net.Http.HttpResponseMessage! response) -> string!
+static Ogooreck.API.HttpResponseMessageExtensions.GetCreatedId<T>(this System.Net.Http.HttpResponseMessage! response) -> T
+static Ogooreck.API.HttpResponseMessageExtensions.GetResultFromJson<T>(this System.Net.Http.HttpResponseMessage! response, System.Text.Json.JsonSerializerOptions? options = null) -> System.Threading.Tasks.Task<T>!
+static Ogooreck.API.HttpResponseMessageExtensions.TryGetCreatedId<T>(this System.Net.Http.HttpResponseMessage! response, out T? value) -> bool
+static Ogooreck.API.Observed.operator !=(Ogooreck.API.Observed? left, Ogooreck.API.Observed? right) -> bool
+static Ogooreck.API.Observed.operator ==(Ogooreck.API.Observed? left, Ogooreck.API.Observed? right) -> bool
+static Ogooreck.API.OtlpReceiver.Start() -> Ogooreck.API.OtlpReceiver!
+static Ogooreck.API.OtlpReceiver.Start(Ogooreck.API.OtlpReceiverOptions! options) -> Ogooreck.API.OtlpReceiver!
+static Ogooreck.API.PublishRequest.operator !=(Ogooreck.API.PublishRequest? left, Ogooreck.API.PublishRequest? right) -> bool
+static Ogooreck.API.PublishRequest.operator ==(Ogooreck.API.PublishRequest? left, Ogooreck.API.PublishRequest? right) -> bool
+static Ogooreck.API.RecordedMeasurement.operator !=(Ogooreck.API.RecordedMeasurement? left, Ogooreck.API.RecordedMeasurement? right) -> bool
+static Ogooreck.API.RecordedMeasurement.operator ==(Ogooreck.API.RecordedMeasurement? left, Ogooreck.API.RecordedMeasurement? right) -> bool
+static Ogooreck.API.RecordedSpan.operator !=(Ogooreck.API.RecordedSpan? left, Ogooreck.API.RecordedSpan? right) -> bool
+static Ogooreck.API.RecordedSpan.operator ==(Ogooreck.API.RecordedSpan? left, Ogooreck.API.RecordedSpan? right) -> bool
+static Ogooreck.API.ServiceCollectionDecoration.Decorate<TService>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<TService!, System.IServiceProvider!, TService!>! decorate) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Ogooreck.API.ServiceCollectionDecoration.Decorate<TService>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<TService!, TService!>! decorate) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Ogooreck.API.TelemetrySources.InProcess() -> Ogooreck.API.ITelemetrySource!
+static Ogooreck.API.TelemetrySources.Off.get -> Ogooreck.API.ITelemetrySource!
+static Ogooreck.API.UnknownMessage.operator !=(Ogooreck.API.UnknownMessage? left, Ogooreck.API.UnknownMessage? right) -> bool
+static Ogooreck.API.UnknownMessage.operator ==(Ogooreck.API.UnknownMessage? left, Ogooreck.API.UnknownMessage? right) -> bool
+static Ogooreck.BusinessLogic.Decider.For<TCommand, TEvent, TState>(System.Func<TCommand, TState, Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!>! decide, System.Func<TState, TEvent, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>!
+static Ogooreck.BusinessLogic.Decider.For<TCommand, TEvent, TState>(System.Func<TCommand, TState, TEvent>! decide, System.Func<TState, TEvent, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>!
+static Ogooreck.BusinessLogic.Decider.For<TCommand, TEvent, TState>(System.Func<TCommand, TState, TEvent[]!>! decide, System.Func<TState, TEvent, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>!
+static Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.operator !=(Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>? left, Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>? right) -> bool
+static Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.operator ==(Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>? left, Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>? right) -> bool
+static Ogooreck.BusinessLogic.DecideResult.For<TEvent, TState>(params TEvent[]! newEvents) -> Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!
+static Ogooreck.BusinessLogic.DecideResult.For<TEvent, TState>(TState currentState) -> Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!
+static Ogooreck.BusinessLogic.DecideResult.For<TEvent, TState>(TState currentState, params TEvent[]! newEvents) -> Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!
+static Ogooreck.BusinessLogic.DecideResult.For<TState>(params object![]! newEvents) -> Ogooreck.BusinessLogic.DecideResult<object!, TState>!
+static Ogooreck.BusinessLogic.DecideResult.For<TState>(TState currentState) -> Ogooreck.BusinessLogic.DecideResult<object!, TState>!
+static Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.operator !=(Ogooreck.BusinessLogic.DecideResult<TEvent, TState>? left, Ogooreck.BusinessLogic.DecideResult<TEvent, TState>? right) -> bool
+static Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.operator ==(Ogooreck.BusinessLogic.DecideResult<TEvent, TState>? left, Ogooreck.BusinessLogic.DecideResult<TEvent, TState>? right) -> bool
+static Ogooreck.BusinessLogic.HandlerSpecificationExtensions.When<TEvent, TState>(this Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<Ogooreck.BusinessLogic.Handler<TEvent, TState>!, TEvent, TState>! when, params System.Action<TState>![]! whens) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+static Ogooreck.BusinessLogic.HandlerSpecificationExtensions.When<TEvent, TState>(this Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<Ogooreck.BusinessLogic.Handler<TEvent, TState>!, TEvent, TState>! when, params System.Func<TEvent>![]! whens) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+static Ogooreck.BusinessLogic.HandlerSpecificationExtensions.When<TEvent, TState>(this Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<Ogooreck.BusinessLogic.Handler<TEvent, TState>!, TEvent, TState>! when, params System.Func<TEvent[]!>![]! whens) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+static Ogooreck.BusinessLogic.HandlerSpecificationExtensions.When<TEvent, TState>(this Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<Ogooreck.BusinessLogic.Handler<TEvent, TState>!, TEvent, TState>! when, params System.Func<TState, TEvent>![]! whens) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+static Ogooreck.BusinessLogic.HandlerSpecificationExtensions.When<TEvent, TState>(this Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<Ogooreck.BusinessLogic.Handler<TEvent, TState>!, TEvent, TState>! when, params System.Func<TState, TEvent[]!>![]! whens) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+static Ogooreck.BusinessLogic.HandlerSpecificationExtensions.When<TEvent, TState>(this Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<Ogooreck.BusinessLogic.Handler<TEvent, TState>!, TEvent, TState>! when, params System.Func<TState, TState>![]! whens) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+static Ogooreck.BusinessLogic.HandlerSpecificationExtensions.When<TEvent, TState>(this Ogooreck.BusinessLogic.WhenDeciderSpecificationBuilder<Ogooreck.BusinessLogic.Handler<TEvent, TState>!, TEvent, TState>! when, params System.Func<TState>![]! whens) -> Ogooreck.BusinessLogic.ThenDeciderSpecificationBuilder<TEvent, TState>!
+static Ogooreck.BusinessLogic.Specification.For<TCommand, TEvent, TState>(Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>! decider) -> Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>!
+static Ogooreck.BusinessLogic.Specification.For<TCommand, TEvent, TState>(System.Func<TCommand, TState, Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!>! decide, System.Func<TState, TEvent, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>!
+static Ogooreck.BusinessLogic.Specification.For<TCommand, TEvent, TState>(System.Func<TCommand, TState, TEvent>! decide, System.Func<TState, TEvent, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>!
+static Ogooreck.BusinessLogic.Specification.For<TCommand, TEvent, TState>(System.Func<TCommand, TState, TEvent>! decide, System.Func<TState, TEvent, TState>? evolve = null, TState? initialState = default(TState?)) -> Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>!
+static Ogooreck.BusinessLogic.Specification.For<TCommand, TEvent, TState>(System.Func<TCommand, TState, TEvent[]!>! decide, System.Func<TState, TEvent, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>!
+static Ogooreck.BusinessLogic.Specification.For<TCommand, TEvent, TState>(System.Func<TCommand, TState, TEvent[]!>! decide, System.Func<TState, TEvent, TState>? evolve = null, TState? initialState = default(TState?)) -> Ogooreck.BusinessLogic.DeciderSpecification<TCommand, TEvent, TState>!
+static Ogooreck.BusinessLogic.Specification.For<TEvent, TState>(System.Func<Ogooreck.BusinessLogic.Handler<TEvent, TState>!, TState, Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!>! decide, System.Func<TState, TEvent, TState>! evolve, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.HandlerSpecification<TEvent, TState>!
+static Ogooreck.BusinessLogic.Specification.For<TEvent, TState>(System.Func<TState, TEvent, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.HandlerSpecification<TEvent, TState>!
+static Ogooreck.BusinessLogic.Specification.For<TState>(System.Func<object!, TState, object!>! decide, System.Func<TState, object!, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.DeciderSpecification<TState>!
+static Ogooreck.BusinessLogic.Specification.For<TState>(System.Func<object!, TState, object![]!>! decide, System.Func<TState, object!, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.DeciderSpecification<TState>!
+static Ogooreck.BusinessLogic.Specification.For<TState>(System.Func<object!, TState, Ogooreck.BusinessLogic.DecideResult<object!, TState>!>! decide, System.Func<TState, object!, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.DeciderSpecification<TState>!
+static Ogooreck.BusinessLogic.Specification.For<TState>(System.Func<Ogooreck.BusinessLogic.Handler<object!, TState>!, TState, Ogooreck.BusinessLogic.DecideResult<object!, TState>!>! decide, System.Func<TState, object!, TState>! evolve, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.HandlerSpecification<TState>!
+static Ogooreck.BusinessLogic.Specification.For<TState>(System.Func<TState, object!, TState>? evolve = null, System.Func<TState>? getInitialState = null) -> Ogooreck.BusinessLogic.HandlerSpecification<TState>!
+static Ogooreck.BusinessLogic.TestResult<TState, TEvent>.operator !=(Ogooreck.BusinessLogic.TestResult<TState, TEvent>? left, Ogooreck.BusinessLogic.TestResult<TState, TEvent>? right) -> bool
+static Ogooreck.BusinessLogic.TestResult<TState, TEvent>.operator ==(Ogooreck.BusinessLogic.TestResult<TState, TEvent>? left, Ogooreck.BusinessLogic.TestResult<TState, TEvent>? right) -> bool
+static Ogooreck.BusinessLogic.WhenMapping<TEvent, TState>.ToHandler(System.Action<TState>! when) -> Ogooreck.BusinessLogic.Handler<TEvent, TState>!
+static Ogooreck.BusinessLogic.WhenMapping<TEvent, TState>.ToHandler(System.Func<TEvent>! when) -> Ogooreck.BusinessLogic.Handler<TEvent, TState>!
+static Ogooreck.BusinessLogic.WhenMapping<TEvent, TState>.ToHandler(System.Func<TEvent[]!>! when) -> Ogooreck.BusinessLogic.Handler<TEvent, TState>!
+static Ogooreck.BusinessLogic.WhenMapping<TEvent, TState>.ToHandler(System.Func<TState, TEvent>! when) -> Ogooreck.BusinessLogic.Handler<TEvent, TState>!
+static Ogooreck.BusinessLogic.WhenMapping<TEvent, TState>.ToHandler(System.Func<TState, TEvent[]!>! when) -> Ogooreck.BusinessLogic.Handler<TEvent, TState>!
+static Ogooreck.BusinessLogic.WhenMapping<TEvent, TState>.ToHandler(System.Func<TState, TState>! when) -> Ogooreck.BusinessLogic.Handler<TEvent, TState>!
+static Ogooreck.BusinessLogic.WhenMapping<TEvent, TState>.ToHandler(System.Func<TState>! when) -> Ogooreck.BusinessLogic.Handler<TEvent, TState>!
+static Ogooreck.Factories.ObjectFactory.HasDefaultConstructor(this System.Type! t) -> bool
+static readonly Ogooreck.Factories.ObjectFactory<T>.GetDefaultOrUninitialized -> System.Func<T>!
+virtual Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.<Clone>$() -> Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>!
+virtual Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.EqualityContract.get -> System.Type!
+virtual Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.Equals(Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>? other) -> bool
+virtual Ogooreck.BusinessLogic.Decider<TCommand, TEvent, TState>.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.<Clone>$() -> Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!
+virtual Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.EqualityContract.get -> System.Type!
+virtual Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.Equals(Ogooreck.BusinessLogic.DecideResult<TEvent, TState>? other) -> bool
+virtual Ogooreck.BusinessLogic.DecideResult<TEvent, TState>.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual Ogooreck.BusinessLogic.Handler<TEvent, TState>.Invoke(TState state) -> Ogooreck.BusinessLogic.DecideResult<TEvent, TState>!
+virtual Ogooreck.BusinessLogic.TestResult<TState, TEvent>.<Clone>$() -> Ogooreck.BusinessLogic.TestResult<TState, TEvent>!
+virtual Ogooreck.BusinessLogic.TestResult<TState, TEvent>.EqualityContract.get -> System.Type!
+virtual Ogooreck.BusinessLogic.TestResult<TState, TEvent>.Equals(Ogooreck.BusinessLogic.TestResult<TState, TEvent>? other) -> bool
+virtual Ogooreck.BusinessLogic.TestResult<TState, TEvent>.PrintMembers(System.Text.StringBuilder! builder) -> bool

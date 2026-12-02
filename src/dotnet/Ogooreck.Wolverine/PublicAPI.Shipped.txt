@@ -1,0 +1,13 @@
+#nullable enable
+Ogooreck.Wolverine.WolverinePlugin
+Ogooreck.Wolverine.WolverinePlugin.ConsumerFailsAfter(int attempts) -> Ogooreck.Wolverine.WolverinePlugin!
+Ogooreck.Wolverine.WolverinePlugin.ExpectConsumerFailure(object! message) -> Ogooreck.API.Expectation!
+Ogooreck.Wolverine.WolverinePlugin.ExpectConsumerSkip(object! message) -> Ogooreck.API.Expectation!
+Ogooreck.Wolverine.WolverinePlugin.ExpectDeadLettered(object! message) -> Ogooreck.API.Expectation!
+Ogooreck.Wolverine.WolverinePlugin.ExpectHandlerFailure(object! message) -> Ogooreck.API.Expectation!
+Ogooreck.Wolverine.WolverinePlugin.MessageTypes(params System.Type![]! types) -> Ogooreck.Wolverine.WolverinePlugin!
+Ogooreck.Wolverine.WolverinePlugin.MessageTypes(System.Func<System.Type!, bool>! accept) -> Ogooreck.Wolverine.WolverinePlugin!
+Ogooreck.Wolverine.WolverinePlugin.Origin.get -> object!
+Ogooreck.Wolverine.WolverinePlugin.Published.get -> Ogooreck.API.Recorded<Wolverine.Envelope!>!
+Ogooreck.Wolverine.WolverinePlugin.Register(Ogooreck.API.SpecificationPluginRegistration! registration) -> void
+Ogooreck.Wolverine.WolverinePlugin.WolverinePlugin() -> void

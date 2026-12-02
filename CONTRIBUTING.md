@@ -94,6 +94,7 @@ src/dotnet/
 ├── Ogooreck.Mcp.Tests/                          MCP server tests, run against the fixture below over stdio
 ├── Ogooreck.Mcp.Fixture/                        VSTest project the MCP tests run: passing, failing, skipped, hanging and failed-cleanup scenarios; in the solution, but its build and test run leave it out
 ├── Ogooreck.Mcp.TestingPlatformFixture/         TUnit project the MCP tests run on Microsoft.Testing.Platform; left out of the solution build the same way
+├── Ogooreck.Mcp.XunitFixture/                   xUnit v3 project without the TRX report extension that the MCP tests run on Microsoft.Testing.Platform; left out of the solution build the same way
 ├── Ogooreck.Tests/                              library tests
 ├── Ogooreck.Sample.Api/                         sample API used by the API tests
 ├── Ogooreck.Api.Tests/                          API testing samples
@@ -179,9 +180,17 @@ The build treats the missing XML documentation warning (`CS1591`) as an error, s
 
 Writing the comment also tells you something about the API. A member you can't describe in a plain sentence is often one whose design is worth a second look while it's still new.
 
+### Tracked public API
+
+Each library lists its public API in `PublicAPI.Shipped.txt`, the API of the last release, and `PublicAPI.Unshipped.txt`, the changes since. [`Microsoft.CodeAnalysis.PublicApiAnalyzers`](https://github.com/dotnet/roslyn/blob/main/src/RoslynAnalyzers/PublicApiAnalyzers/PublicApiAnalyzers.Help.md) fails the build when a public member isn't listed (`RS0016`) or a listed member is gone (`RS0017`). So every change to the public API shows up in the diff of `PublicAPI.Unshipped.txt`, where a reviewer sees it. To record your change, run `dotnet format analyzers <library> --diagnostics RS0016 RS0017 --severity info`, then read what it added.
+
+`dotnet pack` also compares each package with the release in `PackageValidationBaselineVersion` and fails on a binary breaking change, such as a removed member or an optional parameter added to an existing method. When the break is intended, regenerate the suppression file with `dotnet pack <library> /p:ApiCompatGenerateSuppressionFile=true` and release a new major version.
+
 ## Releases
 
 Each package releases on its own tag. To publish the .NET package to NuGet, push a `dotnet-X.Y.Z` tag, or run the **.NET Release** workflow by hand with the version.
+
+After a release, move the lines of each `PublicAPI.Unshipped.txt` to its `PublicAPI.Shipped.txt`, set `PackageValidationBaselineVersion` to the released version, and raise `VersionPrefix` to the next one.
 
 ## Licensing and legal rights
 
