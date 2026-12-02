@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Xml.Linq;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -52,20 +53,28 @@ public sealed class McpServer: IAsyncLifetime
         return result;
     }
 
-    private static async Task<FileStream> ProjectFiles(Dictionary<string, object?> run)
+    private static async Task<ProjectLocks> ProjectFiles(Dictionary<string, object?> run)
     {
         var arguments = run.GetValueOrDefault("arguments") as string[] ?? [];
         var rewritesFiles = (run.GetValueOrDefault("coverage") is not null || arguments.Contains("--coverlet") || !arguments.Contains("--no-build"))
                             && !arguments.Contains("--artifacts-path");
-        var project = ProjectName($"{run["project"]}");
-        using var waiting = Calls.StartActivity($"wait for the files of {project}");
+        var project = $"{run["project"]}";
+        using var waiting = Calls.StartActivity($"wait for the files of {ProjectName(project)}");
         waiting?.SetTag("ogooreck.mcp.tests.exclusive", rewritesFiles);
+        var locks = new List<FileStream>();
+        foreach (var name in ProjectNames(project).Order(StringComparer.Ordinal))
+            locks.Add(await Locked(name, rewritesFiles));
+        return new ProjectLocks(locks);
+    }
+
+    private static async Task<FileStream> Locked(string project, bool exclusive)
+    {
         var path = Path.Combine(Path.GetTempPath(), $"ogooreck-mcp-tests-{project}.lock");
         while (true)
             try
             {
                 return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite,
-                    rewritesFiles ? FileShare.None : FileShare.ReadWrite);
+                    exclusive ? FileShare.None : FileShare.ReadWrite);
             }
             catch (IOException)
             {
@@ -73,10 +82,25 @@ public sealed class McpServer: IAsyncLifetime
             }
     }
 
+    private static string[] ProjectNames(string project) =>
+        Path.GetExtension(project) == ".slnx" && File.Exists(Path.Combine(SourceDirectory, project))
+            ? XDocument.Load(Path.Combine(SourceDirectory, project)).Descendants("Project")
+                .Select(listed => ProjectName((string)listed.Attribute("Path")!)).ToArray()
+            : [ProjectName(project)];
+
     private static string ProjectName(string project)
     {
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(project));
         return Path.GetExtension(name) is ".slnx" or ".sln" or ".csproj" or ".fsproj" ? Path.GetFileNameWithoutExtension(name) : name;
+    }
+
+    private sealed class ProjectLocks(List<FileStream> files): IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            foreach (var file in files)
+                await file.DisposeAsync();
+        }
     }
 
     private async Task<JsonElement> OutputSchemaOf(string tool)

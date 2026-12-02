@@ -8,7 +8,7 @@ internal static class CoverageReports
 {
     public static Coverage[] Read(string results, string? library, string? files, int top, CoverageSort sort, SourceFiles sources)
     {
-        var modules = Directory.EnumerateFiles(results, "coverage*.json", SearchOption.AllDirectories)
+        var modules = Directory.EnumerateFiles(results, "*coverage*.json", SearchOption.AllDirectories)
             .SelectMany(report => JsonNode.Parse(File.ReadAllText(report))!.AsObject())
             .ToLookup(module => Path.GetFileNameWithoutExtension(module.Key), module => module.Value!.AsObject());
         var libraries = library is null ? modules.Select(module => module.Key).Order(StringComparer.Ordinal).ToArray() : [library];

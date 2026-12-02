@@ -93,6 +93,16 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
+    public async Task RunningTestsWhoseCoverageReportsHaveAFilePrefix_ReturnsTheirCoverage()
+    {
+        var coverage = Assert.Single((await runs.Of(TestingPlatformProject, "--framework", "net11.0", "--coverlet",
+            "--coverlet-file-prefix", TestingPlatformProject)).Result.Coverage);
+
+        Assert.Equal("Ogooreck", coverage.Library);
+        Assert.InRange(coverage.Lines.Covered, 1, coverage.Lines.Valid - 1);
+    }
+
+    [Fact]
     public async Task RunningTests_SavesTheSpansOfTheRunInAFileOfItsOwn()
     {
         var run = (await runs.Of(Fixture)).Result;
@@ -133,7 +143,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
 
     [Theory]
     [InlineData(Fixture, new[] { "--filter", "FullyQualifiedName~RespondsWithCreated" }, new[] { "dotnet msbuild", "dotnet --version", "dotnet test" })]
-    [InlineData(TestingPlatformProject, new[] { "--framework", "net11.0" }, new[] { "dotnet msbuild", "dotnet --version", "dotnet test" })]
+    [InlineData(TestingPlatformProject, new[] { "--framework", "net11.0" }, new[] { "dotnet msbuild", "dotnet --version", "dotnet test --help", "dotnet test" })]
     public async Task RunningTests_TracesEachDotnetProcessItStarted(string project, string[] arguments, string[] processes)
     {
         var server = (await runs.Of(project, arguments)).Server;
