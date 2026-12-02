@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <EnableMSTestRunner>true</EnableMSTestRunner>
+        <AssemblyName>Ogooreck.Mcp.TimestampedTrxFixture</AssemblyName>
+        <DefineConstants>$(DefineConstants);SAME_ASSEMBLY_NAME_COPY</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Ogooreck.Mcp.TimestampedTrxFixture\ProductTests.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="MSTest" Version="4.0.2" />
+        <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" Version="2.0.2" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Ogooreck\Ogooreck.csproj" />
+    </ItemGroup>
+
+</Project>

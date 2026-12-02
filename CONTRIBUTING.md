@@ -93,7 +93,10 @@ src/dotnet/
 ├── Ogooreck.Mcp/                                MCP server that runs .NET tests and explains them with their spans, packed as the ogooreck-mcp dotnet tool
 ├── Ogooreck.Mcp.Tests/                          MCP server tests, run against the fixture below over stdio
 ├── Ogooreck.Mcp.Fixture/                        VSTest project the MCP tests run: passing, failing, skipped, hanging and failed-cleanup scenarios; in the solution, but its build and test run leave it out
+├── Ogooreck.Mcp.SameAssemblyNameFixture/        copy of the TUnit project under the same assembly name, for solutions whose projects share one; left out of the solution build the same way
 ├── Ogooreck.Mcp.TestingPlatformFixture/         TUnit project the MCP tests run on Microsoft.Testing.Platform; left out of the solution build the same way
+├── Ogooreck.Mcp.TimestampedTrxFixture/          MSTest project with a TRX report extension that names reports by time; left out of the solution build the same way
+├── Ogooreck.Mcp.TimestampedTrxSameAssemblyNameFixture/ copy of the MSTest project under the same assembly name, whose tests run at other speeds; left out of the solution build the same way
 ├── Ogooreck.Mcp.XunitFixture/                   xUnit v3 project without the TRX report extension that the MCP tests run on Microsoft.Testing.Platform; left out of the solution build the same way
 ├── Ogooreck.Tests/                              library tests
 ├── Ogooreck.Sample.Api/                         sample API used by the API tests

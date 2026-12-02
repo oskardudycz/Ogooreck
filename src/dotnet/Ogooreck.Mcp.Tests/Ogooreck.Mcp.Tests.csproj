@@ -20,7 +20,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Ogooreck.Mcp.Fixture\Ogooreck.Mcp.Fixture.csproj;..\Ogooreck.Mcp.TestingPlatformFixture\Ogooreck.Mcp.TestingPlatformFixture.csproj;..\Ogooreck.Mcp.XunitFixture\Ogooreck.Mcp.XunitFixture.csproj;..\Ogooreck.Wolverine.Tests\Ogooreck.Wolverine.Tests.csproj;..\Ogooreck.Wolverine.FSharp.Tests\Ogooreck.Wolverine.FSharp.Tests.fsproj"
+        <ProjectReference Include="..\Ogooreck.Mcp.Fixture\Ogooreck.Mcp.Fixture.csproj;..\Ogooreck.Mcp.TestingPlatformFixture\Ogooreck.Mcp.TestingPlatformFixture.csproj;..\Ogooreck.Mcp.SameAssemblyNameFixture\Ogooreck.Mcp.SameAssemblyNameFixture.csproj;..\Ogooreck.Mcp.TimestampedTrxFixture\Ogooreck.Mcp.TimestampedTrxFixture.csproj;..\Ogooreck.Mcp.TimestampedTrxSameAssemblyNameFixture\Ogooreck.Mcp.TimestampedTrxSameAssemblyNameFixture.csproj;..\Ogooreck.Mcp.XunitFixture\Ogooreck.Mcp.XunitFixture.csproj;..\Ogooreck.Wolverine.Tests\Ogooreck.Wolverine.Tests.csproj;..\Ogooreck.Wolverine.FSharp.Tests\Ogooreck.Wolverine.FSharp.Tests.fsproj"
                           ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="TargetFramework" />
     </ItemGroup>
 
