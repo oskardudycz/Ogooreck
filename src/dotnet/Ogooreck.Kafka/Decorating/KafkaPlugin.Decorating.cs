@@ -247,8 +247,11 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
             var consumers = new ConcurrentQueue<TrackedConsumer<TKey, TValue>>();
             services.AddKeyedSingleton(plugin.Origin, consumers);
             if (producer)
+            {
+                var order = new CallOrder();
                 services.Decorate<IProducer<TKey, TValue>>(inner =>
-                    CallRecorder.Wrap(inner, nameof(IProducer<TKey, TValue>.ProduceAsync), Record));
+                    CallRecorder.Wrap(inner, nameof(IProducer<TKey, TValue>.ProduceAsync), Record, order));
+            }
             if (plugin.publishing is { } publishing)
                 services.TryAddScoped<IKafkaPublisher>(provider => new KafkaPublisher<TKey, TValue>(
                     provider.GetRequiredService<IProducer<TKey, TValue>>(), publishing, plugin.reading));

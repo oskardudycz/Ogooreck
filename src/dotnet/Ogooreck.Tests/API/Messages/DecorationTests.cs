@@ -78,6 +78,23 @@ public class DecorationTests
         }
     }
 
+    public interface IOutbox
+    {
+        public Task SendAsync(string message);
+    }
+
+    public sealed class Outbox: IOutbox
+    {
+        public Dictionary<string, TaskCompletionSource> Deliveries { get; } = [];
+
+        public Task SendAsync(string message)
+        {
+            var delivery = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Deliveries[message] = delivery;
+            return delivery.Task;
+        }
+    }
+
     private static string GreetWith(IServiceCollection services, string name)
     {
         using var provider = services.BuildServiceProvider();
@@ -228,5 +245,62 @@ public class DecorationTests
 
         Assert.Equal(["socks"], shop.Names());
         Assert.Single(recorded);
+    }
+
+    [Fact]
+    public async Task RecordingCallsThatCompleteOutOfOrder_RecordsThemInCallOrder()
+    {
+        var recorded = new List<object?[]>();
+        var outbox = new Outbox();
+        var recording = CallRecorder.Wrap<IOutbox>(outbox, nameof(IOutbox.SendAsync), recorded.Add);
+
+        var orderPlaced = recording.SendAsync("OrderPlaced");
+        var shipOrder = recording.SendAsync("ShipOrder");
+        outbox.Deliveries["ShipOrder"].SetResult();
+        await shipOrder;
+        var beforeOrderPlaced = recorded.ToArray();
+        outbox.Deliveries["OrderPlaced"].SetResult();
+        await orderPlaced;
+
+        Assert.Empty(beforeOrderPlaced);
+        Assert.Equal([["OrderPlaced"], ["ShipOrder"]], recorded);
+    }
+
+    [Fact]
+    public async Task RecordingCallsAfterOneThatFails_RecordsThemWithoutTheFailedOne()
+    {
+        var recorded = new List<object?[]>();
+        var outbox = new Outbox();
+        var recording = CallRecorder.Wrap<IOutbox>(outbox, nameof(IOutbox.SendAsync), recorded.Add);
+
+        var orderPlaced = recording.SendAsync("OrderPlaced");
+        var shipOrder = recording.SendAsync("ShipOrder");
+        outbox.Deliveries["ShipOrder"].SetResult();
+        await shipOrder;
+        outbox.Deliveries["OrderPlaced"].SetException(new TimeZoneNotFoundException("broker is down"));
+        var error = await Assert.ThrowsAsync<TimeZoneNotFoundException>(() => orderPlaced);
+
+        Assert.Equal("broker is down", error.Message);
+        Assert.Equal([["ShipOrder"]], recorded);
+    }
+
+    [Fact]
+    public async Task RecordingCallsOfTwoServicesSharingACallOrder_RecordsThemInCallOrderAcrossBoth()
+    {
+        var recorded = new List<object?[]>();
+        var order = new CallOrder();
+        var publishing = new Outbox();
+        var consuming = new Outbox();
+        var publishingChannel = CallRecorder.Wrap<IOutbox>(publishing, nameof(IOutbox.SendAsync), recorded.Add, order);
+        var consumingChannel = CallRecorder.Wrap<IOutbox>(consuming, nameof(IOutbox.SendAsync), recorded.Add, order);
+
+        var orderPlaced = publishingChannel.SendAsync("OrderPlaced");
+        var shipOrder = consumingChannel.SendAsync("ShipOrder");
+        consuming.Deliveries["ShipOrder"].SetResult();
+        await shipOrder;
+        publishing.Deliveries["OrderPlaced"].SetResult();
+        await orderPlaced;
+
+        Assert.Equal([["OrderPlaced"], ["ShipOrder"]], recorded);
     }
 }

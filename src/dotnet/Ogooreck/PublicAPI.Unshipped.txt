@@ -1,4 +1,6 @@
 #nullable enable
+Ogooreck.API.CallOrder
+Ogooreck.API.CallOrder.CallOrder() -> void
 Ogooreck.API.RequestOptions
 Ogooreck.API.RequestOptions.Configure.get -> System.Action<System.Net.Http.HttpRequestMessage!, Ogooreck.API.StepContext!>?
 Ogooreck.API.RequestOptions.Configure.init -> void
@@ -31,3 +33,4 @@ static Ogooreck.API.ApiSpecification.Query(string! path, object? body = null, Og
 static Ogooreck.API.ApiSpecification.Query(string! path, Ogooreck.API.RequestOptions! options) -> Ogooreck.API.TestStep!
 static Ogooreck.API.ApiSpecification.Query(System.Func<Ogooreck.API.StepContext!, string!>! path, object? body = null, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
 static Ogooreck.API.ApiSpecification.Query(System.Func<Ogooreck.API.StepContext!, string!>! path, Ogooreck.API.RequestOptions! options) -> Ogooreck.API.TestStep!
+static Ogooreck.API.CallRecorder.Wrap<TService>(TService! inner, string! method, System.Action<object?[]!>! record, Ogooreck.API.CallOrder! order) -> TService!
