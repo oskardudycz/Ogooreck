@@ -65,23 +65,22 @@ Call these before the first step. Each replaces a default.
 | Published messages | `ExpectPublished(...)`, `ExpectNothingPublished()`, `ExpectPublishedIn(recorder, ...)` |
 | Appended events | `ExpectAppended(...)`, `ExpectNothingAppended()`, `ExpectAppendedIn(recorder, ...)` |
 | Which message caused which | `ExpectCausation(Published(message, Sent(command)))`, with `Published`, `Sent` and `Appended` |
-| A consumer that stays on a failed message | `ExpectConsumerFailure(message)` |
-| A consumer that moved past a failed message | `ExpectConsumerSkip(message)` |
+| A message a consumer failed on | The plugin's check, listed [below](#what-each-plugin-waits-for); `ExpectConsumerFailure(message)` and `ExpectConsumerSkip(message)` for a catch-up of your own |
 | Spans | `ExpectTrace(Span(...))`, `ExpectCorrelatedTrace()` |
 | Metrics | `ExpectMetric(name, tags, increase)` |
 | Business logic | `Then(events...)`, `Then(state)`, `Then(assertions...)`, `ThenThrows<TException>(...)` |
 
 ## What each plugin waits for
 
-| Plugin | Caught up when | Checks of failed and skipped messages, on the plugin |
+| Plugin | Caught up when | A consumer failed on a message |
 |---|---|---|
-| `WolverinePlugin` | Wolverine's tracked session of the step has finished | `.ExpectHandlerFailure(message)`, `.ExpectDeadLettered(message)` |
-| `MartenPlugin` | Each async projection and subscription has processed the events the step appended | `.ExpectProjectionFailure<TView>(event)`, `.ExpectProjectionSkipped<TView>(event)` |
-| `KafkaPlugin.Decorating()` | Each consumer of the app has read up to the end offsets and polls again | `.ExpectConsumerGroupFailure(group, message)` |
-| `RabbitMQPlugin.Decorating()` | A probe sent through each consumed queue has come back, and no handler is running | `.ExpectQueueConsumerFailure(queue, message)`, `.ExpectQueueConsumerRejected(queue, message)` |
+| `WolverinePlugin` | Wolverine's tracked session of the step has finished | `ExpectDeadLettered(message)` when Wolverine moved it to its dead letter queue, `ExpectHandlerFailure(message)` when it keeps retrying it |
+| `MartenPlugin` | Each async projection and subscription has processed the events the step appended | `ExpectProjectionSkipped<TView>(event)` when Marten skipped the event, `ExpectProjectionFailure<TView>(event)` when skipping is off and the projection stopped |
+| `KafkaPlugin.Decorating()` | Each consumer of the app has read up to the end offsets and polls again | `ExpectConsumerGroupFailure(group, message)` |
+| `RabbitMQPlugin.Decorating()` | A probe sent through each consumed queue has come back, and no handler is running | `ExpectQueueConsumerRejected(queue, message)` when the consumer rejected it without requeue, `ExpectQueueConsumerFailure(queue, message)` when RabbitMQ kept redelivering it |
 | `KafkaPlugin.Consuming(...)` | Never: it reads topics from the test, for an app out of process | |
 
-- Each of the plugin's own checks is `ExpectConsumerFailure` or `ExpectConsumerSkip` with the consumer named, for example `Messaging.Wolverine.ExpectDeadLettered(message)`.
+- Call each check on the plugin, for example `Messaging.Wolverine.ExpectDeadLettered(message)`. It passes only when that plugin's consumer failed on the message.
 - A message tried more than `ConsumerFailsAfter(attempts)` times, 3 by default, fails the step at once.
 - `WaitingOnlyFor(...)` limits the Marten, Kafka and RabbitMQ plugins to some projections, consumer groups or queues.
 - Run Wolverine tests that expect failed or dead-lettered messages one at a time, as Wolverine's docs keep tracked-session tests in one collection.
