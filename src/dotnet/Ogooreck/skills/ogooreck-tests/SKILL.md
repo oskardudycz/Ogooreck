@@ -91,8 +91,8 @@ Then lists the expectations of the When step, run in order; the first that fails
 | Messages the app published | `ExpectPublished(...)`, exact and in order; `ExpectNothingPublished()` |
 | Events the app appended | `ExpectAppended(...)`; `ExpectNothingAppended()` |
 | Which caused which | `ExpectCausation(Published(message, Sent(command)))`, nodes `Published`, `Sent`, `Appended` |
-| A consumer failed on a message (its tool stays on it) | `ExpectConsumerFailure(message)` |
-| A consumer skipped a message (its tool moved past it) | `ExpectConsumerSkip(message)` |
+| A consumer failed on a message (its tool stays on it) | `ExpectConsumerFailure(message)`, or the plugin's own form that names the consumer, such as `Events.Marten.ExpectProjectionFailure<OrderStatus>(event)` |
+| A consumer skipped a message (its tool moved past it) | `ExpectConsumerSkip(message)`, or the plugin's own form, such as `Messaging.Wolverine.ExpectDeadLettered(message)` |
 | Spans, metrics | `ExpectTrace(...)`, `ExpectCorrelatedTrace()`, `ExpectMetric(name, tags, increase)` |
 | Business logic result | `Then(events...)`, `Then(state)`, `Then(assertions...)`, `ThenThrows<TException>(...)` |
 
@@ -468,7 +468,13 @@ public Task ReadingACheckedOutOrder_EventuallyShowsItPlaced() =>
 ```
 <!-- endSnippet -->
 
-What each plugin waits for: Wolverine, its tracked session (run those tests serially; `ExpectDeadLettered(message)` for a dead-lettered message, `ExpectHandlerFailure(message)` for one delivered more than `ConsumerFailsAfter(attempts)` times); Marten, each async projection the daemon runs (`WaitingOnlyFor<TView>()` to pick some; `ExpectProjectionFailure<TView>(event)` and `ExpectProjectionSkipped<TView>(event)` for a projection that failed or an event Marten skipped); Kafka (`Decorating`), every consumer the app gets from DI back in `Consume` at the end offsets (set a low `fetch.wait.max.ms` in the test app; `WaitingOnlyFor(groups...)` to pick some; `ExpectConsumerGroupFailure(group, message)` for a record read more than `ConsumerFailsAfter(attempts)` times); RabbitMQ, a probe per consumed queue and no running or requeued handler (`WaitingOnlyFor(queues...)` to pick some; `ExpectQueueConsumerFailure(queue, message)` for a message delivered more than `ConsumerFailsAfter(attempts)` times, `ExpectQueueConsumerRejected(queue, message)` for one rejected without requeue). `KafkaPlugin.Consuming(...)`, for an app out of process, doesn't wait: `ExpectPublished` passes once the messages arrive, and `ExpectNothingPublished` fails. A consumer the plugin can't wait for needs `CatchUp(ct => ...)`; give it to one test with `api.With(spec => spec.CatchUp(...))`. Write it as an `ICatchUp` (or an `IStepTracker` that wraps the step) to report `NotCaughtUp(consumer, progress)` on its `CatchUpContext`: a step that doesn't catch up within the deadline then fails with "the app didn't catch up within <deadline>" and each consumer's last progress.
+What the plugins need from you:
+
+- Kafka: set a low `fetch.wait.max.ms` on the app's consumers in the test app. Otherwise each step waits that long for the consumers' next poll.
+- Kafka with `Consuming(...)`, for an app in another process: Ogooreck can't know when the app is done, so `ExpectNothingPublished` always fails.
+- Wolverine: run the tests that expect failed or dead-lettered messages one at a time.
+- To wait for only some consumers, use `WaitingOnlyFor(...)` on the plugin, for example `Events.Marten.WaitingOnlyFor<CartView>()`.
+- For a consumer that no plugin knows, add `CatchUp(ct => ...)`, or `api.With(spec => spec.CatchUp(...))` for one test.
 
 ## Trace context
 

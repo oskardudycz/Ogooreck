@@ -73,18 +73,19 @@ Call these before the first step. Each replaces a default.
 
 ## What each plugin waits for
 
-| Plugin | Caught up when | Failed and skipped messages |
+| Plugin | Caught up when | Checks of failed and skipped messages, on the plugin |
 |---|---|---|
-| `WolverinePlugin` | Wolverine's tracked session of the step has finished | `ExpectHandlerFailure(message)`, `ExpectDeadLettered(message)` |
-| `MartenPlugin` | Each async projection has processed the events the step appended | `ExpectProjectionFailure<TView>(event)`, `ExpectProjectionSkipped<TView>(event)` |
-| `KafkaPlugin.Decorating()` | Each consumer of the app has read up to the end offsets and polls again | `ExpectConsumerGroupFailure(group, message)` |
-| `RabbitMQPlugin.Decorating()` | A probe sent through each consumed queue has come back, and no handler is running | `ExpectQueueConsumerFailure(queue, message)`, `ExpectQueueConsumerRejected(queue, message)` |
+| `WolverinePlugin` | Wolverine's tracked session of the step has finished | `.ExpectHandlerFailure(message)`, `.ExpectDeadLettered(message)` |
+| `MartenPlugin` | Each async projection and subscription has processed the events the step appended | `.ExpectProjectionFailure<TView>(event)`, `.ExpectProjectionSkipped<TView>(event)` |
+| `KafkaPlugin.Decorating()` | Each consumer of the app has read up to the end offsets and polls again | `.ExpectConsumerGroupFailure(group, message)` |
+| `RabbitMQPlugin.Decorating()` | A probe sent through each consumed queue has come back, and no handler is running | `.ExpectQueueConsumerFailure(queue, message)`, `.ExpectQueueConsumerRejected(queue, message)` |
 | `KafkaPlugin.Consuming(...)` | Never: it reads topics from the test, for an app out of process | |
 
+- Each of the plugin's own checks is `ExpectConsumerFailure` or `ExpectConsumerSkip` with the consumer named, for example `Messaging.Wolverine.ExpectDeadLettered(message)`.
 - A message tried more than `ConsumerFailsAfter(attempts)` times, 3 by default, fails the step at once.
 - `WaitingOnlyFor(...)` limits the Marten, Kafka and RabbitMQ plugins to some projections, consumer groups or queues.
 - Run Wolverine tests that expect failed or dead-lettered messages one at a time, as Wolverine's docs keep tracked-session tests in one collection.
-- With `KafkaPlugin.Consuming(...)`, `ExpectPublished` passes as soon as the expected messages arrive, in order with others between them.
+- With `KafkaPlugin.Consuming(...)`, `ExpectPublished` passes as soon as the expected messages arrive, in order with others between them. `ExpectNothingPublished` always fails, because Ogooreck can't know when the app is done.
 
 ## Message headers
 

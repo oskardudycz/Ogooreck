@@ -200,7 +200,7 @@ It has the same Given / When / Then shape as the business rule, with requests as
 
 The cart view isn't ready when `POST /carts/{id}/products` returns: a Wolverine handler builds it from the `ProductAdded` event afterwards. Ogooreck waits for that handler after each step, so the `GET` sees both products. The test has no `Task.Delay`, no polling loop and no retries, and it waits only as long as the handler takes.
 
-The plugins do the same for Marten async projections, Kafka consumers and RabbitMQ consumers, and `CatchUp(...)` adds a consumer of your own. One deadline, 30 seconds by default, bounds every wait. When the app doesn't catch up in time, the step fails and names each consumer that is still behind and how far it got, so a stuck handler shows up as a stuck handler. [Testing messaging and event stores](docs/messaging.md) shows each plugin.
+The plugins do the same for Marten async projections and subscriptions, Kafka consumers and RabbitMQ consumers, and `CatchUp(...)` adds a consumer of your own. One deadline, 30 seconds by default, bounds every wait. When the app doesn't catch up in time, the step fails and names each consumer that is still behind and how far it got, so a stuck handler shows up as a stuck handler. [Testing messaging and event stores](docs/messaging.md) shows each plugin.
 
 ### Check what the app published
 

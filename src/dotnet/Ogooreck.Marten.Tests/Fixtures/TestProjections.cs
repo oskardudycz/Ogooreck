@@ -1,4 +1,8 @@
+using JasperFx.Events.Daemon;
+using JasperFx.Events.Projections;
+using Marten;
 using Marten.Events.Aggregation;
+using Marten.Subscriptions;
 using Ogooreck.Sample.Marten.Events;
 
 namespace Ogooreck.Marten.Tests.Fixtures;
@@ -25,5 +29,15 @@ public class HeldCartProjection(ManualResetEventSlim release): SingleStreamProje
     {
         release.Wait();
         return new HeldCart { Id = added.CartId };
+    }
+}
+
+public class HeldCartSubscription(ManualResetEventSlim release): SubscriptionBase
+{
+    public override Task<IChangeListener> ProcessEventsAsync(EventRange page, ISubscriptionController controller,
+        IDocumentOperations operations, CancellationToken cancellationToken)
+    {
+        release.Wait(cancellationToken);
+        return Task.FromResult<IChangeListener>(NullChangeListener.Instance);
     }
 }
