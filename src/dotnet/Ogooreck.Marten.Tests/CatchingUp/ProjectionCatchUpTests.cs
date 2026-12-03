@@ -34,6 +34,9 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
         MartenApi.WithProjections(database,
             options => options.Projections.Add(new HeldCartProjection(release), ProjectionLifecycle.Async), plugin);
 
+    private MartenApi WithHeldSubscription() =>
+        MartenApi.WithProjections(database, options => options.Events.Subscribe(new HeldCartSubscription(release)));
+
     private MartenApi WithFailingProjection(bool skipApplyErrors) =>
         MartenApi.WithProjections(database, options =>
         {
@@ -67,6 +70,24 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
 
         Assert.StartsWith($"When request POST /carts/{cartId}/products: the app didn't catch up within 00:00:02.", error.Message);
         Assert.Contains(" Marten projection HeldCart:All: processed up to event 0 of 1.", error.Message);
+        release.Set();
+    }
+
+    [Fact]
+    public async Task SubscriptionStillBehindAtTheDeadline_FailsSayingHowFarItGot()
+    {
+        await using var app = WithHeldSubscription();
+        await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(2)).CatchUp(_ =>
+        {
+            clock.Advance(TimeSpan.FromSeconds(2));
+            return Task.CompletedTask;
+        }));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            shop.Given().When(AddProduct(cartId, "socks")).Then([], ct));
+
+        Assert.StartsWith($"When request POST /carts/{cartId}/products: the app didn't catch up within 00:00:02.", error.Message);
+        Assert.Contains(" Marten subscription HeldCartSubscription:All: processed up to event 0 of 1.", error.Message);
         release.Set();
     }
 

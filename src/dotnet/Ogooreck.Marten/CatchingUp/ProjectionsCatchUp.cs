@@ -25,10 +25,13 @@ internal sealed class ProjectionsCatchUp(SpecificationPluginRegistration registr
         if (!daemonRunning || target == 0)
             return;
 
+        var projectionShards = store.Advanced.AllAsyncProjectionShardNames().Select(name => name.Identity).ToHashSet();
         var shards = (waitingOnlyFor.Length == 0
-                ? store.Advanced.AllAsyncProjectionShardNames()
+                ? projections.AllShards().Select(shard => shard.Name)
                 : waitingOnlyFor.SelectMany(projections.AsyncShardsPublishingType))
             .Select(name => name.Identity).ToHashSet();
+        string ConsumerOf(string shard) =>
+            projectionShards.Contains(shard) ? $"Marten projection {shard}" : $"Marten subscription {shard}";
         var tracker = store.Storage.Database.Tracker;
         var changes = new ShardChanges();
         using var subscription = tracker.Subscribe(changes);
@@ -69,6 +72,4 @@ internal sealed class ProjectionsCatchUp(SpecificationPluginRegistration registr
             await changed.WaitAsync(context.Token);
         }
     }
-
-    private static string ConsumerOf(string shard) => $"Marten projection {shard}";
 }

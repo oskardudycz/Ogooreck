@@ -42,7 +42,7 @@ snippet: MartenShopApi
 
 snippet: MartenExpectAppended
 
-After each step, the plugin waits until the async projections have processed the events the step appended, so a read right after a write sees it:
+After each step, the plugin waits until the async projections and subscriptions have processed the events the step appended, so a read right after a write sees it:
 
 snippet: MartenProjectionCatchUp
 
@@ -101,7 +101,7 @@ A consumer can fail on a message in two ways, and Ogooreck treats them different
 - **The tool keeps retrying it**, such as a Kafka record read again and again, or a RabbitMQ message redelivered. After `ConsumerFailsAfter(attempts)` tries, 3 by default, the step fails at once with the consumer, the message and the error, instead of waiting for the deadline. When that failure is the behaviour you test, expect it with `ExpectConsumerFailure(message)`.
 - **The tool moves past it**, such as Wolverine moving it to the dead letter queue, Marten skipping an event its projection failed on, or a RabbitMQ consumer rejecting it. The step goes on and lists the skip on its `catch-up` span. Expect it with `ExpectConsumerSkip(message)`.
 
-Each plugin also has expectations named after its tool, such as `ExpectDeadLettered(message)` for Wolverine or `ExpectProjectionFailure<TView>(event)` for Marten. The [reference](reference.md#what-each-plugin-waits-for) lists them.
+Each plugin also has these checks with the consumer named, called on the plugin, such as `Messaging.Wolverine.ExpectDeadLettered(message)` or `Events.Marten.ExpectProjectionFailure<OrderStatus>(event)`. The [reference](reference.md#what-each-plugin-waits-for) lists them.
 
 When the deadline passes before the app catches up, the step fails with how far each consumer got, for example:
 
