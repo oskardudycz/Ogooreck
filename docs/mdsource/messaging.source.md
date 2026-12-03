@@ -96,12 +96,19 @@ The exchange, the queues and their bindings must exist: Ogooreck creates none.
 
 ## When a consumer fails on a message
 
-A consumer can fail on a message in two ways, and Ogooreck treats them differently:
+What happens next depends on what the tool does with the message:
 
-- **The tool keeps retrying it**, such as a Kafka record read again and again, or a RabbitMQ message redelivered. After `ConsumerFailsAfter(attempts)` tries, 3 by default, the step fails at once with the consumer, the message and the error, instead of waiting for the deadline. When that failure is the behaviour you test, expect it with `ExpectConsumerFailure(message)`.
-- **The tool moves past it**, such as Wolverine moving it to the dead letter queue, Marten skipping an event its projection failed on, or a RabbitMQ consumer rejecting it. The step goes on and lists the skip on its `catch-up` span. Expect it with `ExpectConsumerSkip(message)`.
+- **It tries the message again**, as Kafka does when it reads the record again, or RabbitMQ when it redelivers the message. After `ConsumerFailsAfter(attempts)` tries, 3 by default, the step fails at once with the consumer, the message and the error, instead of waiting for the deadline.
+- **It moves past the message**, as Wolverine does when it moves the message to its dead letter queue. The step goes on, and its `catch-up` span lists the skipped message.
 
-Each plugin also has these checks with the consumer named, called on the plugin, such as `Messaging.Wolverine.ExpectDeadLettered(message)` or `Events.Marten.ExpectProjectionFailure<OrderStatus>(event)`. The [reference](reference.md#what-each-plugin-waits-for) lists them.
+When the failure is the behaviour you test, check it in Then with your plugin. Each check names the consumer, so it passes only when that consumer failed:
+
+- Wolverine: `Messaging.Wolverine.ExpectDeadLettered(message)` when Wolverine moved the message to its dead letter queue, and `Messaging.Wolverine.ExpectHandlerFailure(message)` when its error policy keeps retrying the message.
+- Marten: `EventStore.Marten.ExpectProjectionSkipped<TView>(event)` when Marten skipped the event, as it does by default, and `EventStore.Marten.ExpectProjectionFailure<TView>(event)` when skipping is turned off and the projection stopped.
+- Kafka: `Messaging.Kafka.ExpectConsumerGroupFailure(group, message)`. Kafka consumers read a failed record again, so there is no skip to check.
+- RabbitMQ: `Messaging.RabbitMQ.ExpectQueueConsumerRejected(queue, message)` when the consumer rejected the message without requeue, and `Messaging.RabbitMQ.ExpectQueueConsumerFailure(queue, message)` when RabbitMQ kept redelivering it.
+
+A catch-up of [your own](#your-own-consumer) reports failed and skipped messages too. Check them with `ExpectConsumerFailure(message)` and `ExpectConsumerSkip(message)`, which pass whichever consumer failed on the message.
 
 When the deadline passes before the app catches up, the step fails with how far each consumer got, for example:
 
