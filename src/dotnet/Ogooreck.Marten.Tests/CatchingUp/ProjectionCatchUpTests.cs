@@ -37,6 +37,9 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     private MartenApi WithHeldSubscription() =>
         MartenApi.WithProjections(database, options => options.Events.Subscribe(new HeldCartSubscription(release)));
 
+    private MartenApi WithFailingSubscription() =>
+        MartenApi.WithProjections(database, options => options.Events.Subscribe(new FailingCartSubscription()));
+
     private MartenApi WithFailingProjection(bool skipApplyErrors) =>
         MartenApi.WithProjections(database, options =>
         {
@@ -103,6 +106,21 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
         Assert.StartsWith(
             $"When request POST /carts/{cartId}/checkout: Marten projection OrderStatus:All failed on OrderPlaced {Json}: Failure to apply event #2",
             error.Message);
+    }
+
+    [Fact]
+    public async Task SubscriptionReportingACriticalFailure_FailsTheStepAtOnceWithItsError()
+    {
+        await using var app = WithFailingSubscription();
+        await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            shop.Given().When(AddProduct(cartId, "socks")).Then([], ct));
+
+        Assert.StartsWith(
+            $"When request POST /carts/{cartId}/products: Marten subscription FailingCartSubscription:All failed on ProductAdded",
+            error.Message);
+        Assert.Contains("can't be forwarded.", error.Message);
     }
 
     [Fact]
