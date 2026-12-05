@@ -384,5 +384,56 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
         Assert.Contains("$[products]", error.Message);
     }
 
+    [Fact]
+    public Task ViewingThePageOfACreatedCart_ShowsItsServerGeneratedId() =>
+        api.Given(CreateCart())
+            .When(Request((client, ctx) => client.GetAsync($"/carts/{ctx.CreatedId()}/page", TestContext.Current.CancellationToken)))
+            .Then([ExpectResponse(OK, HtmlContaining(ctx => [$"Cart {ctx.CreatedId()}"]))], TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task RememberingACart_SetsACookieThatOutlivesTheBrowserSession() =>
+        api.Given(AddProduct(cartId, "socks"))
+            .When(RememberCart(cartId))
+            .Then([ExpectResponse(NoContent, SetsCookie("cart", $"cart={cartId}", "Max-Age=2592000", "HttpOnly"))],
+                TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task ExpectingACookieWithAPartItLacks_FailsNamingThePartAndShowingTheCookie()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(AddProduct(cartId, "socks"))
+                .When(RememberCart(cartId))
+                .Then([ExpectResponse(NoContent, SetsCookie("cart", "Secure"))], TestContext.Current.CancellationToken));
+
+        Assert.Contains(
+            $"When request POST /carts/{cartId}/remember: expected the Set-Cookie of <cart> to contain <Secure>, but it does not. Set-Cookie: cart={cartId};",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task ExpectingACookieTheResponseDoesNotSet_FailsListingTheCookiesItSets()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(AddProduct(cartId, "socks"))
+                .When(RememberCart(cartId))
+                .Then([ExpectResponse(NoContent, SetsCookie("session"))], TestContext.Current.CancellationToken));
+
+        Assert.Contains(
+            $"When request POST /carts/{cartId}/remember: expected a Set-Cookie for <session>, but the response sets <cart={cartId};",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task ExpectingACookieFromAResponseWithoutCookies_FailsSayingItSetsNone()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(AddProduct(cartId, "socks"))
+                .When(GetCart(cartId))
+                .Then([ExpectResponse(OK, SetsCookie("cart"))], TestContext.Current.CancellationToken));
+
+        Assert.Contains($"When request GET /carts/{cartId}: expected a Set-Cookie for <cart>, but the response sets no cookies.",
+            error.Message);
+    }
+
     private record OrderStatusOnly(string Status);
 }

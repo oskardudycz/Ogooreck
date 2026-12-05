@@ -650,6 +650,19 @@ public partial class ApiSpecification
                 $"{outcome.When}: expected the HTML to contain <{string.Join(">, <", missing)}>, but it does not. HTML: {html}");
         });
 
+    /// <summary>
+    /// Requires an HTML response that contains every fragment that <paramref name="fragments"/> builds when Then checks the response.
+    /// The function runs after the Given and When steps, so it sees the ids the server generated, through <see cref="StepContext.CreatedId{T}"/>,
+    /// and the values the test captured while those steps ran. <c>HtmlContaining("...")</c> takes its fragments when the test defines Then, before any step runs.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// ExpectResponse(OK, HtmlContaining(ctx =&gt; [$"Cart {ctx.CreatedId()}"]))
+    /// </code>
+    /// </example>
+    public static ResponseExpectation HtmlContaining(Func<StepContext, string[]> fragments) =>
+        new((response, outcome) => HtmlContaining(fragments(outcome.Context)).Verify(response, outcome));
+
     /// <summary>Requires an HTML response that contains none of the fragments.</summary>
     /// <example>
     /// <code>
@@ -663,6 +676,30 @@ public partial class ApiSpecification
             var found = fragments.Where(fragment => html.Contains(fragment, StringComparison.Ordinal)).ToArray();
             Expect.That(found.Length == 0,
                 $"{outcome.When}: expected the HTML not to contain <{string.Join(">, <", found)}>, but it does. HTML: {html}");
+        });
+
+    /// <summary>
+    /// Requires a <c>Set-Cookie</c> header for the cookie <paramref name="name"/> that contains every part, such as its value or an attribute.
+    /// The parts are compared ignoring case, because servers write attribute names differently: ASP.NET Core writes <c>max-age</c> where others write <c>Max-Age</c>.
+    /// When the response sets the cookie more than once, the last one counts, as in a browser.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// ExpectResponse(NoContent, SetsCookie("cart", $"cart={cartId}", "Max-Age=2592000", "HttpOnly"))
+    /// </code>
+    /// </example>
+    public static ResponseExpectation SetsCookie(string name, params string[] parts) =>
+        Check((response, outcome) =>
+        {
+            var cookies = response.Headers.TryGetValues("Set-Cookie", out var values) ? values.ToArray() : [];
+            Expect.That(cookies.Length > 0,
+                $"{outcome.When}: expected a Set-Cookie for <{name}>, but the response sets no cookies.");
+            var cookie = cookies.LastOrDefault(cookie => cookie.StartsWith($"{name}=", StringComparison.Ordinal));
+            Expect.That(cookie is not null,
+                $"{outcome.When}: expected a Set-Cookie for <{name}>, but the response sets <{string.Join(">, <", cookies)}>.");
+            var missing = parts.Where(part => !cookie.Contains(part, StringComparison.OrdinalIgnoreCase)).ToArray();
+            Expect.That(missing.Length == 0,
+                $"{outcome.When}: expected the Set-Cookie of <{name}> to contain <{string.Join(">, <", missing)}>, but it does not. Set-Cookie: {cookie}");
         });
 
     /// <summary>Requires a <c>Location</c> whose path, without <c>;</c> parameters and query, is <paramref name="path"/>.</summary>

@@ -59,7 +59,8 @@ Call these before the first step. Each replaces a default.
 | Body with values known only after Given or When | `Body(ctx => new { ... })` or `Body(ctx => new TypedRecord(ctx.CreatedId<Guid>(), ...))` |
 | Custom assertions on a JSON body | `Body<T>(body => ...)`, using the specification's JSON settings |
 | Headers | `Location(...)`, `ETag(WeakETag(version))`, `Headers(...)` inside `ExpectResponse` |
-| Redirect or page | `RedirectsTo(...)`, `HtmlContaining(...)` inside `ExpectResponse` |
+| Cookies | `SetsCookie(name, parts...)` inside `ExpectResponse`, comparing the parts ignoring case |
+| Redirect or page | `RedirectsTo(...)`, `HtmlContaining(...)` inside `ExpectResponse`; `HtmlContaining(ctx => [...])` for values known only after Given or When |
 | Anything else about the response | `Satisfying(response => ...)` inside `ExpectResponse` |
 | Rejected request | `ExpectError(status, problemDetails)` |
 | Published messages | `ExpectPublished(...)`, `ExpectNothingPublished()`, `ExpectPublishedIn(recorder, ...)` |
