@@ -158,6 +158,20 @@ app.MapGet("/carts/{id}", (string id, HttpResponse response) =>
     return Results.Ok(cart);
 });
 
+app.MapGet("/carts/{id}/page", (string id) =>
+    carts.ContainsKey(id)
+        ? Results.Content($"<html><body><h1>Cart {id}</h1></body></html>", "text/html")
+        : Results.NotFound());
+
+app.MapPost("/carts/{id}/remember", (string id, HttpResponse response) =>
+{
+    if (!carts.ContainsKey(id))
+        return Results.NotFound(cartNotFound);
+
+    response.Cookies.Append("cart", id, new CookieOptions { Path = "/", HttpOnly = true, MaxAge = TimeSpan.FromDays(30) });
+    return Results.NoContent();
+});
+
 app.MapGet("/carts/{id}/summary", (string id) => Results.Redirect($"/carts/{id}"));
 
 app.MapPost("/carts/{id}/checkout", (string id, TimeProvider time, HttpRequest request) =>

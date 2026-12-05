@@ -72,6 +72,9 @@ public static class ShopRequests
     public static TestStep GetOrderPage(Guid orderId) =>
         Request(client => client.GetAsync($"/orders/{orderId}/page", TestContext.Current.CancellationToken));
 
+    public static TestStep RememberCart(Guid cartId) =>
+        Request(client => client.PostAsync($"/carts/{cartId}/remember", null, TestContext.Current.CancellationToken));
+
     public static TestStep GetTraceparent() =>
         Request(client => client.GetAsync("/traceparent", TestContext.Current.CancellationToken));
 }
