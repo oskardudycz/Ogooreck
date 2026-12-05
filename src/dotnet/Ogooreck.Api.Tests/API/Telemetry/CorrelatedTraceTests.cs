@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
 using Ogooreck.Api.Tests.API.Messages.Fixtures;
+using Ogooreck.Api.Tests.Fixtures;
 using Ogooreck.API;
 using Ogooreck.Assertions;
 using Xunit;
@@ -124,6 +126,30 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
     }
 
     [Fact]
+    public async Task ExpectingACorrelatedTraceWhenASpanOfTheGivenStepEndsAfterTheWhenStep_ListsTheSpansInTheOrderOfTheSteps()
+    {
+        var source = new RecordingTelemetrySource();
+        await using var spec = api.With(setup => setup.Telemetry(source));
+        var given = default(ActivityContext);
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            spec.Given(Action(context =>
+                {
+                    given = ActivityContext.Parse(context.Traceparent, null);
+                    return Task.CompletedTask;
+                }))
+                .When(Action(context =>
+                {
+                    Finish(source, ActivityContext.Parse(context.Traceparent, null), "when");
+                    Finish(source, given, "given");
+                    return Task.CompletedTask;
+                }))
+                .Then([ExpectCorrelatedTrace()], TestContext.Current.CancellationToken));
+
+        Assert.Matches($"Finished spans of the test:{Environment.NewLine}    given .*{Environment.NewLine}    when ", error.Message);
+    }
+
+    [Fact]
     public async Task ExpectingACorrelatedTraceWhileASpanNeverEnds_FailsAtTheDeadlineNamingIt()
     {
         var clock = new FakeTimeProvider();
@@ -145,4 +171,8 @@ public class CorrelatedTraceTests(ApiSpecification<Program> api): IClassFixture<
 
         Assert.Equal("When action: the app didn't catch up within 00:00:02. spans of the When action: 1 open: never ending.", error.Message);
     }
+
+    private static void Finish(RecordingTelemetrySource source, ActivityContext step, string name) =>
+        source.Spans!.Add(new RecordedSpan(step.TraceId.ToHexString(), ActivitySpanId.CreateRandom().ToHexString(),
+            step.SpanId.ToHexString(), name, new Dictionary<string, string>()));
 }
