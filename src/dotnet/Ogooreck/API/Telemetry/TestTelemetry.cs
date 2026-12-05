@@ -5,7 +5,7 @@ namespace Ogooreck.API;
 
 internal sealed class TestTelemetry(SpecificationSettings settings)
 {
-    private readonly HashSet<string> traceIds = [];
+    private readonly Dictionary<string, int> traceIds = [];
     private int baseline;
 
     public bool IsOff => settings.Telemetry is TelemetryOff;
@@ -18,7 +18,7 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
 
     public Task MeasurementsArrived => settings.Measurements.Next;
 
-    public bool Traces(string traceId) => traceIds.Contains(traceId);
+    public bool Traces(string traceId) => traceIds.ContainsKey(traceId);
 
     public IEnumerable<ICatchUp> CatchUpsFor(IReadOnlyList<Expectation> expectations, Func<string> where)
     {
@@ -29,10 +29,13 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
             yield return receiver.MetricsExport();
     }
 
-    public void Add(ActivityTraceId traceId) => traceIds.Add(traceId.ToHexString());
+    public void Add(ActivityTraceId traceId) => traceIds.TryAdd(traceId.ToHexString(), traceIds.Count);
 
     public IReadOnlyList<RecordedSpan> Spans() =>
-        settings.Spans.Items().Where(span => traceIds.Contains(span.TraceId)).ToList();
+        settings.Spans.Items()
+            .Where(span => traceIds.ContainsKey(span.TraceId))
+            .OrderBy(span => traceIds[span.TraceId])
+            .ToList();
 
     public async Task TakeBaseline(CancellationToken ct)
     {
@@ -87,7 +90,7 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
     }
 
     private bool Counts(RecordedMeasurement measurement) =>
-        measurement.TraceId is null || traceIds.Contains(measurement.TraceId);
+        measurement.TraceId is null || traceIds.ContainsKey(measurement.TraceId);
 
     private static bool HasTags(RecordedMeasurement measurement, IReadOnlyDictionary<string, string> tags) =>
         tags.All(tag => measurement.Tags.TryGetValue(tag.Key, out var value) && value == tag.Value);
