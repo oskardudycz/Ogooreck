@@ -41,3 +41,19 @@ public class HeldCartSubscription(ManualResetEventSlim release): SubscriptionBas
         return Task.FromResult<IChangeListener>(NullChangeListener.Instance);
     }
 }
+
+public class FailingCartSubscription: SubscriptionBase
+{
+    public override async Task<IChangeListener> ProcessEventsAsync(EventRange page, ISubscriptionController controller,
+        IDocumentOperations operations, CancellationToken cancellationToken)
+    {
+        foreach (var @event in page.Events)
+        {
+            var error = new InvalidOperationException($"Event {@event.Sequence} can't be forwarded.");
+            await controller.ReportCriticalFailureAsync(error, @event.Sequence);
+            throw error;
+        }
+
+        return NullChangeListener.Instance;
+    }
+}
