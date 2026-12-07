@@ -75,6 +75,18 @@ public static class ShopRequests
     public static TestStep RememberCart(Guid cartId) =>
         Request(client => client.PostAsync($"/carts/{cartId}/remember", null, TestContext.Current.CancellationToken));
 
+    public static TestStep RememberCartForTheVisit(Guid cartId) =>
+        Post($"/carts/{cartId}/remember-for-visit");
+
+    public static TestStep RememberCartOnCartPages(Guid cartId) =>
+        Post($"/carts/{cartId}/remember-on-cart-pages");
+
+    public static TestStep RememberCartWithThePartnerSite(Guid cartId) =>
+        Post($"/carts/{cartId}/remember-with-partner");
+
+    public static TestStep ForgetTheRememberedCart() =>
+        Delete("/carts/remembered");
+
     public static TestStep GetTraceparent() =>
         Request(client => client.GetAsync("/traceparent", TestContext.Current.CancellationToken));
 }

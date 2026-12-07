@@ -44,6 +44,47 @@ public class ImportSpansTests(McpServer server, CollectedFile collected): IClass
     }
 
     [Fact]
+    public async Task ImportingACollectorsFile_KeepsTheEventsOfEachSpan()
+    {
+        await server.Call("ogooreck_import_spans", new() { ["path"] = collected.Path });
+
+        var span = Assert.Single(await server.TestRunSpans(), span => span.Name == "own map work");
+        var step = Assert.Single(span.Events);
+        Assert.Equal("own step", step.Name);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddTicks(15), step.Time);
+        Assert.Equal("first", step.Attributes["own.step"].ToString());
+    }
+
+    [Fact]
+    public async Task ImportingAnExport_KeepsTheEventsOfEachSpan()
+    {
+        await server.Call("ogooreck_import_spans", new() { ["path"] = collected.Path });
+        var file = server.FileIn("run-with-events.json");
+        await server.Call("ogooreck_export_spans", new() { ["path"] = file });
+
+        await server.Call("ogooreck_import_spans", new() { ["path"] = file });
+
+        var span = Assert.Single(await server.TestRunSpans(), span => span.Name == "own map work");
+        Assert.Equal("own step", Assert.Single(span.Events).Name);
+    }
+
+    [Fact]
+    public async Task ImportingAnExportWithoutEvents_ImportsItsSpans()
+    {
+        var file = server.FileIn("export-without-events.json");
+        await File.WriteAllTextAsync(file, """
+            [{"service":"shop","serviceInstance":"1","scope":"own","traceId":"5b8efff798038103d269b633813fc60c","spanId":"eee19b7ec3c1b174",
+              "parentSpanId":null,"name":"own work","kind":"internal","start":"2026-12-06T10:00:00+00:00","end":"2026-12-06T10:00:01+00:00",
+              "error":null,"attributes":{}}]
+            """, TestContext.Current.CancellationToken);
+
+        var imported = await server.Call("ogooreck_import_spans", new() { ["path"] = file });
+
+        Assert.Equal($"imported 1 spans from {file}", Text(imported));
+        Assert.Empty(Assert.Single(await server.TestRunSpans()).Events);
+    }
+
+    [Fact]
     public async Task ImportingAnExport_RestoresTheSpansOfThatRun()
     {
         await server.Call("ogooreck_import_spans", new() { ["path"] = collected.Path });

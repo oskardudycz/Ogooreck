@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Net.Http.Headers;
 using Ogooreck.Assertions;
 
 namespace Ogooreck.API;
@@ -7,11 +8,16 @@ namespace Ogooreck.API;
 /// <summary>What a step can read from the steps that ran before it.</summary>
 public sealed class StepContext
 {
-    internal StepContext(IReadOnlyList<HttpResponseMessage> responses, string step, string traceparent,
+    private readonly TimeProvider clock;
+
+    internal StepContext(IReadOnlyList<HttpResponseMessage> responses, IReadOnlyList<RecordedStep> steps, string step, string traceparent,
         Func<PublishRequest, CancellationToken, Task>? publishing,
-        Func<AppendToStreamRequest, CancellationToken, Task>? appending, JsonSerializerOptions json, CancellationToken cancellationToken)
+        Func<AppendToStreamRequest, CancellationToken, Task>? appending, JsonSerializerOptions json, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         Responses = responses;
+        Steps = steps;
+        this.clock = clock;
         Json = json;
         Step = step;
         Traceparent = traceparent;
@@ -43,6 +49,80 @@ public sealed class StepContext
     /// </code>
     /// </example>
     public IReadOnlyList<HttpResponseMessage> Responses { get; }
+
+    /// <summary>The earlier steps, in step order, with every request each sent and the messages and events it caused. In Then, the When step is the last one.</summary>
+    /// <example>
+    /// <code>
+    /// Get(ctx =&gt; ctx.Steps[0].Requests[0].Response.Headers.Location!.OriginalString)
+    /// </code>
+    /// </example>
+    public IReadOnlyList<RecordedStep> Steps { get; }
+
+    /// <summary>The response of the latest earlier step that sent a request, the last of <see cref="Responses"/>. In Then, it is the When step's response.</summary>
+    /// <example>
+    /// <code>
+    /// Get(ctx =&gt; ctx.LastResponse.Headers.Location!.OriginalString)
+    /// </code>
+    /// </example>
+    public HttpResponseMessage LastResponse =>
+        Responses.Count > 0
+            ? Responses[^1]
+            : throw new AssertionException($"{Step}: no earlier step has a response, so there is no last response.");
+
+    /// <summary>
+    /// The responses to the earlier requests with <paramref name="method"/> and <paramref name="path"/>, in the order their responses arrived, counting every request of every earlier step, each attempt of <c>Eventually</c> included. In Then, the When step's requests count too.
+    /// Reach for it to read a response by its request rather than by its step's position, with <c>First()</c>, <c>Last()</c>, <c>Single()</c> or an index, each failing with a message that lists the requests sent.
+    /// </summary>
+    /// <param name="method">The request's method.</param>
+    /// <param name="path">The request's path, without the query string, such as <c>/login</c>.</param>
+    /// <example>
+    /// <code>
+    /// Get(ctx =&gt; ctx.ResponsesOf(HttpMethod.Get, $"/carts/{cartId}/summary").Single().Headers.Location!.OriginalString)
+    /// </code>
+    /// </example>
+    public RecordedResponses ResponsesOf(HttpMethod method, string path)
+    {
+        var sent = Steps.SelectMany(step => step.Requests.Select(one => (one.Request, one.Response, Description:
+            $"{ApiSpecification.Describe(one.Response.StatusCode)} from {ApiSpecification.Describe(one.Request)} ({step.Phase})"))).ToArray();
+        return new RecordedResponses(Step, $"{method} {path}",
+            [.. sent.Where(one => one.Request.Method == method && one.Request.RequestUri!.AbsolutePath == path).Select(one => (one.Response, one.Description))],
+            [.. sent.Select(one => one.Description)]);
+    }
+
+    /// <summary>
+    /// The cookies that the earlier responses set, as a browser holds them now: a cookie is kept per name, domain and path, the last <c>Set-Cookie</c> of one wins, a deleted or expired cookie is gone, and a cookie for another site's domain is left out.
+    /// Expiry follows the specification's clock, so moving the clock past a cookie's <c>Max-Age</c> or <c>Expires</c> expires it.
+    /// A step sends the ones that match its URL, as a browser does, with <see cref="RequestOptions.SendCookies"/>.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Get(ctx =&gt; $"/carts/{ctx.Cookies["cart"]!.Value}")
+    /// </code>
+    /// </example>
+    public CookieCollection Cookies => CookieJar().GetAllCookies();
+
+    internal string CookieHeader(Uri requestUri) => CookieJar().GetCookieHeader(requestUri);
+
+    private CookieContainer CookieJar()
+    {
+        var now = clock.GetUtcNow();
+        var jar = new CookieContainer();
+        foreach (var (requestUri, response, received) in Steps.SelectMany(step => step.Received))
+            foreach (var cookie in SetCookieHeaderValue.ParseList(response.Headers.TryGetValues("Set-Cookie", out var setCookies) ? [.. setCookies] : []))
+            {
+                var expired = (cookie.MaxAge is { } maxAge ? received + maxAge : cookie.Expires) <= now;
+                cookie.MaxAge = null;
+                cookie.Expires = expired ? DateTimeOffset.UnixEpoch : null;
+                try
+                {
+                    jar.SetCookies(requestUri, cookie.ToString());
+                }
+                catch (CookieException)
+                {
+                }
+            }
+        return jar;
+    }
 
     /// <summary>The token given to <c>Then</c>. A step that waits should stop when it is cancelled.</summary>
     /// <example>

@@ -195,7 +195,7 @@ public Task CheckingOutWithAnOutdatedVersion_IsRejected() =>
 <sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L44-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiIfMatch' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Ogooreck doesn't follow redirects and keeps no cookies, so the test sees what the app answered:
+Ogooreck doesn't follow redirects and sends no cookies on its own, so the test sees what the app answered:
 
 <!-- snippet: ApiRedirectsAndHtml -->
 <a id='snippet-ApiRedirectsAndHtml'></a>
@@ -214,6 +214,25 @@ public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
 ```
 <sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L98-L112' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+A step that acts as the visitor's browser sends the cookies that earlier responses set, with `SendCookies = true`:
+
+<!-- snippet: ApiSendCookies -->
+<a id='snippet-ApiSendCookies'></a>
+```cs
+[Fact]
+public Task OpeningTheRememberedCart_RedirectsToIt() =>
+    api.Given(AddProduct(cartId, "socks"), RememberCart(cartId))
+        .When(Get("/carts/remembered",
+            new() { SendCookies = true }))
+        .Then([
+            ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))
+        ], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L114-L125' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiSendCookies' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`ctx.Cookies` holds those cookies as a browser keeps them, in .NET's `CookieCollection`: a cookie is kept per name, domain and path, the last `Set-Cookie` of one wins, a deleted or expired cookie is gone, a cookie for another site's domain is left out, and a step sends only the cookies whose domain and path match its URL. Expiry follows the specification's clock, so moving a fake clock past a cookie's `Max-Age` expires it. Each step turns sending on for itself, so the steps of one scenario can also act as two browsers.
 
 `Body(expected)` serializes the expected fields with the app's response JSON settings: MVC's output formatter settings when registered, otherwise the minimal API settings. That includes string enums, naming policies and custom converters. Field names are compared using the inherited `PropertyNameCaseInsensitive` setting, including inside nested objects and arrays. `api.With(spec => spec.Json(options))` overrides these settings for that specification.
 
@@ -281,6 +300,8 @@ public Task ReadingACreatedCartByItsId_ShowsItOpen() =>
 <!-- endSnippet -->
 
 `ctx.Responses` holds all earlier responses, for anything else a step needs from them.
+
+`ctx.LastResponse` is the latest of them, for example to follow a redirect. `ctx.Steps` lists every earlier step with each request it sent and its response, including each attempt of `Eventually`, and the messages and events the step caused. `ctx.ResponsesOf(method, path)` finds the responses to one request by its method and path, in the order their responses arrived, so `ctx.ResponsesOf(HttpMethod.Post, "/login").First()` reads the first login without counting steps; `Last()`, `Single()` and an index work too, and each fails with a message that lists the requests the steps sent. A response check reads the same context through `ExpectResponse(status, ctx => [...])`, which builds the checks once the status matches: `ExpectResponse(Found, ctx => [RedirectsTo($"/carts/{ctx.CreatedId()}")])`.
 
 ## Set up the state with events, messages and time
 

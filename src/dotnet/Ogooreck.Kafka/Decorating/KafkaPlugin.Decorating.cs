@@ -248,7 +248,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
             services.AddKeyedSingleton(plugin.Origin, consumers);
             if (producer)
             {
-                var order = new CallOrder();
+                var order = new CallOrder(arguments => plugin.reading.TraceparentOf((Message<TKey, TValue>)arguments[1]!));
                 services.Decorate<IProducer<TKey, TValue>>(inner =>
                     CallRecorder.Wrap(inner, nameof(IProducer<TKey, TValue>.ProduceAsync), Record, order));
             }

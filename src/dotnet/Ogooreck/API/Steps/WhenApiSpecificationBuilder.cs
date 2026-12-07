@@ -68,6 +68,7 @@ public sealed class WhenApiSpecificationBuilder
                     $"Given step {index + 1} {given[index].Kind}: Eventually(...) is allowed only as the When step; use the request without Eventually in Given.");
 
         var responses = new List<HttpResponseMessage>();
+        var steps = new List<RecordedStep>();
         var telemetry = new TestTelemetry(settings);
         var (firstPhase, firstStep) = given.Length > 0 ? ("Given step 1", given[0]) : (WhenPhase, when);
         ThrowIfCancelledBefore(firstPhase, ct);
@@ -81,7 +82,7 @@ public sealed class WhenApiSpecificationBuilder
             {
                 var step = given[index];
                 var phase = $"Given step {index + 1}";
-                var (response, where, _, _) = await Run(step, phase, started, responses, telemetry, [], _ => false, _ => [], givenSpan, ct);
+                var (response, where, _, _) = await Run(step, phase, started, responses, steps, telemetry, [], _ => false, _ => [], givenSpan, ct);
 
                 if (response is not null && !step.MayFail && (int)response.StatusCode >= 400)
                     throw new AssertionException(
@@ -92,7 +93,7 @@ public sealed class WhenApiSpecificationBuilder
 
         try
         {
-            await WhenThen(expectations, run, started, responses, telemetry, ct);
+            await WhenThen(expectations, run, started, responses, steps, telemetry, ct);
         }
         catch (AssertionException failure) when (scenario.Count > 0 || failure.Message.Contains('\n'))
         {
@@ -105,21 +106,21 @@ public sealed class WhenApiSpecificationBuilder
     }
 
     private async Task WhenThen(Expectation[] expectations, Diagnostics run, StartedHost started,
-        List<HttpResponseMessage> responses, TestTelemetry telemetry, CancellationToken ct)
+        List<HttpResponseMessage> responses, List<RecordedStep> steps, TestTelemetry telemetry, CancellationToken ct)
     {
         await telemetry.TakeBaseline(ct);
 
         var eventually = when is EventuallyStep;
         var responseExpectations = eventually ? expectations.Where(expectation => expectation.ChecksResponse).ToArray() : [];
         var expectedFailures = expectations.Select(expectation => expectation.ExpectsFailure).OfType<Func<ConsumerReport, bool>>().ToArray();
-        var (whenResponse, whenWhere, whenTraceId, whenCatchUp) = await Run(when, WhenPhase, started, responses, telemetry, responseExpectations,
+        var (whenResponse, whenWhere, whenTraceId, whenCatchUp) = await Run(when, WhenPhase, started, responses, steps, telemetry, responseExpectations,
             report => expectedFailures.Any(expected => expected(report)), where => telemetry.CatchUpsFor(expectations, where), run, ct);
         var outcome = new Outcome(whenResponse, whenWhere, when.Kind, settings.Json ?? started.Json, whenTraceId,
             settings.Recordings.Items, telemetry, settings.Deadline, settings.Clock, ct)
         {
             Failures = whenCatchUp.Failures,
             Skips = whenCatchUp.Skips,
-            Context = ThenContext(responses, whenTraceId, settings.Json ?? started.Json, ct)
+            Context = ThenContext(responses, steps, whenTraceId, settings.Json ?? started.Json, ct)
         };
 
         using var then = Diagnostics.Start("Then", null, run);
@@ -135,10 +136,10 @@ public sealed class WhenApiSpecificationBuilder
         }
     }
 
-    private StepContext ThenContext(IEnumerable<HttpResponseMessage> responses, ActivityTraceId traceId, JsonSerializerOptions json,
-        CancellationToken ct) =>
-        new(responses.ToArray(), "Then", $"00-{traceId}-{ActivitySpanId.CreateRandom()}-01", settings.Publishing, settings.AppendingToStream,
-            json, ct);
+    private StepContext ThenContext(IEnumerable<HttpResponseMessage> responses, IEnumerable<RecordedStep> steps, ActivityTraceId traceId,
+        JsonSerializerOptions json, CancellationToken ct) =>
+        new(responses.ToArray(), steps.ToArray(), "Then", $"00-{traceId}-{ActivitySpanId.CreateRandom()}-01", settings.Publishing,
+            settings.AppendingToStream, json, settings.Clock, ct);
 
     private async Task<StartedHost> Before(Diagnostics run, string firstStep, CancellationToken ct)
     {
@@ -172,7 +173,7 @@ public sealed class WhenApiSpecificationBuilder
     }
 
     private async Task<(HttpResponseMessage? Response, string Where, ActivityTraceId TraceId, StepCatchUp CatchUp)> Run(TestStep step,
-        string phase, StartedHost started, List<HttpResponseMessage> responses, TestTelemetry telemetry,
+        string phase, StartedHost started, List<HttpResponseMessage> responses, List<RecordedStep> steps, TestTelemetry telemetry,
         Expectation[] responseExpectations, Func<ConsumerReport, bool> expectedFailure, Func<Func<string>, IEnumerable<ICatchUp>> stepCatchUps,
         Diagnostics parent, CancellationToken ct)
     {
@@ -184,6 +185,7 @@ public sealed class WhenApiSpecificationBuilder
         HttpRequestMessage? lastRequest = null;
         StepHandler? sending = null;
         HttpResponseMessage? response = null;
+        var recorded = new RecordedStep(phase, settings.Recordings.Items, settings.Clock);
         string Where() => WhereOf(phase, step, sending?.LastRequest ?? lastRequest);
         using var catchUp = new StepCatchUp(settings, settings.Json ?? started.Json, expectedFailure, Where, ct);
 
@@ -191,16 +193,17 @@ public sealed class WhenApiSpecificationBuilder
         {
             traceId = ActivityTraceId.CreateRandom();
             telemetry.Add(traceId);
+            recorded.TraceId = traceId;
             var traceparent = $"00-{traceId}-{ActivitySpanId.CreateRandom()}-01";
-            var (client, handler) = started.CreateStepClient(traceparent, token);
+            var (client, handler) = started.CreateStepClient(traceparent, recorded, token);
             sending = handler;
             using (client)
             {
                 try
                 {
                     return await step.Run(client,
-                        new StepContext(responses.ToArray(), $"{phase} {step.Kind}", traceparent, settings.Publishing,
-                            settings.AppendingToStream, settings.Json ?? started.Json, token),
+                        new StepContext(responses.ToArray(), steps.ToArray(), $"{phase} {step.Kind}", traceparent, settings.Publishing,
+                            settings.AppendingToStream, settings.Json ?? started.Json, settings.Clock, token),
                         token);
                 }
                 finally
@@ -220,7 +223,7 @@ public sealed class WhenApiSpecificationBuilder
                 var attemptOutcome = new Outcome(sent, Where(), step.Kind, settings.Json ?? started.Json, traceId,
                     settings.Recordings.Items, telemetry, settings.Deadline, settings.Clock, ct)
                 {
-                    Context = ThenContext([.. responses, sent], traceId, settings.Json ?? started.Json, ct)
+                    Context = ThenContext([.. responses, sent], [.. steps, recorded], traceId, settings.Json ?? started.Json, ct)
                 };
                 var failure = await ResponseFailureOf(responseExpectations, attemptOutcome);
                 if (failure is null)
@@ -250,6 +253,7 @@ public sealed class WhenApiSpecificationBuilder
 
             if (response is not null)
                 responses.Add(response);
+            steps.Add(recorded);
 
             using (var catchingUp = Diagnostics.Start("catch-up", Diagnostics.CatchUps, span, phaseTag))
                 try

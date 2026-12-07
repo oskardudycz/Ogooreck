@@ -6,10 +6,10 @@ using RabbitMQ.Client;
 
 namespace Ogooreck.RabbitMQ;
 
-internal sealed class HostState(Recorded<RabbitMQMessage> published, int attempts)
+internal sealed class HostState(Recorded<RabbitMQMessage> published, int attempts, MessageHeaders headers)
 {
     private readonly Lock gate = new();
-    private readonly CallOrder order = new();
+    private readonly CallOrder order = new(arguments => HeaderOf((IReadOnlyBasicProperties)arguments[3]!, headers.Traceparent));
     private readonly ConcurrentDictionary<string, ProbeArrival> probes = new();
     private readonly Dictionary<string, int> decoratedConsumers = [];
     private readonly Dictionary<string, int> running = [];
@@ -107,11 +107,13 @@ internal sealed class HostState(Recorded<RabbitMQMessage> published, int attempt
             lastErrors[(delivery.Queue, delivery.Key)] = error;
     }
 
-    public void HandlerDone(Delivery delivery, bool counted)
-    {
-        if (counted)
-            Changing(() => running[delivery.Queue]--);
-    }
+    public void HandlerDone(ChannelState channel, ulong deliveryTag, Delivery delivery, bool counted) =>
+        Changing(() =>
+        {
+            channel.Done(deliveryTag);
+            if (counted)
+                running[delivery.Queue]--;
+        });
 
     public void RequeuePending(IEnumerable<Delivery> requeued) =>
         Changing(() => pendingRequeues.AddRange(requeued.Select(delivery => (delivery.Queue, delivery.Key)).Where(key => !failing.Contains(key))));
@@ -150,7 +152,12 @@ internal sealed class HostState(Recorded<RabbitMQMessage> published, int attempt
         }
     }
 
-    public void ProbeArrived(string probe, ProbeArrival arrival) => Changing(() => probes[probe] = arrival);
+    public void ProbeArrived(string probe, ProbeArrival arrival) =>
+        Changing(() =>
+        {
+            arrival.Channel.Done(arrival.DeliveryTag);
+            probes[probe] = arrival;
+        });
 
     public bool ProbeCounts(string probe, string queue) =>
         probes.TryGetValue(probe, out var arrival)

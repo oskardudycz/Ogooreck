@@ -66,6 +66,28 @@ public class StepConditionTests
     }
 
     [Fact]
+    public async Task RequeuingAMessageAfterItsFailureWasReported_LeavesTheConditionCompleted()
+    {
+        var completed = false;
+        await using var spec = Replaying(context =>
+        {
+            var condition = new StepCondition(context, attempts: 1, delivered => new Observed(delivered.Message!, null));
+            condition.Record(Recorded(MessageEventType.Received));
+            condition.Record(Recorded(MessageEventType.ExecutionStarted));
+            RequeuedAfterTheHandlerFailed(condition);
+            condition.Record(Recorded(MessageEventType.ExecutionStarted));
+            condition.Record(Recorded(MessageEventType.ExecutionFinished));
+            RequeuedAfterTheHandlerFailed(condition);
+            completed = condition.IsCompleted();
+            return Task.CompletedTask;
+        });
+
+        await Assert.ThrowsAsync<AssertionException>(() => spec.Given().When(Action(_ => Task.CompletedTask)).Then([], Ct));
+
+        Assert.True(completed);
+    }
+
+    [Fact]
     public async Task HandlerFailureReportedWhileTheSessionChecksForCompletion_StillFailsTheStep()
     {
         var sessionEnded = new TaskCompletionSource();

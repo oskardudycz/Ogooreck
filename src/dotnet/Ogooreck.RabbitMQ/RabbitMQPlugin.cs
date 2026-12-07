@@ -191,7 +191,7 @@ public sealed partial class RabbitMQPlugin: IDerivedPlugin
     {
         registration.Services(services =>
         {
-            var host = new HostState(Published, settings.Attempts);
+            var host = new HostState(Published, settings.Attempts, settings.Headers);
             services.AddKeyedSingleton(Origin, host);
             services.Decorate<IConnection>(host.Decorate);
             if (settings.Publishing is { } publishing)

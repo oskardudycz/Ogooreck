@@ -42,8 +42,8 @@ Call these before the first step. Each replaces a default.
 |---|---|
 | `Get(path, options)`, `Head(path, options)`, `Delete(path, options)` | Sends a request without a body; `path` is a string or `ctx => ...`; `options` is optional |
 | `Post(path, body, options)`, `Put(...)`, `Patch(...)`, `Query(...)` | Sends a request with an optional JSON body, serialized with the app's JSON settings; `path` is a string or `ctx => ...`, and so is `body` when `path` is `ctx => ...`; `options` is optional, also without a body: `Post(path, options)` |
-| `new RequestOptions { Query, Headers, Configure }` | `Query` is an object or dictionary of query parameters, `Headers` is `[(name, value)]`, and `Configure = (request, ctx) => ...` changes the request before it's sent |
-| `Request(client => ...)`, `Request((client, ctx) => ...)` | Sends any other request, for example one whose response the step reads; `ctx` has the earlier responses and `CreatedId()` |
+| `new RequestOptions { Query, Headers, Configure, SendCookies }` | `Query` is an object or dictionary of query parameters, `Headers` is `[(name, value)]`, `Configure = (request, ctx) => ...` changes the request before it's sent, and `SendCookies = true` sends the cookies that earlier responses set, as a browser does |
+| `Request(client => ...)`, `Request((client, ctx) => ...)` | Sends any other request, for example one whose response the step reads; `ctx` has the earlier responses, `LastResponse`, `Steps` with every request and its response and the messages and events of each step, `ResponsesOf(method, path)` with `First()`, `Last()`, `Single()` and an index, `Cookies` and `CreatedId()` |
 | `Publish(messages...)` | Publishes messages as another system would |
 | `AppendToStream(streamId, events...)` | Appends events to a stream |
 | `Action(ctx => ...)` | Runs any code, such as moving a fake clock |
@@ -62,6 +62,7 @@ Call these before the first step. Each replaces a default.
 | Cookies | `SetsCookie(name, parts...)` inside `ExpectResponse`, comparing the parts ignoring case |
 | Redirect or page | `RedirectsTo(...)`, `HtmlContaining(...)` inside `ExpectResponse`; `HtmlContaining(ctx => [...])` for values known only after Given or When |
 | Anything else about the response | `Satisfying(response => ...)` inside `ExpectResponse` |
+| Any response check with values known only after Given or When | `ExpectResponse(status, ctx => [...])`, which builds the checks once the status matches |
 | Rejected request | `ExpectError(status, problemDetails)` |
 | Published messages | `ExpectPublished(...)`, `ExpectNothingPublished()`, `ExpectPublishedIn(recorder, ...)` |
 | Appended events | `ExpectAppended(...)`, `ExpectNothingAppended()`, `ExpectAppendedIn(recorder, ...)` |

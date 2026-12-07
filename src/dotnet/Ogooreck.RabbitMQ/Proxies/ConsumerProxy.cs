@@ -45,7 +45,6 @@ internal class ConsumerProxy: DispatchProxy
         if (HostState.HeaderOf(properties, ProbeHeader) is { } probe)
         {
             host.ProbeArrived(probe, new ProbeArrival(channel, deliveryTag));
-            channel.Done(deliveryTag);
             if (!autoAck)
                 await channel.Inner.BasicAckAsync(deliveryTag, false);
             return;
@@ -67,8 +66,7 @@ internal class ConsumerProxy: DispatchProxy
         }
         finally
         {
-            channel.Done(deliveryTag);
-            host.HandlerDone(delivery, counted);
+            host.HandlerDone(channel, deliveryTag, delivery, counted);
         }
     }
 }

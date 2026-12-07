@@ -34,4 +34,15 @@ public sealed class RequestOptions
     /// </code>
     /// </example>
     public Action<HttpRequestMessage, StepContext>? Configure { get; init; }
+
+    /// <summary>
+    /// Sends the cookies that the earlier responses set, <see cref="StepContext.Cookies"/>, whose domain and path match the request's URL, in the <c>Cookie</c> header, as a browser does.
+    /// Each step turns it on for itself, so the steps of one scenario can act as two browsers: a step without it sends no cookies.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Get("/carts/remembered", new() { SendCookies = true })
+    /// </code>
+    /// </example>
+    public bool SendCookies { get; init; }
 }
