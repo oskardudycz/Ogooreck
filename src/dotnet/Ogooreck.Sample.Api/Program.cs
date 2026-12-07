@@ -150,6 +150,14 @@ app.MapPost("/carts/{id}/products", (string id, AddProductRequest request) =>
     return Results.Ok(updated);
 });
 
+app.MapPost("/carts/{id}/products/form", (string id, [FromForm] string product, HttpResponse response) =>
+{
+    var cart = carts.GetOrAdd(id, Cart.Empty);
+    carts[id] = cart with { Products = [.. cart.Products, product], Version = cart.Version + 1 };
+    response.Headers.Location = $"/carts/{id}/page";
+    return Results.StatusCode(StatusCodes.Status303SeeOther);
+}).DisableAntiforgery();
+
 app.MapDelete("/carts/{id}/products/{product}", (string id, string product, HttpRequest request) =>
 {
     if (!carts.TryGetValue(id, out var cart))

@@ -8,7 +8,7 @@ using Ogooreck.API;
 
 namespace Ogooreck.Marten;
 
-internal sealed class ProjectionsCatchUp(SpecificationPluginRegistration registration, object origin, Type[] waitingOnlyFor,
+internal sealed class ProjectionsCatchUp(SpecificationPluginRegistration registration, object origin, ShardSelection selection,
     Func<IEvent, Observed> read): ICatchUp
 {
     public async Task CatchUp(CatchUpContext context)
@@ -26,9 +26,11 @@ internal sealed class ProjectionsCatchUp(SpecificationPluginRegistration registr
             return;
 
         var projectionShards = store.Advanced.AllAsyncProjectionShardNames().Select(name => name.Identity).ToHashSet();
-        var shards = (waitingOnlyFor.Length == 0
-                ? projections.AllShards().Select(shard => shard.Name)
-                : waitingOnlyFor.SelectMany(projections.AsyncShardsPublishingType))
+        var all = projections.AllShards().Select(shard => shard.Name).ToArray();
+        var shards = (selection.Views.Length == 0 && selection.Names.Length == 0
+                ? all
+                : selection.Views.SelectMany(projections.AsyncShardsPublishingType).Concat(all.Where(name => selection.Names.Contains(name.Name))))
+            .Where(name => !selection.Excluded.Contains(name.Name))
             .Select(name => name.Identity).ToHashSet();
         string ConsumerOf(string shard) =>
             projectionShards.Contains(shard) ? $"Marten projection {shard}" : $"Marten subscription {shard}";
@@ -56,7 +58,10 @@ internal sealed class ProjectionsCatchUp(SpecificationPluginRegistration registr
                 if (shardState.Failure is { } failure)
                 {
                     failed.Add(shard);
-                    context.Failed(ConsumerOf(shard), read(state.EventAt(failure.Event!.Sequence)), shardState.Exception!);
+                    if (failure.Event is { } failedOn)
+                        context.Failed(ConsumerOf(shard), read(state.EventAt(failedOn.Sequence)), shardState.Exception!);
+                    else
+                        context.Failed(ConsumerOf(shard), shardState.Exception!);
                 }
                 else if (shardState.Sequence >= target)
                     context.CaughtUp(ConsumerOf(shard));
@@ -73,3 +78,5 @@ internal sealed class ProjectionsCatchUp(SpecificationPluginRegistration registr
         }
     }
 }
+
+internal sealed record ShardSelection(Type[] Views, string[] Names, string[] Excluded);

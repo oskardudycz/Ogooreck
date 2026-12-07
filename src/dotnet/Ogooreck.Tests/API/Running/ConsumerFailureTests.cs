@@ -64,6 +64,13 @@ public class ConsumerFailureTests: IDisposable
             return Task.CompletedTask;
         });
 
+    private static ICatchUp FailingWithoutAMessage(string consumer, Exception error) =>
+        new CatchUpOf(context =>
+        {
+            context.Failed(consumer, error);
+            return Task.CompletedTask;
+        });
+
     private static ICatchUp Skipping(string consumer, object message, Exception? error) =>
         new CatchUpOf(context =>
         {
@@ -91,6 +98,48 @@ public class ConsumerFailureTests: IDisposable
 
         Assert.Equal($"When action: RabbitMQ queue shipping failed on ShipOrder {Json(cartId)}: the warehouse is closed", failure.Message);
         Assert.Same(error, failure.InnerException);
+    }
+
+    [Fact]
+    public async Task ConsumerFailureWithoutAMessage_FailsTheStepAtOnceNamingTheConsumerAndError()
+    {
+        var error = new InvalidOperationException("the broker is unreachable");
+        await using var api = Api(FailingWithoutAMessage(Shipping, error));
+
+        var failure = await Assert.ThrowsAsync<AssertionException>(() => api.Given().When(Acting()).Then([], Ct));
+
+        Assert.Equal("When action: RabbitMQ queue shipping failed: the broker is unreachable", failure.Message);
+        Assert.Same(error, failure.InnerException);
+    }
+
+    [Fact]
+    public async Task ExpectingAConsumerFailure_PassesForAFailureWithoutAMessage()
+    {
+        await using var api = Api(FailingWithoutAMessage(Shipping, new InvalidOperationException("the broker is unreachable")));
+
+        await api.Given().When(Acting()).Then([ExpectConsumerFailure()], Ct);
+    }
+
+    [Fact]
+    public async Task ExpectingAConsumerFailureWithoutAMessageWhenNoneFailed_FailsSayingSo()
+    {
+        await using var api = Api(new CatchUpOf(_ => Task.CompletedTask));
+
+        var failure = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given().When(Acting()).Then([ExpectConsumerFailure()], Ct));
+
+        Assert.Equal("When action: ExpectConsumerFailure(): expected a consumer to fail, but no consumer failed.", failure.Message);
+    }
+
+    [Fact]
+    public async Task ExpectingAConsumerFailureOnAMessage_FailsTheStepOnAFailureWithoutOne()
+    {
+        await using var api = Api(FailingWithoutAMessage(Shipping, new InvalidOperationException("the broker is unreachable")));
+
+        var failure = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given().When(Acting()).Then([ExpectConsumerFailure(new OrderPlaced(cartId))], Ct));
+
+        Assert.Equal("When action: RabbitMQ queue shipping failed: the broker is unreachable", failure.Message);
     }
 
     [Fact]

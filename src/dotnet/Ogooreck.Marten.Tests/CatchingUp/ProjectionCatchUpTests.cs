@@ -34,8 +34,8 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
         MartenApi.WithProjections(database,
             options => options.Projections.Add(new HeldCartProjection(release), ProjectionLifecycle.Async), plugin);
 
-    private MartenApi WithHeldSubscription() =>
-        MartenApi.WithProjections(database, options => options.Events.Subscribe(new HeldCartSubscription(release)));
+    private MartenApi WithHeldSubscription(MartenPlugin? plugin = null) =>
+        MartenApi.WithProjections(database, options => options.Events.Subscribe(new HeldCartSubscription(release)), plugin);
 
     private MartenApi WithFailingProjection(bool skipApplyErrors) =>
         MartenApi.WithProjections(database, options =>
@@ -106,6 +106,43 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     }
 
     [Fact]
+    public async Task SubscriptionReportingAFailureOfNoEvent_FailsTheStepAtOnceWithItsError()
+    {
+        await using var app = MartenApi.WithProjections(database, options => options.Events.Subscribe(new UnreachableBrokerSubscription()));
+        await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            shop.Given().When(AddProduct(cartId, "socks")).Then([], ct));
+
+        Assert.Equal(
+            $"When request POST /carts/{cartId}/products: Marten subscription UnreachableBrokerSubscription:All failed: The broker is unreachable.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task ExpectingAConsumerFailureOfASubscriptionReportingNoEvent_Passes()
+    {
+        await using var app = MartenApi.WithProjections(database, options => options.Events.Subscribe(new UnreachableBrokerSubscription()));
+        await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
+
+        await shop.Given().When(AddProduct(cartId, "socks")).Then([ExpectResponse(NoContent), ExpectConsumerFailure()], ct);
+    }
+
+    [Fact]
+    public async Task SubscriptionReportingTheEventItFailedOn_FailsTheStepNamingTheEvent()
+    {
+        await using var app = MartenApi.WithProjections(database, options => options.Events.Subscribe(new RejectingSubscription()));
+        await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            shop.Given().When(AddProduct(cartId, "socks")).Then([], ct));
+
+        Assert.StartsWith(
+            $"When request POST /carts/{cartId}/products: Marten subscription RejectingSubscription:All failed on ProductAdded {{\"cartId\":\"{cartId}\",\"product\":\"socks\"}}",
+            error.Message);
+    }
+
+    [Fact]
     public async Task ExpectingTheProjectionToFailOnTheEventItFailedOn_Passes()
     {
         await using var app = WithFailingProjection(skipApplyErrors: false);
@@ -128,6 +165,56 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
             .When(GetCart(cartId))
             .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], ct);
         release.Set();
+    }
+
+    [Fact]
+    public async Task WaitingOnlyForTheCartProjectionByName_RunsTheNextStepWhileASubscriptionIsBehind()
+    {
+        await using var app = WithHeldSubscription(EventStore.Marten.WaitingOnlyFor("CartView"));
+        await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
+
+        await shop.Given(AddProduct(cartId, "socks"))
+            .When(GetCart(cartId))
+            .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], ct);
+        release.Set();
+    }
+
+    [Fact]
+    public async Task NotWaitingForASubscription_RunsTheNextStepWhileItIsBehind()
+    {
+        await using var app = WithHeldSubscription(EventStore.Marten.NotWaitingFor("HeldCartSubscription"));
+        await using var shop = app.With(spec => spec.Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
+
+        await shop.Given(AddProduct(cartId, "socks"))
+            .When(GetCart(cartId))
+            .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], ct);
+        release.Set();
+    }
+
+    [Fact]
+    public async Task WaitingOnlyForAProjectionTheAppDoesNotHave_FailsWhenThePluginStarts()
+    {
+        await using var app = MartenApi.WithProjections(database, _ => { }, EventStore.Marten.WaitingOnlyFor("KafkaProducer"));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            app.Given().When(GetCart(cartId)).Then([], ct));
+
+        Assert.Equal(
+            "When request: plugin MartenPlugin failed to start: Marten plugin: WaitingOnlyFor names KafkaProducer, but the app's projections and subscriptions are: CartView.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task NotWaitingForASubscriptionTheAppDoesNotHave_FailsWhenThePluginStarts()
+    {
+        await using var app = MartenApi.WithProjections(database, _ => { }, EventStore.Marten.NotWaitingFor("KafkaProducer"));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            app.Given().When(GetCart(cartId)).Then([], ct));
+
+        Assert.Equal(
+            "When request: plugin MartenPlugin failed to start: Marten plugin: NotWaitingFor names KafkaProducer, but the app's projections and subscriptions are: CartView.",
+            error.Message);
     }
 
     [Fact]

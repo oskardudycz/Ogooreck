@@ -105,6 +105,13 @@ public class CartsApiTests(ApiSpecification<Program> api)
                 ct);
 
     [Fact]
+    public Task AddingTheFirstProductWithTheCartPageForm_RedirectsToTheCartPage() =>
+        api.Given()
+            .When(AddProductWithTheCartPageForm(cartId, "socks"))
+            .Then([ExpectResponse(SeeOther, RedirectsTo($"/carts/{cartId}/page"))],
+                ct);
+
+    [Fact]
     public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
         api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(Get($"/orders/{cartId}/page"))

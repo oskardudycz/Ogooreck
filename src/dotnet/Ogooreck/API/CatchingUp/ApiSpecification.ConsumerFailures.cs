@@ -17,6 +17,23 @@ public partial class ApiSpecification
     public static Expectation ExpectConsumerFailure(object message) => ConsumerFailure(message, null);
 
     /// <summary>
+    /// Checks that a consumer failed after the When step, for a test whose behaviour is that failure, such as a subscription that can't reach its broker.
+    /// It accepts any consumer failure, also one that names no message, so use <see cref="ExpectConsumerFailure(object)"/> when the failure has a message to check.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// .Then([ExpectConsumerFailure()], ct)
+    /// </code>
+    /// </example>
+    public static Expectation ExpectConsumerFailure() =>
+        new(outcome => outcome.Failures.Count > 0
+            ? Task.CompletedTask
+            : throw new AssertionException($"{outcome.When}: ExpectConsumerFailure(): expected a consumer to fail, but no consumer failed."))
+        {
+            ExpectsFailure = _ => true
+        };
+
+    /// <summary>
     /// Checks that <paramref name="consumer"/> failed on <paramref name="message"/> after the When step, as <see cref="ExpectConsumerFailure(object)"/> does, for plugin authors who build an expectation in their tool's words.
     /// A failure of another consumer doesn't count.
     /// </summary>
@@ -69,5 +86,6 @@ public partial class ApiSpecification
     }
 
     private static bool Matches(ConsumerReport report, object message, string? consumer) =>
-        (consumer is null || report.Consumer == consumer) && DifferenceOfOne(PublishedWording, report.Message.Message, message, 0) is null;
+        (consumer is null || report.Consumer == consumer) && report.Message is { } observed
+                                                          && DifferenceOfOne(PublishedWording, observed.Message, message, 0) is null;
 }

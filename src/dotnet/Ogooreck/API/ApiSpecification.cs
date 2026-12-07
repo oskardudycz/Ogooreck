@@ -124,7 +124,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>POST</c> request to <paramref name="path"/>, with <paramref name="body"/> as JSON, or without a body.</summary>
     /// <param name="path">The path, relative to the app.</param>
-    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form; without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -145,7 +145,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>POST</c> request to the path that <paramref name="path"/> builds from the earlier steps, with <paramref name="body"/> as JSON, or without a body.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
-    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form; without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -167,7 +167,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>POST</c> request to the path that <paramref name="path"/> builds from the earlier steps, with the body that <paramref name="body"/> builds from them as JSON.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
-    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options. Without it, the request has no body.</param>
+    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form. Without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -179,7 +179,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>PUT</c> request to <paramref name="path"/>, with <paramref name="body"/> as JSON, or without a body.</summary>
     /// <param name="path">The path, relative to the app.</param>
-    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form; without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -200,7 +200,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>PUT</c> request to the path that <paramref name="path"/> builds from the earlier steps, with <paramref name="body"/> as JSON, or without a body.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
-    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form; without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -222,7 +222,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>PUT</c> request to the path that <paramref name="path"/> builds from the earlier steps, with the body that <paramref name="body"/> builds from them as JSON.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
-    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options. Without it, the request has no body.</param>
+    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form. Without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -234,7 +234,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>PATCH</c> request to <paramref name="path"/>, with <paramref name="body"/> as JSON, or without a body.</summary>
     /// <param name="path">The path, relative to the app.</param>
-    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form; without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -255,7 +255,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>PATCH</c> request to the path that <paramref name="path"/> builds from the earlier steps, with <paramref name="body"/> as JSON, or without a body.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
-    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form; without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -277,7 +277,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>PATCH</c> request to the path that <paramref name="path"/> builds from the earlier steps, with the body that <paramref name="body"/> builds from them as JSON.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
-    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options. Without it, the request has no body.</param>
+    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form. Without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -289,7 +289,7 @@ public partial class ApiSpecification
 
     /// <summary>An HTTP <c>QUERY</c> request to <paramref name="path"/>: a safe read whose query goes in <paramref name="body"/>, as JSON, or without a body.</summary>
     /// <param name="path">The path, relative to the app.</param>
-    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form; without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -310,7 +310,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>QUERY</c> request to the path that <paramref name="path"/> builds from the earlier steps, with <paramref name="body"/> as JSON, or without a body.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
-    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options; without it, the request has no body.</param>
+    /// <param name="body">The body, sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form; without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -332,7 +332,7 @@ public partial class ApiSpecification
 
     /// <summary>A <c>QUERY</c> request to the path that <paramref name="path"/> builds from the earlier steps, with the body that <paramref name="body"/> builds from them as JSON.</summary>
     /// <param name="path">Builds the path from the earlier steps, for example from a server-generated id.</param>
-    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options. Without it, the request has no body.</param>
+    /// <param name="body">Builds the body from the earlier steps when the request is sent, for example a command that carries a server-generated id; sent as JSON serialized with the specification's JSON options, or as it is when it's an <see cref="HttpContent"/>, such as <see cref="FormUrlEncodedContent"/> for a form. Without it, the request has no body.</param>
     /// <param name="options">The query parameters, headers and changes to the request, all optional.</param>
     /// <example>
     /// <code>
@@ -348,7 +348,12 @@ public partial class ApiSpecification
             var body = buildBody?.Invoke(ctx);
             var request = new HttpRequestMessage(method, WithQuery(path(ctx), options?.Query))
             {
-                Content = body is null ? null : JsonContent.Create(body, body.GetType(), options: ctx.Json)
+                Content = body switch
+                {
+                    null => null,
+                    HttpContent content => content,
+                    _ => JsonContent.Create(body, body.GetType(), options: ctx.Json)
+                }
             };
             foreach (var (name, value) in options?.Headers ?? [])
                 AddHeader(request, name, value);

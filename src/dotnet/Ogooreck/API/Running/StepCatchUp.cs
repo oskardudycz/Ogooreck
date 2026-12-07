@@ -31,7 +31,7 @@ internal sealed class StepCatchUp: IDisposable
         stopTimer = new CancellationTokenSource(Timeout.InfiniteTimeSpan, settings.Clock);
         stopWait = CancellationTokenSource.CreateLinkedTokenSource(ct, stopTimer.Token);
         progress = new CatchUpProgress(expected,
-            report => new AssertionException($"{where()}: {report.Describe("failed on", json)}", report.Error!));
+            report => new AssertionException($"{where()}: {report.DescribeFailure(json)}", report.Error!));
     }
 
     public bool StepFinished { get; private set; }
@@ -40,7 +40,7 @@ internal sealed class StepCatchUp: IDisposable
 
     public IReadOnlyList<ConsumerReport> Skips => progress.Skips;
 
-    public string[] Skipped => [.. progress.Skips.Select(skip => skip.Describe("skipped", json))];
+    public string[] Skipped => [.. progress.Skips.Select(skip => skip.DescribeSkip(json))];
 
     private bool DeadlinePassed => deadline.IsCancellationRequested && !ct.IsCancellationRequested;
 

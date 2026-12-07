@@ -22,3 +22,5 @@ static Ogooreck.API.ApiSpecification.Put(System.Func<Ogooreck.API.StepContext!, 
 static Ogooreck.API.ApiSpecification.Query(System.Func<Ogooreck.API.StepContext!, string!>! path, System.Func<Ogooreck.API.StepContext!, object!>? body, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
 static Ogooreck.API.ApiSpecification.SetsCookie(string! name, params string![]! parts) -> Ogooreck.API.ResponseExpectation!
 Ogooreck.API.CallOrder.CallOrder(System.Func<object?[]!, string?>! traceparentOf) -> void
+Ogooreck.API.CatchUpContext.Failed(string! consumer, System.Exception! error) -> void
+static Ogooreck.API.ApiSpecification.ExpectConsumerFailure() -> Ogooreck.API.Expectation!

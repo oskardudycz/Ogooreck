@@ -41,3 +41,25 @@ public class HeldCartSubscription(ManualResetEventSlim release): SubscriptionBas
         return Task.FromResult<IChangeListener>(NullChangeListener.Instance);
     }
 }
+
+public class UnreachableBrokerSubscription: SubscriptionBase
+{
+    public override async Task<IChangeListener> ProcessEventsAsync(EventRange page, ISubscriptionController controller,
+        IDocumentOperations operations, CancellationToken cancellationToken)
+    {
+        await controller.ReportCriticalFailureAsync(new InvalidOperationException("The broker is unreachable."));
+        return NullChangeListener.Instance;
+    }
+}
+
+public class RejectingSubscription: SubscriptionBase
+{
+    public override async Task<IChangeListener> ProcessEventsAsync(EventRange page, ISubscriptionController controller,
+        IDocumentOperations operations, CancellationToken cancellationToken)
+    {
+        var rejected = page.Events[0];
+        await controller.ReportCriticalFailureAsync(
+            new ApplyEventException(rejected, new InvalidOperationException($"Event {rejected.Sequence} was rejected by the broker.")));
+        return NullChangeListener.Instance;
+    }
+}

@@ -15,8 +15,9 @@ namespace Ogooreck.Marten;
 /// </summary>
 /// <remarks>
 /// The catch-up waits, without polling, until each async projection the daemon runs has processed the highest event the app appended, woken by Marten's shard state tracker.
-/// It returns at once when the app has no async projections, or no daemon runs them. A projection that fails with Marten's skipping off fails the step at once;
-/// an event Marten skips is listed on the step's <c>catch-up</c> span. When the deadline passes first, the step fails with how far each projection got.
+/// It returns at once when the app has no async projections, or no daemon runs them. A projection that fails with Marten's skipping off fails the step at once, and so does a subscription that reports a critical failure:
+/// with the event when Marten names one, and without it when Marten blames no event, as for a subscription that can't reach its broker. A subscription names its event by reporting <c>new ApplyEventException(@event, error)</c>.
+/// An event Marten skips is listed on the step's <c>catch-up</c> span. When the deadline passes first, the step fails with how far each projection got.
 /// It turns on <c>UseListenNotifyForEventAppends</c> in the test host, so the async daemon picks up an append at once instead of at its next poll.
 /// </remarks>
 /// <example>
@@ -33,7 +34,7 @@ namespace Ogooreck.Marten;
 /// </example>
 public sealed class MartenPlugin: IDerivedPlugin
 {
-    private readonly Type[] waitingOnlyFor;
+    private readonly ShardSelection waiting;
 
     /// <summary>Creates a plugin that records the appended events and waits for the projections.</summary>
     /// <example>
@@ -41,12 +42,12 @@ public sealed class MartenPlugin: IDerivedPlugin
     /// public static readonly MartenPlugin Marten = new();
     /// </code>
     /// </example>
-    public MartenPlugin() : this(new Recorded<IEvent>(), [], null) { }
+    public MartenPlugin() : this(new Recorded<IEvent>(), new ShardSelection([], [], []), null) { }
 
-    private MartenPlugin(Recorded<IEvent> appended, Type[] waitingOnlyFor, object? origin)
+    private MartenPlugin(Recorded<IEvent> appended, ShardSelection waiting, object? origin)
     {
         Appended = appended;
-        this.waitingOnlyFor = waitingOnlyFor;
+        this.waiting = waiting;
         Origin = origin ?? this;
     }
 
@@ -70,7 +71,30 @@ public sealed class MartenPlugin: IDerivedPlugin
     /// Events.Marten.WaitingOnlyFor&lt;CartView&gt;()
     /// </code>
     /// </example>
-    public MartenPlugin WaitingOnlyFor<TView>() => new(Appended, [.. waitingOnlyFor, typeof(TView)], Origin);
+    public MartenPlugin WaitingOnlyFor<TView>() => new(Appended, waiting with { Views = [.. waiting.Views, typeof(TView)] }, Origin);
+
+    /// <summary>
+    /// Returns a plugin that shares <see cref="Appended"/> and waits only for the async projections and subscriptions you name, such as <c>CartView</c> or <c>KafkaProducer</c> for the shard <c>KafkaProducer:All</c>.
+    /// A subscription builds no view, so name it here to wait for it. Calling it again, or with <see cref="WaitingOnlyFor{TView}"/>, adds to the list.
+    /// The first step fails when a name matches no projection or subscription of the app.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Events.Marten.WaitingOnlyFor("CustomerIncidentsSummary", "KafkaProducer")
+    /// </code>
+    /// </example>
+    public MartenPlugin WaitingOnlyFor(params string[] names) => new(Appended, waiting with { Names = [.. waiting.Names, .. names] }, Origin);
+
+    /// <summary>
+    /// Returns a plugin that shares <see cref="Appended"/> and doesn't wait for the async projections and subscriptions you name, for example a subscription that forwards events to a broker the tests don't read.
+    /// It waits for all the others, including those added later. The first step fails when a name matches no projection or subscription of the app.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Events.Marten.NotWaitingFor("KafkaProducer", "SignalRProducer")
+    /// </code>
+    /// </example>
+    public MartenPlugin NotWaitingFor(params string[] names) => new(Appended, waiting with { Excluded = [.. waiting.Excluded, .. names] }, Origin);
 
     /// <summary>
     /// Checks that the async projection of <typeparamref name="TView"/> failed on <paramref name="event"/> after the When step, with Marten's skipping turned off, so Marten stopped it.
@@ -114,7 +138,22 @@ public sealed class MartenPlugin: IDerivedPlugin
     {
         registration.Services(AddListener);
         registration.AppendingToStream((request, ct) => AppendToStream(registration, request, ct));
-        registration.Appending(Appended, Read, new ProjectionsCatchUp(registration, Origin, waitingOnlyFor, Read));
+        registration.Appending(Appended, Read, new ProjectionsCatchUp(registration, Origin, waiting, Read));
+        if (waiting.Names.Length > 0 || waiting.Excluded.Length > 0)
+            registration.Starting(_ => CheckNames(registration));
+    }
+
+    private Task CheckNames(SpecificationPluginRegistration registration)
+    {
+        var options = (StoreOptions)registration.AppServices.GetRequiredService<IDocumentStore>().Options;
+        var names = options.Projections.AllShards().Select(shard => shard.Name.Name).Distinct().Order().ToArray();
+        string? Missing(string method, string[] named) =>
+            named.Where(name => !names.Contains(name)).ToArray() is { Length: > 0 } missing
+                ? $"Marten plugin: {method} names {string.Join(", ", missing)}, but the app's projections and subscriptions are: {string.Join(", ", names)}."
+                : null;
+        return (Missing("WaitingOnlyFor", waiting.Names) ?? Missing("NotWaitingFor", waiting.Excluded)) is { } error
+            ? throw new InvalidOperationException(error)
+            : Task.CompletedTask;
     }
 
     private static string ConsumerOf<TView>() => $"Marten projection {typeof(TView).Name}:All";
