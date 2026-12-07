@@ -201,10 +201,11 @@ Ogooreck doesn't follow redirects, so the test sees what the app answered:
 <a id='snippet-ApiRedirectsAndHtml'></a>
 ```cs
 [Fact]
-public Task ViewingACartSummary_RedirectsToTheCart() =>
-    api.Given(AddProduct(cartId, "socks"))
-        .When(Get($"/carts/{cartId}/summary"))
-        .Then([ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))], ct);
+public Task ViewingTheOrderOfACheckedOutCart_RedirectsToTheOrder() =>
+    api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
+        .When(Get($"/carts/{cartId}/order"))
+        .Then([ExpectResponse(SeeOther, RedirectsTo($"/orders/{cartId}"))],
+            ct);
 
 [Fact]
 public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
@@ -212,7 +213,7 @@ public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
         .When(Get($"/orders/{cartId}/page"))
         .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L98-L112' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L98-L113' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The sample shop keeps a guest's cart in a cookie: opening a cart sets it, and `GET /cart` shows the cart named in it. The first test checks the cookie that opening a cart sets. The second tests that a returning guest sees their cart, so its `GET /cart` sends the cookie back with `SendCookies = true`:
@@ -240,7 +241,7 @@ public Task ReturningToTheShop_ShowsTheCartFromTheCookie() =>
             ExpectResponse(OK, Body(new { products = new[] { "socks" } }))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L114-L136' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCookies' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L115-L137' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCookies' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Ogooreck keeps the cookies that the responses of a scenario set, and sends them with each request that has `SendCookies = true`; a request without it sends none. `RequestOptions` sets what a request sends besides its path and body: its query, its headers, and with `SendCookies`, the cookies. Ogooreck sends a cookie only to the paths and domains it allows, as a browser does, and drops it after its `Max-Age` on the scenario's clock, so a test can move a fake clock 30 days ahead and see `GET /cart` return 404. To use a cookie's value in a step or a check, read `ctx.Cookies`.
@@ -325,7 +326,7 @@ public Task OpeningTheLocationOfThePlacedOrder_ShowsTheOrder() =>
             .Single().Headers.Location!.OriginalString))
         .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L138-L148' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiEarlierResponses' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L139-L149' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiEarlierResponses' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `ctx.ResponsesOf(method, path)` returns the responses to that request in the order they arrived, and `Single()`, `First()`, `Last()` or an index picks one. When no response matches, the step fails and lists the requests the steps sent. `ctx.LastResponse` is the latest response of any request. `ctx.Steps` lists every earlier step with its requests and responses, including each attempt of `Eventually`, and the messages it published and the events it appended.

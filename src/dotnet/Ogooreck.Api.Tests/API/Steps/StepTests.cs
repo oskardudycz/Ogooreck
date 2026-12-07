@@ -200,7 +200,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
                 Request(async (client, _) =>
                 {
                     await client.PostAsJsonAsync($"/carts/{cartId}/products", new { product = "shoes" }, TestContext.Current.CancellationToken);
-                    return await client.GetAsync($"/carts/{cartId}/summary", TestContext.Current.CancellationToken);
+                    return await client.PostAsync($"/carts/{cartId}/checkout", null, TestContext.Current.CancellationToken);
                 }))
             .When(Request((client, ctx) =>
             {
@@ -210,7 +210,7 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
             .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            [$"POST /carts/{cartId}/products: 200", $"POST /carts/{cartId}/products: 200, GET /carts/{cartId}/summary: 302"],
+            [$"POST /carts/{cartId}/products: 200", $"POST /carts/{cartId}/products: 200, POST /carts/{cartId}/checkout: 201"],
             steps.Select(step => string.Join(", ", step.Requests.Select(sent =>
                 $"{sent.Request.Method} {sent.Request.RequestUri!.PathAndQuery}: {(int)sent.Response.StatusCode}"))));
     }
@@ -269,10 +269,10 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public Task FollowingTheRedirectOfTheLastResponse_OpensThePageItPointsTo() =>
-        api.Given(AddProduct(cartId, "socks"), GetCartSummary(cartId))
+    public Task FollowingTheLocationOfTheLastResponse_OpensTheResourceItPointsTo() =>
+        api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(Get(ctx => ctx.LastResponse.Headers.Location!.OriginalString))
-            .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], TestContext.Current.CancellationToken);
+            .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task ReadingTheLastResponseWithoutAnEarlierResponse_FailsSayingThereIsNone()
@@ -307,11 +307,11 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"))
-                .When(Get(ctx => ctx.ResponsesOf(HttpMethod.Get, "/login").First().Headers.Location!.OriginalString))
+                .When(Get(ctx => ctx.ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/checkout").First().Headers.Location!.OriginalString))
                 .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
 
         Assert.Contains(
-            $"When request: no earlier request was GET /login. Earlier requests: 200 OK from POST /carts/{cartId}/products (Given step 1).",
+            $"When request: no earlier request was POST /carts/{cartId}/checkout. Earlier requests: 200 OK from POST /carts/{cartId}/products (Given step 1).",
             error.Message);
     }
 
@@ -320,10 +320,10 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given()
-                .When(Get(ctx => ctx.ResponsesOf(HttpMethod.Get, "/login").Last().Headers.Location!.OriginalString))
+                .When(Get(ctx => ctx.ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/checkout").Last().Headers.Location!.OriginalString))
                 .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
 
-        Assert.Equal("When request: no earlier request was GET /login. Earlier requests: none.", error.Message);
+        Assert.Equal($"When request: no earlier request was POST /carts/{cartId}/checkout. Earlier requests: none.", error.Message);
     }
 
     [Fact]
@@ -549,10 +549,10 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public Task ViewingACartSummary_RespondsWithTheRedirectUnfollowed() =>
-        api.Given(AddProduct(cartId, "socks"))
-            .When(Request(client => client.GetAsync($"/carts/{cartId}/summary", TestContext.Current.CancellationToken)))
-            .Then([ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))], TestContext.Current.CancellationToken);
+    public Task ViewingTheOrderOfACheckedOutCart_RespondsWithTheRedirectUnfollowed() =>
+        api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
+            .When(Request(client => client.GetAsync($"/carts/{cartId}/order", TestContext.Current.CancellationToken)))
+            .Then([ExpectResponse(SeeOther, RedirectsTo($"/orders/{cartId}"))], TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task ChangingClientDefaultsInOneStep_LeavesAParallelTestUntouched()

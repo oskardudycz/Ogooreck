@@ -98,10 +98,11 @@ public class CartsApiTests(ApiSpecification<Program> api)
     #region ApiRedirectsAndHtml
 
     [Fact]
-    public Task ViewingACartSummary_RedirectsToTheCart() =>
-        api.Given(AddProduct(cartId, "socks"))
-            .When(Get($"/carts/{cartId}/summary"))
-            .Then([ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))], ct);
+    public Task ViewingTheOrderOfACheckedOutCart_RedirectsToTheOrder() =>
+        api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
+            .When(Get($"/carts/{cartId}/order"))
+            .Then([ExpectResponse(SeeOther, RedirectsTo($"/orders/{cartId}"))],
+                ct);
 
     [Fact]
     public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>

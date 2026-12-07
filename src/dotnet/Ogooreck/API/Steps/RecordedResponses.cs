@@ -5,13 +5,13 @@ namespace Ogooreck.API;
 
 /// <summary>
 /// The responses to one request, by method and path, that the earlier steps received, in the order they arrived, as <see cref="StepContext.ResponsesOf"/> returns them.
-/// Reach for it to read the response to a request a scenario sent more than once, such as the first and the second login, without counting steps.
+/// Reach for it to read the response to a request a scenario sent more than once, such as the first and the second checkout of a cart, without counting steps.
 /// Its indexer, <see cref="First"/>, <see cref="Last"/> and <see cref="Single"/> fail with a message that lists the requests the steps sent.
 /// They are its own methods, so they apply when called on it directly; after another LINQ call, such as <c>Where</c>, LINQ's own methods and messages apply.
 /// </summary>
 /// <example>
 /// <code>
-/// Get(ctx =&gt; ctx.ResponsesOf(HttpMethod.Get, $"/carts/{cartId}/summary").Single().Headers.Location!.OriginalString)
+/// Get(ctx =&gt; ctx.ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/checkout").Single().Headers.Location!.OriginalString)
 /// </code>
 /// </example>
 public sealed class RecordedResponses: ReadOnlyCollection<HttpResponseMessage>
@@ -49,7 +49,7 @@ public sealed class RecordedResponses: ReadOnlyCollection<HttpResponseMessage>
     /// <summary>The response that arrived first; fails listing the requests the steps sent when none matched.</summary>
     /// <example>
     /// <code>
-    /// ctx.ResponsesOf(HttpMethod.Post, "/login").First()
+    /// ctx.ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/checkout").First()
     /// </code>
     /// </example>
     public HttpResponseMessage First()
@@ -61,7 +61,7 @@ public sealed class RecordedResponses: ReadOnlyCollection<HttpResponseMessage>
     /// <summary>The response that arrived last; fails listing the requests the steps sent when none matched.</summary>
     /// <example>
     /// <code>
-    /// ctx.ResponsesOf(HttpMethod.Post, "/login").Last()
+    /// ctx.ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/checkout").Last()
     /// </code>
     /// </example>
     public HttpResponseMessage Last()
@@ -73,7 +73,7 @@ public sealed class RecordedResponses: ReadOnlyCollection<HttpResponseMessage>
     /// <summary>The response to the only one of the requests; fails listing the requests when none or several matched.</summary>
     /// <example>
     /// <code>
-    /// ctx.ResponsesOf(HttpMethod.Get, $"/carts/{cartId}/summary").Single()
+    /// ctx.ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/checkout").Single()
     /// </code>
     /// </example>
     public HttpResponseMessage Single()

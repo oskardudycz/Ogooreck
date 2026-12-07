@@ -74,10 +74,10 @@ public sealed class StepContext
     /// Reach for it to read a response by its request rather than by its step's position, with <c>First()</c>, <c>Last()</c>, <c>Single()</c> or an index, each failing with a message that lists the requests sent.
     /// </summary>
     /// <param name="method">The request's method.</param>
-    /// <param name="path">The request's path, without the query string, such as <c>/login</c>.</param>
+    /// <param name="path">The request's path, without the query string, such as <c>/carts/42/checkout</c>.</param>
     /// <example>
     /// <code>
-    /// Get(ctx =&gt; ctx.ResponsesOf(HttpMethod.Get, $"/carts/{cartId}/summary").Single().Headers.Location!.OriginalString)
+    /// Get(ctx =&gt; ctx.ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/checkout").Single().Headers.Location!.OriginalString)
     /// </code>
     /// </example>
     public RecordedResponses ResponsesOf(HttpMethod method, string path)
