@@ -13,7 +13,7 @@ internal static class PluginStart
         using var stopTimer = new CancellationTokenSource(settings.Deadline * 2, settings.Clock);
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(ct, stopTimer.Token);
         var started = settings.Clock.GetTimestamp();
-        var progress = new CatchUpProgress(_ => false, report => new AssertionException(report.Describe("failed on", json), report.Error!));
+        var progress = new CatchUpProgress(_ => false, report => new AssertionException(report.DescribeFailure(json), report.Error!));
         var context = new CatchUpContext(progress, deadline.Token, () =>
         {
             var left = settings.Deadline - settings.Clock.GetElapsedTime(started);

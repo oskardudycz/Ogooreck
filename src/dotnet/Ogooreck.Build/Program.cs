@@ -160,6 +160,8 @@ static async Task RunTestsThroughMcp(string framework, bool noBuild, DirectoryIn
     foreach (var test in run.FailedTests)
     {
         Console.WriteLine($"  failed: {test.Name}\n    {test.Message}");
+        foreach (var same in test.FailedTheSameWay)
+            Console.WriteLine($"    the same way: {same}");
         foreach (var failed in test.Runs)
             Console.WriteLine($"    run at {failed.Location}, span id {failed.SpanId}");
     }
@@ -220,7 +222,7 @@ internal sealed record TestRun(string Status, double Seconds, TestCounts Tests, 
 
 internal sealed record TestCounts(int Total, int Passed, int Failed, int Skipped);
 
-internal sealed record FailedTest(string Name, string? Message, FailedRun[] Runs);
+internal sealed record FailedTest(string Name, string? Message, FailedRun[] Runs, string[] FailedTheSameWay);
 
 internal sealed record FailedRun(string Location, string SpanId);
 

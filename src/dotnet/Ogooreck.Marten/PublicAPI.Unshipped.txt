@@ -1,1 +1,3 @@
 #nullable enable
+Ogooreck.Marten.MartenPlugin.NotWaitingFor(params string![]! names) -> Ogooreck.Marten.MartenPlugin!
+Ogooreck.Marten.MartenPlugin.WaitingOnlyFor(params string![]! names) -> Ogooreck.Marten.MartenPlugin!

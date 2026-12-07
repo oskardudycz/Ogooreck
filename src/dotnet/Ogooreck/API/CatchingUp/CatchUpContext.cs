@@ -83,5 +83,17 @@ public sealed class CatchUpContext
     public void Failed(string consumer, Observed message, Exception error) =>
         progress.Failed(new ConsumerReport(consumer, message, error));
 
+    /// <summary>
+    /// Reports that <paramref name="consumer"/> failed, but not on one message its tool can name, for example a subscription that can't reach its broker, or a database outage.
+    /// The step fails at once with "&lt;consumer&gt; failed: &lt;error&gt;", as <see cref="Failed(string, Observed, Exception)"/> does, unless Then expects a failure with <c>ExpectConsumerFailure()</c>.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// context.Failed("Marten subscription KafkaProducer:All", new InvalidOperationException("the broker is unreachable"));
+    /// </code>
+    /// </example>
+    public void Failed(string consumer, Exception error) =>
+        progress.Failed(new ConsumerReport(consumer, null, error));
+
     internal void Returned() => progress.Returned(this);
 }

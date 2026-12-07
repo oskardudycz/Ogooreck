@@ -15,6 +15,11 @@ public static class ShopRequests
     public static TestStep AddProduct(Guid cartId, string product) =>
         Post($"/carts/{cartId}/products", new { product });
 
+    public static TestStep AddProductWithTheCartPageForm(Guid cartId,
+        string product) =>
+        Post($"/carts/{cartId}/products/form",
+            new FormUrlEncodedContent([new("product", product)]));
+
     public static TestStep GetCart(Guid cartId) =>
         Get($"/carts/{cartId}");
 

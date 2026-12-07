@@ -14,13 +14,35 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     {
         var run = (await runs.Of(Fixture)).Result;
 
-        Assert.Equal(new TestCounts(6, 2, 1, 3), run.Tests);
+        Assert.Equal(new TestCounts(10, 2, 1, 7), run.Tests);
         Assert.Empty(run.NeverEnded);
         var failed = Assert.Single(run.FailedTests);
         Assert.Equal(FailingTest, failed.Name);
         Assert.Contains("expected <200 OK>, but found <201 Created>", failed.Message);
         var failedRun = Assert.Single(failed.Runs);
         Assert.Equal(FailingWhen, failedRun.Location);
+    }
+
+    [Fact]
+    public async Task RunningTestsThatFailTheSameWay_ListsTheFailureOnceWithAllTheirNames()
+    {
+        var run = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~AppThatDoesNotStartTests", "--", "xUnit.Explicit=on")).Result;
+
+        Assert.Equal(new TestCounts(2, 0, 2, 0), run.Tests);
+        var failed = Assert.Single(run.FailedTests);
+        Assert.Equal("Ogooreck.Mcp.Fixture.AppThatDoesNotStartTests.ReadingTheProductsTwice_RespondsWithOk", failed.Name);
+        Assert.Equal(["Ogooreck.Mcp.Fixture.AppThatDoesNotStartTests.ReadingTheProducts_RespondsWithOk"], failed.FailedTheSameWay);
+        Assert.Contains("No connection string named 'products'.", failed.Message);
+    }
+
+    [Fact]
+    public async Task RunningTestsThatFailInTheirOwnCodeWithTheSameMessage_ListsEachOfThem()
+    {
+        var run = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~OwnCheckTests", "--", "xUnit.Explicit=on")).Result;
+
+        Assert.Equal(["Ogooreck.Mcp.Fixture.OwnCheckTests.CheckingAnEmptyCatalog_FindsProducts", "Ogooreck.Mcp.Fixture.OwnCheckTests.CheckingAnEmptyCategory_FindsProducts"],
+            run.FailedTests.Select(failed => failed.Name).Order(StringComparer.Ordinal));
+        Assert.All(run.FailedTests, failed => Assert.Empty(failed.FailedTheSameWay));
     }
 
     [Fact]

@@ -48,7 +48,7 @@ The server sets `OTEL_EXPORTER_OTLP_ENDPOINT` for the test run and receives the 
 
 ## Find why a test fails
 
-Start from the failure message and the spans. `ogooreck_test_run` runs a test project, or a whole solution, and returns each failed test with its message, the file and line of its When step, and the span id of its run.
+Start from the failure message and the spans. `ogooreck_test_run` runs a test project, or a whole solution, and returns each failed test with its message, the file and line of its When step, and the span id of its run. Tests that failed with the same message, thrown from the same place, come as one entry, with the other tests in `FailedTheSameWay`, so an app that doesn't start shows up as one failure, not one copy per test.
 
 - **A failing test.** The message names the step, such as `When request POST /carts/{id}/checkout`, what it expected and what it found. `ogooreck_test_spans` shows the span tree of the test, so you see which request, handler or catch-up went wrong. `ogooreck_scenario_diagram` draws the steps and the messages they caused.
 - **A flaky test.** Run it with `repeat` or `repeatFor` until it fails, and with `repeatUntil` to stop only at the failure you're after. `ogooreck_concurrent_spans`, given the span id of the failed run, lists what ran at the same time, in other tests too. Shared data, the real clock, two copies of the app on one consumer group, and a message without `traceparent` are the usual causes; [deterministic test data](given-when-then.md#deterministic-test-data) avoids most of them.

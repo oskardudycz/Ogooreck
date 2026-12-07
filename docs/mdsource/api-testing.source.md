@@ -26,6 +26,8 @@ snippet: ApiRequests
 
 A request that needs headers, such as `If-Match` for an optimistic concurrency check, builds an `HttpRequestMessage`, as `CheckOut` and `RemoveProduct` do.
 
+`Post`, `Put`, `Patch` and `Query` send their body as JSON. A body that is already an `HttpContent` goes as it is, so `AddProductWithTheCartPageForm` posts a form with `FormUrlEncodedContent`, as the shop's cart page does. A file upload works the same way, with `MultipartFormDataContent`.
+
 ## Name the state with scenarios
 
 Most behaviour happens in a state: checking out a cart that has products, or a cart that is already checked out. Group the Given steps that build a state into an array named after it, and reuse it across tests:
