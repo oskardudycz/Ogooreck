@@ -326,11 +326,11 @@ What happens next depends on what the tool does with the message:
 When the failure is the behaviour you test, check it in Then with your plugin. Each check names the consumer, so it passes only when that consumer failed:
 
 - Wolverine: `Messaging.Wolverine.ExpectDeadLettered(message)` when Wolverine moved the message to its dead letter queue, and `Messaging.Wolverine.ExpectHandlerFailure(message)` when its error policy keeps retrying the message.
-- Marten: `EventStore.Marten.ExpectProjectionSkipped<TView>(event)` when Marten skipped the event, as it does by default, and `EventStore.Marten.ExpectProjectionFailure<TView>(event)` when skipping is turned off and the projection stopped.
+- Marten: `EventStore.Marten.ExpectProjectionSkipped<TView>(event)` when Marten skipped the event, as it does by default, and `EventStore.Marten.ExpectProjectionFailure<TView>(event)` when skipping is turned off and the projection stopped. A subscription that reports a critical failure, such as one that can't reach its broker, fails the step without an event, because Marten blames no event for it; to name the event, it reports `new ApplyEventException(@event, error)`.
 - Kafka: `Messaging.Kafka.ExpectConsumerGroupFailure(group, message)`. Kafka consumers read a failed record again, so there is no skip to check.
 - RabbitMQ: `Messaging.RabbitMQ.ExpectQueueConsumerRejected(queue, message)` when the consumer rejected the message without requeue, and `Messaging.RabbitMQ.ExpectQueueConsumerFailure(queue, message)` when RabbitMQ kept redelivering it.
 
-A catch-up of [your own](#your-own-consumer) reports failed and skipped messages too. Check them with `ExpectConsumerFailure(message)` and `ExpectConsumerSkip(message)`, which pass whichever consumer failed on the message.
+A catch-up of [your own](#your-own-consumer) reports failed and skipped messages too. Check them with `ExpectConsumerFailure(message)` and `ExpectConsumerSkip(message)`, which pass whichever consumer failed on the message. `ExpectConsumerFailure()` passes for any consumer failure, also one that names no message.
 
 When the deadline passes before the app catches up, the step fails with how far each consumer got, for example:
 
@@ -346,7 +346,7 @@ Each specification starts its own copy of the app, so a class fixture used by th
 
 A consumer that no plugin knows, such as a background loop that hands work to other tasks, needs a catch-up of your own: `CatchUp(ct => ...)` runs after each step, and the next step waits for it. For one test, add it with `api.With(spec => spec.CatchUp(...))`, which keeps the same running app.
 
-To report progress in the deadline message, write the catch-up as a class: an `ICatchUp` runs after each step, and an `IStepTracker` runs around it. Each gets a `CatchUpContext` with the `Token` that stops at the deadline, the `TimeLeft`, and `NotCaughtUp(consumer, progress)` and `CaughtUp(consumer)` for the message. It reports a failed message with `Failed(consumer, message, error)` or a skipped one with `Skipped(consumer, message, error)`, as [above](#when-a-consumer-fails-on-a-message).
+To report progress in the deadline message, write the catch-up as a class: an `ICatchUp` runs after each step, and an `IStepTracker` runs around it. Each gets a `CatchUpContext` with the `Token` that stops at the deadline, the `TimeLeft`, and `NotCaughtUp(consumer, progress)` and `CaughtUp(consumer)` for the message. It reports a failed message with `Failed(consumer, message, error)` or a skipped one with `Skipped(consumer, message, error)`, as [above](#when-a-consumer-fails-on-a-message), and a failure that is about no single message, such as a broker it can't reach, with `Failed(consumer, error)`.
 
 ## Your own publisher or appender
 

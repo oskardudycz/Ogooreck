@@ -46,6 +46,15 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     }
 
     [Fact]
+    public async Task RunningAFailingTest_KeepsTheTrxReportWithItsFailure()
+    {
+        var run = (await runs.Of(Fixture)).Result;
+
+        var trx = File.ReadAllText(Assert.Single(Directory.GetFiles(run.ResultsDirectory, "*.trx")));
+        Assert.Contains("expected &lt;200 OK&gt;, but found &lt;201 Created&gt;", trx);
+    }
+
+    [Fact]
     public async Task RunningTestsWithArguments_PassesThemToDotnetTest()
     {
         var run = (await runs.Of(Fixture, "--filter", "FullyQualifiedName~RespondsWithCreated")).Result;

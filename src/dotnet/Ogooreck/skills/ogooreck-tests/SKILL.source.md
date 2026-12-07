@@ -189,7 +189,7 @@ snippet: WolverineEventually
 - Kafka: set a low `fetch.wait.max.ms` on the app's consumers in the test app. Otherwise each step waits that long for the consumers' next poll.
 - Kafka with `Consuming(...)`, for an app in another process: Ogooreck can't know when the app is done, so `ExpectNothingPublished` always fails.
 - Wolverine: run the tests that expect failed or dead-lettered messages one at a time.
-- To wait for only some consumers, use `WaitingOnlyFor(...)` on the plugin, for example `EventStore.Marten.WaitingOnlyFor<CartView>()`, or `WaitingOnlyFor("KafkaProducer")` for a Marten subscription. To skip some, such as a subscription that forwards events to a broker the tests don't read, use `EventStore.Marten.NotWaitingFor("KafkaProducer")`.
+- To wait for only some consumers, use `WaitingOnlyFor(...)` on the plugin, for example `EventStore.Marten.WaitingOnlyFor<CartView>()`, or `WaitingOnlyFor("KafkaProducer")` for a Marten subscription. To skip some, such as a subscription that forwards events to a broker the tests don't read, use `EventStore.Marten.NotWaitingFor("KafkaProducer")`. The choice holds for every test of the specification; for one test class of a shared app, pass it to `api.With(spec => spec.Use(EventStore.Marten.NotWaitingFor("KafkaProducer")))`, and the other tests still wait for all of them.
 - For a consumer that no plugin knows, add `CatchUp(ct => ...)`, or `api.With(spec => spec.CatchUp(...))` for one test.
 
 ### A message a consumer failed on

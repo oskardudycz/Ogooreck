@@ -44,6 +44,11 @@ public static TestStep CreateCart() =>
 public static TestStep AddProduct(Guid cartId, string product) =>
     Post($"/carts/{cartId}/products", new { product });
 
+public static TestStep AddProductWithTheCartPageForm(Guid cartId,
+    string product) =>
+    Post($"/carts/{cartId}/products/form",
+        new FormUrlEncodedContent([new("product", product)]));
+
 public static TestStep GetCart(Guid cartId) =>
     Get($"/carts/{cartId}");
 
@@ -73,7 +78,7 @@ public static TestStep RemoveProduct(Guid cartId, string product,
             TestContext.Current.CancellationToken);
     });
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Fixtures/ShopRequests.cs#L10-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRequests' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Fixtures/ShopRequests.cs#L10-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRequests' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Pass the test's cancellation token to `Then` and the HTTP requests. In xUnit v3 it is `Xunit.TestContext.Current.CancellationToken`; inside a two-argument request callback, `ctx.CancellationToken` carries the step's token.
