@@ -57,13 +57,7 @@ public class BuildingTestRunTests(McpServer server): IClassFixture<McpServer>
         var project = Directory.CreateTempSubdirectory("ogooreck-mcp-broken-");
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(project.FullName, "Broken.Tests.csproj"),
-                """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFrameworks>net10.0;net11.0</TargetFrameworks></PropertyGroup></Project>""",
-                TestContext.Current.CancellationToken);
-            await File.WriteAllTextAsync(Path.Combine(project.FullName, "Broken.cs"), "public class Broken { int Count => \"many\"; }",
-                TestContext.Current.CancellationToken);
-
-            var run = await server.TestRun(project.FullName, build: true);
+            var run = await RunBroken(project);
 
             Assert.NotEqual(0, run.ExitCode);
             var error = Assert.Single(run.BuildErrors);
@@ -74,5 +68,52 @@ public class BuildingTestRunTests(McpServer server): IClassFixture<McpServer>
         {
             project.Delete(true);
         }
+    }
+
+    [Fact]
+    public async Task RunningTestsOfAProjectUnderAnEmptyGitFolder_ReportsPathsFromTheProject()
+    {
+        var outside = Directory.CreateTempSubdirectory("ogooreck-mcp-outside-");
+        try
+        {
+            outside.CreateSubdirectory(".git");
+
+            var run = await RunBroken(outside.CreateSubdirectory("Broken.Tests"));
+
+            Assert.Equal("Broken.cs:1", Assert.Single(run.BuildErrors).Location);
+        }
+        finally
+        {
+            outside.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task RunningTestsOfAProjectInAGitWorktree_ReportsPathsFromTheWorktree()
+    {
+        var worktree = Directory.CreateTempSubdirectory("ogooreck-mcp-worktree-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(worktree.FullName, ".git"), "gitdir: /repos/shop/.git/worktrees/shop",
+                TestContext.Current.CancellationToken);
+
+            var run = await RunBroken(worktree.CreateSubdirectory("Broken.Tests"));
+
+            Assert.Equal("Broken.Tests/Broken.cs:1", Assert.Single(run.BuildErrors).Location);
+        }
+        finally
+        {
+            worktree.Delete(true);
+        }
+    }
+
+    private async Task<TestRunResult> RunBroken(DirectoryInfo project)
+    {
+        await File.WriteAllTextAsync(Path.Combine(project.FullName, "Broken.Tests.csproj"),
+            """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFrameworks>net10.0;net11.0</TargetFrameworks></PropertyGroup></Project>""",
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(project.FullName, "Broken.cs"), "public class Broken { int Count => \"many\"; }",
+            TestContext.Current.CancellationToken);
+        return await server.TestRun(project.FullName, build: true);
     }
 }

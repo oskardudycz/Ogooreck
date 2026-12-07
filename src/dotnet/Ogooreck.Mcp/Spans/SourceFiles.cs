@@ -14,9 +14,15 @@ public sealed class SourceFiles
         if (!directory.Exists)
             directory = directory.Parent!;
         for (var candidate = directory; candidate is not null; candidate = candidate.Parent)
-            if (Path.Exists(Path.Combine(candidate.FullName, ".git")))
+            if (IsRepository(candidate))
                 return candidate.FullName;
         return directory.FullName;
+    }
+
+    private static bool IsRepository(DirectoryInfo directory)
+    {
+        var git = Path.Combine(directory.FullName, ".git");
+        return File.Exists(git) || File.Exists(Path.Combine(git, "HEAD"));
     }
 
     public string Location(CollectedSpan span) =>
