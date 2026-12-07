@@ -29,6 +29,20 @@ public class TestSpansTests(SharedRuns runs)
     }
 
     [Fact]
+    public async Task ShowingAFailedTestsSpans_ShowsTheExceptionEventOfItsRun()
+    {
+        var server = (await runs.Of(Fixture)).Server;
+
+        var found = Structured<Mcp.TestSpans>(await server.Call("ogooreck_test_spans", new() { ["test"] = "respondswithok$" }));
+
+        var run = Assert.Single(found.Runs).Run;
+        var exception = Assert.Single(run.Events);
+        Assert.Equal("exception", exception.Name);
+        Assert.Equal(run.Error, exception.Attributes["exception.message"].ToString());
+        Assert.InRange(exception.AtMilliseconds, 0, run.Milliseconds);
+    }
+
+    [Fact]
     public async Task ShowingATestsSpansIntoAFile_WritesThemThere()
     {
         var server = (await runs.Of(Fixture)).Server;

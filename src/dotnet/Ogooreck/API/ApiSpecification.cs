@@ -352,6 +352,8 @@ public partial class ApiSpecification
             };
             foreach (var (name, value) in options?.Headers ?? [])
                 AddHeader(request, name, value);
+            if (options?.SendCookies == true && ctx.CookieHeader(new Uri(client.BaseAddress!, request.RequestUri!)) is { Length: > 0 } cookies)
+                request.Headers.TryAddWithoutValidation("Cookie", cookies);
             options?.Configure?.Invoke(request, ctx);
             return client.SendAsync(request, ctx.CancellationToken);
         });
@@ -476,6 +478,18 @@ public partial class ApiSpecification
     /// </code>
     /// </example>
     public static Expectation ExpectResponse(HttpStatusCode status, params ResponseExpectation[] expectations) =>
+        ExpectResponse(status, _ => expectations);
+
+    /// <summary>
+    /// Checks the When step's status, showing the body on failure, then each response check that <paramref name="expectations"/> builds once the status matches.
+    /// The function runs after the Given and When steps, so any check can use what they returned, such as a server-generated id or an earlier step's redirect.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// ExpectResponse(Found, ctx =&gt; [RedirectsTo($"/carts/{ctx.CreatedId()}")])
+    /// </code>
+    /// </example>
+    public static Expectation ExpectResponse(HttpStatusCode status, Func<StepContext, ResponseExpectation[]> expectations) =>
         new(async outcome =>
         {
             var response = outcome.Response
@@ -486,7 +500,7 @@ public partial class ApiSpecification
                 throw new AssertionException(
                     $"{outcome.When}: status: expected <{Describe(status)}>, but found <{Describe(response.StatusCode)}>. Body: {await response.Content.ReadAsStringAsync()}");
 
-            foreach (var expectation in expectations)
+            foreach (var expectation in expectations(outcome.Context))
                 await expectation.Verify(response, outcome);
         }, checksResponse: true);
 

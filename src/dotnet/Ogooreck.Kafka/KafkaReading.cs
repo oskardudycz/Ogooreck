@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Confluent.Kafka;
 using Ogooreck.API;
 
 namespace Ogooreck.Kafka;
@@ -27,13 +28,15 @@ internal sealed record KafkaReading<TKey, TValue>(
         if (Custom is not null)
             return Custom(recorded);
 
-        var headers = recorded.Message.Headers;
-        return Reader.Read(
-            name => headers is not null && headers.TryGetLastBytes(name, out var bytes)
-                ? Encoding.UTF8.GetString(bytes)
-                : null,
-            Body(recorded.Message.Value));
+        return Reader.Read(name => HeaderOf(recorded.Message, name), Body(recorded.Message.Value));
     }
+
+    public string? TraceparentOf(Message<TKey, TValue> message) => HeaderOf(message, Headers.Traceparent);
+
+    private static string? HeaderOf(Message<TKey, TValue> message, string name) =>
+        message.Headers is { } headers && headers.TryGetLastBytes(name, out var bytes)
+            ? Encoding.UTF8.GetString(bytes)
+            : null;
 
     private static ReadOnlyMemory<byte> Body(TValue value) =>
         value switch

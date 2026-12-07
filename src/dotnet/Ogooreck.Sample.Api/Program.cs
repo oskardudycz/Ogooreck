@@ -172,6 +172,43 @@ app.MapPost("/carts/{id}/remember", (string id, HttpResponse response) =>
     return Results.NoContent();
 });
 
+app.MapPost("/carts/{id}/remember-for-visit", (string id, HttpResponse response) =>
+{
+    if (!carts.ContainsKey(id))
+        return Results.NotFound(cartNotFound);
+
+    response.Cookies.Append("cart", id, new CookieOptions { Path = "/", HttpOnly = true });
+    return Results.NoContent();
+});
+
+app.MapPost("/carts/{id}/remember-on-cart-pages", (string id, HttpResponse response) =>
+{
+    if (!carts.ContainsKey(id))
+        return Results.NotFound(cartNotFound);
+
+    response.Cookies.Append("cart", id, new CookieOptions { Path = "/carts", HttpOnly = true });
+    return Results.NoContent();
+});
+
+app.MapPost("/carts/{id}/remember-with-partner", (string id, HttpResponse response) =>
+{
+    if (!carts.ContainsKey(id))
+        return Results.NotFound(cartNotFound);
+
+    response.Cookies.Append("cart", id, new CookieOptions { Path = "/", HttpOnly = true });
+    response.Cookies.Append("partner-cart", id, new CookieOptions { Domain = "partner.example", Path = "/", HttpOnly = true });
+    return Results.NoContent();
+});
+
+app.MapGet("/carts/remembered", (HttpRequest request) =>
+    request.Cookies.TryGetValue("cart", out var id) ? Results.Redirect($"/carts/{id}") : Results.NotFound());
+
+app.MapDelete("/carts/remembered", (HttpResponse response) =>
+{
+    response.Cookies.Delete("cart");
+    return Results.NoContent();
+});
+
 app.MapGet("/carts/{id}/summary", (string id) => Results.Redirect($"/carts/{id}"));
 
 app.MapPost("/carts/{id}/checkout", (string id, TimeProvider time, HttpRequest request) =>

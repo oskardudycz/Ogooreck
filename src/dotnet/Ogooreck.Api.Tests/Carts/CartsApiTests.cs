@@ -111,6 +111,19 @@ public class CartsApiTests(ApiSpecification<Program> api)
 
     #endregion
 
+    #region ApiSendCookies
+
+    [Fact]
+    public Task OpeningTheRememberedCart_RedirectsToIt() =>
+        api.Given(AddProduct(cartId, "socks"), RememberCart(cartId))
+            .When(Get("/carts/remembered",
+                new() { SendCookies = true }))
+            .Then([
+                ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))
+            ], ct);
+
+    #endregion
+
     #region ApiTrace
 
     [Fact]

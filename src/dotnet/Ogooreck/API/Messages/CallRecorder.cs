@@ -28,7 +28,7 @@ public static class CallRecorder
 
     /// <summary>
     /// Returns a proxy like <see cref="Wrap{TService}(TService, string, Action{object[]})"/> that records in <paramref name="order"/>,
-    /// so the calls of every service wrapped with the same <paramref name="order"/> are recorded in the order the app made them.
+    /// so the calls of every service wrapped with the same <paramref name="order"/> are recorded in the order the app made them, within each trace when the order reads one, see <see cref="CallOrder(Func{object[], string})"/>.
     /// </summary>
     /// <example>
     /// <code>
@@ -66,7 +66,7 @@ public static class CallRecorder
                 return called.Invoke(inner, BindingFlags.DoNotWrapExceptions, null, args, null);
 
             var arguments = args!;
-            var call = order.Called(record);
+            var call = order.Called(record, arguments);
             object? result;
             try
             {

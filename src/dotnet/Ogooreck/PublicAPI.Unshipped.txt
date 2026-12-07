@@ -1,7 +1,24 @@
 #nullable enable
+Ogooreck.API.RecordedResponses
+Ogooreck.API.RecordedResponses.First() -> System.Net.Http.HttpResponseMessage!
+Ogooreck.API.RecordedResponses.Last() -> System.Net.Http.HttpResponseMessage!
+Ogooreck.API.RecordedResponses.Single() -> System.Net.Http.HttpResponseMessage!
+Ogooreck.API.RecordedResponses.this[int index].get -> System.Net.Http.HttpResponseMessage!
+Ogooreck.API.RecordedStep
+Ogooreck.API.RecordedStep.Appended.get -> System.Collections.Generic.IReadOnlyList<object!>!
+Ogooreck.API.RecordedStep.Published.get -> System.Collections.Generic.IReadOnlyList<object!>!
+Ogooreck.API.RecordedStep.Requests.get -> System.Collections.Generic.IReadOnlyList<(System.Net.Http.HttpRequestMessage! Request, System.Net.Http.HttpResponseMessage! Response)>!
+Ogooreck.API.RequestOptions.SendCookies.get -> bool
+Ogooreck.API.RequestOptions.SendCookies.init -> void
+Ogooreck.API.StepContext.Cookies.get -> System.Net.CookieCollection!
+Ogooreck.API.StepContext.LastResponse.get -> System.Net.Http.HttpResponseMessage!
+Ogooreck.API.StepContext.ResponsesOf(System.Net.Http.HttpMethod! method, string! path) -> Ogooreck.API.RecordedResponses!
+Ogooreck.API.StepContext.Steps.get -> System.Collections.Generic.IReadOnlyList<Ogooreck.API.RecordedStep!>!
+static Ogooreck.API.ApiSpecification.ExpectResponse(System.Net.HttpStatusCode status, System.Func<Ogooreck.API.StepContext!, Ogooreck.API.ResponseExpectation![]!>! expectations) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.HtmlContaining(System.Func<Ogooreck.API.StepContext!, string![]!>! fragments) -> Ogooreck.API.ResponseExpectation!
 static Ogooreck.API.ApiSpecification.Patch(System.Func<Ogooreck.API.StepContext!, string!>! path, System.Func<Ogooreck.API.StepContext!, object!>? body, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
 static Ogooreck.API.ApiSpecification.Post(System.Func<Ogooreck.API.StepContext!, string!>! path, System.Func<Ogooreck.API.StepContext!, object!>? body, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
 static Ogooreck.API.ApiSpecification.Put(System.Func<Ogooreck.API.StepContext!, string!>! path, System.Func<Ogooreck.API.StepContext!, object!>? body, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
 static Ogooreck.API.ApiSpecification.Query(System.Func<Ogooreck.API.StepContext!, string!>! path, System.Func<Ogooreck.API.StepContext!, object!>? body, Ogooreck.API.RequestOptions? options = null) -> Ogooreck.API.TestStep!
-static Ogooreck.API.ApiSpecification.HtmlContaining(System.Func<Ogooreck.API.StepContext!, string![]!>! fragments) -> Ogooreck.API.ResponseExpectation!
 static Ogooreck.API.ApiSpecification.SetsCookie(string! name, params string![]! parts) -> Ogooreck.API.ResponseExpectation!
+Ogooreck.API.CallOrder.CallOrder(System.Func<object?[]!, string?>! traceparentOf) -> void

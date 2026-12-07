@@ -391,6 +391,30 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
             .Then([ExpectResponse(OK, HtmlContaining(ctx => [$"Cart {ctx.CreatedId()}"]))], TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task ViewingTheSummaryOfACreatedCart_RedirectsToItsServerGeneratedId() =>
+        api.Given(CreateCart())
+            .When(Get(ctx => $"/carts/{ctx.CreatedId()}/summary"))
+            .Then([ExpectResponse(Found, ctx => [RedirectsTo($"/carts/{ctx.CreatedId()}")])], TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task ExpectingAnotherStatusWithChecksBuiltFromTheSteps_FailsOnTheStatusBeforeBuildingThem()
+    {
+        var built = false;
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(AddProduct(cartId, "socks"))
+                .When(GetCart(cartId))
+                .Then([ExpectResponse(NotFound, _ =>
+                {
+                    built = true;
+                    return [];
+                })], TestContext.Current.CancellationToken));
+
+        Assert.Contains($"When request GET /carts/{cartId}: status: expected <404 NotFound>, but found <200 OK>.", error.Message);
+        Assert.False(built);
+    }
+
+    [Fact]
     public Task RememberingACart_SetsACookieThatOutlivesTheBrowserSession() =>
         api.Given(AddProduct(cartId, "socks"))
             .When(RememberCart(cartId))

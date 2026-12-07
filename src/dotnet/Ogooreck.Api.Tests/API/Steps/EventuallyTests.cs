@@ -27,6 +27,24 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     }
 
     [Fact]
+    public async Task ReadingEventually_KeepsEveryAttemptInTheSteps()
+    {
+        var attempts = 0;
+        IReadOnlyList<RecordedStep> steps = [];
+
+        await api.Given(AddProduct(cartId, "socks"))
+            .When(Eventually(Request(client =>
+                client.GetAsync($"/carts/{(++attempts < 3 ? Guid.NewGuid() : cartId)}", ct))))
+            .Then([ExpectResponse(OK, ctx =>
+            {
+                steps = ctx.Steps;
+                return [];
+            })], ct);
+
+        Assert.Equal([NotFound, NotFound, OK], steps[^1].Requests.Select(sent => sent.Response.StatusCode));
+    }
+
+    [Fact]
     public async Task ReadingEventuallyPastTheDeadline_FailsWithTheAttemptsAndTheLastResponse()
     {
         await using var spec = api.With(setup => setup.Deadline(TimeSpan.FromMilliseconds(200)));

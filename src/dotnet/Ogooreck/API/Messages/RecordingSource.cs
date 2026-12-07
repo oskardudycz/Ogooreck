@@ -20,12 +20,18 @@ internal sealed class RecordingSource(object recorded, Func<IReadOnlyList<Observ
         RecordingRole role = RecordingRole.Published) =>
         new(recorded, () => recorded.Items().Select(read).ToList(), recorded.Count, () => recorded.Next, hasCatchUp, role);
 
-    public IReadOnlyList<Observed> ObservedOf(Outcome outcome)
+    public IReadOnlyList<Observed> ObservedOf(Outcome outcome) =>
+        Known(outcome.WhenTraceId, $"{outcome.When}: a message of the When step");
+
+    public IReadOnlyList<Observed> ObservedOf(ActivityTraceId traceId, string phase) =>
+        Known(traceId, $"{phase}: a message of the step");
+
+    private List<Observed> Known(ActivityTraceId traceId, string aMessageOf)
     {
-        var observed = observe().Where(item => TraceIdOf(item.Traceparent) == outcome.WhenTraceId).ToList();
+        var observed = observe().Where(item => TraceIdOf(item.Traceparent) == traceId).ToList();
         if (observed.Select(item => item.Message).OfType<UnknownMessage>().FirstOrDefault() is { } unknown)
             throw new AssertionException(
-                $"{outcome.When}: a message of the When step has an unknown type: its {unknown.HeaderName} header is {unknown.TypeHeader ?? "missing"}, and the listed types are {(unknown.ListedTypes.Count == 0 ? "none" : string.Join(", ", unknown.ListedTypes.Select(type => type.Name)))}. List its type with MessageTypes(...).");
+                $"{aMessageOf} has an unknown type: its {unknown.HeaderName} header is {unknown.TypeHeader ?? "missing"}, and the listed types are {(unknown.ListedTypes.Count == 0 ? "none" : string.Join(", ", unknown.ListedTypes.Select(type => type.Name)))}. List its type with MessageTypes(...).");
         return observed;
     }
 

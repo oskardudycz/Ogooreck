@@ -95,6 +95,23 @@ public class DecorationTests
         }
     }
 
+    public interface ITracedOutbox
+    {
+        public Task SendAsync(string message, string traceparent);
+    }
+
+    public sealed class TracedOutbox: ITracedOutbox
+    {
+        public Dictionary<string, TaskCompletionSource> Deliveries { get; } = [];
+
+        public Task SendAsync(string message, string traceparent)
+        {
+            var delivery = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Deliveries[message] = delivery;
+            return delivery.Task;
+        }
+    }
+
     private static string GreetWith(IServiceCollection services, string name)
     {
         using var provider = services.BuildServiceProvider();
@@ -302,5 +319,49 @@ public class DecorationTests
         await orderPlaced;
 
         Assert.Equal([["OrderPlaced"], ["ShipOrder"]], recorded);
+    }
+
+    [Fact]
+    public async Task RecordingACallMadeAfterAnUnfinishedCallOfAnotherTrace_RecordsItWithoutWaiting()
+    {
+        const string anotherTest = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+        const string thisTest = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+        var recorded = new List<object?[]>();
+        var outbox = new TracedOutbox();
+        var recording = CallRecorder.Wrap<ITracedOutbox>(outbox, nameof(ITracedOutbox.SendAsync), recorded.Add,
+            new CallOrder(arguments => (string?)arguments[1]));
+
+        var orderShipped = recording.SendAsync("OrderShipped", anotherTest);
+        var orderPlaced = recording.SendAsync("OrderPlaced", thisTest);
+        outbox.Deliveries["OrderPlaced"].SetResult();
+        await orderPlaced;
+        var beforeOrderShipped = recorded.ToArray();
+        outbox.Deliveries["OrderShipped"].SetResult();
+        await orderShipped;
+
+        Assert.Equal([["OrderPlaced", thisTest]], beforeOrderShipped);
+        Assert.Equal([["OrderPlaced", thisTest], ["OrderShipped", anotherTest]], recorded);
+    }
+
+    [Fact]
+    public async Task RecordingCallsOfOneTraceThatCompleteOutOfOrder_RecordsThemInCallOrder()
+    {
+        const string fromTheRequest = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+        const string fromAConsumer = "00-0af7651916cd43dd8448eb211c80319c-53995c3f42cd8ad8-01";
+        var recorded = new List<object?[]>();
+        var outbox = new TracedOutbox();
+        var recording = CallRecorder.Wrap<ITracedOutbox>(outbox, nameof(ITracedOutbox.SendAsync), recorded.Add,
+            new CallOrder(arguments => (string?)arguments[1]));
+
+        var orderPlaced = recording.SendAsync("OrderPlaced", fromTheRequest);
+        var shipOrder = recording.SendAsync("ShipOrder", fromAConsumer);
+        outbox.Deliveries["ShipOrder"].SetResult();
+        await shipOrder;
+        var beforeOrderPlaced = recorded.ToArray();
+        outbox.Deliveries["OrderPlaced"].SetResult();
+        await orderPlaced;
+
+        Assert.Empty(beforeOrderPlaced);
+        Assert.Equal([["OrderPlaced", fromTheRequest], ["ShipOrder", fromAConsumer]], recorded);
     }
 }

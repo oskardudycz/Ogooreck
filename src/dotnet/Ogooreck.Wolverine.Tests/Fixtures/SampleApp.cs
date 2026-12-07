@@ -21,6 +21,7 @@ public sealed class SampleApp: ISpecificationPlugin
             {
                 options.Discovery.IncludeType(typeof(ShipOnOrderPlaced));
                 options.Discovery.IncludeType(typeof(FailingShipmentHandlers));
+                options.Discovery.IncludeType(typeof(LongShipmentHandlers));
                 options.OnException<WarehouseClosed>().RequeueIndefinitely();
                 options.PublishMessage<ExternalNotice>().ToSharedMemoryTopic("notices");
             });

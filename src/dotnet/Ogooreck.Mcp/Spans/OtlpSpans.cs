@@ -57,6 +57,7 @@ internal static class OtlpSpans
         ulong start = 0, end = 0;
         var kind = 0;
         var attributes = new Dictionary<string, JsonNode>();
+        var events = new List<CollectedEvent>();
         var input = new CodedInputStream(message);
         uint tag;
         while ((tag = input.ReadTag()) != 0)
@@ -87,6 +88,9 @@ internal static class OtlpSpans
                 case 74:
                     AddAttribute(input.ReadBytes().ToByteArray(), attributes);
                     break;
+                case 90:
+                    events.Add(EventOf(input.ReadBytes().ToByteArray()));
+                    break;
                 case 122:
                     error = ErrorOf(input.ReadBytes().ToByteArray());
                     break;
@@ -97,7 +101,37 @@ internal static class OtlpSpans
         }
 
         return new CollectedSpan(service, instance, scope, traceId, spanId, parentSpanId, name, Kinds[kind], FromUnixNanoseconds(start),
-            FromUnixNanoseconds(end), error, attributes);
+            FromUnixNanoseconds(end), error, attributes)
+        { Events = events };
+    }
+
+    private static CollectedEvent EventOf(byte[] message)
+    {
+        var name = "";
+        ulong time = 0;
+        var attributes = new Dictionary<string, JsonNode>();
+        var input = new CodedInputStream(message);
+        uint tag;
+        while ((tag = input.ReadTag()) != 0)
+        {
+            switch (tag)
+            {
+                case 9:
+                    time = input.ReadFixed64();
+                    break;
+                case 18:
+                    name = input.ReadString();
+                    break;
+                case 26:
+                    AddAttribute(input.ReadBytes().ToByteArray(), attributes);
+                    break;
+                default:
+                    input.SkipLastField();
+                    break;
+            }
+        }
+
+        return new CollectedEvent(name, FromUnixNanoseconds(time), attributes);
     }
 
     private static DateTimeOffset FromUnixNanoseconds(ulong nanoseconds) =>

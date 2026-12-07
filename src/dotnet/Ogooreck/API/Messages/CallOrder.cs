@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Ogooreck.API;
 
 /// <summary>
@@ -13,13 +15,38 @@ namespace Ogooreck.API;
 public sealed class CallOrder
 {
     private readonly Lock gate = new();
-    private readonly Queue<Call> calls = new();
+    private readonly Dictionary<ActivityTraceId, Queue<Call>> calls = [];
+    private readonly Func<object?[], string?> traceparentOf;
 
-    internal Call Called(Action<object?[]> record)
+    /// <summary>Creates a call order in which a completed call waits for every earlier call.</summary>
+    /// <example>
+    /// <code>
+    /// var order = new CallOrder();
+    /// </code>
+    /// </example>
+    public CallOrder() : this(_ => null) { }
+
+    /// <summary>
+    /// Creates a call order in which a completed call waits only for the earlier calls of the same trace, so the messages of one test step never wait for another step's, also when tests run in parallel against one app.
+    /// <paramref name="traceparentOf"/> reads the W3C <c>traceparent</c> from a call's arguments, usually from the message's headers, the same one recording uses to tell which step sent the message. Calls without one wait for each other.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// var order = new CallOrder(arguments =&gt; HeaderOf((IReadOnlyBasicProperties)arguments[3]!, "traceparent"));
+    /// </code>
+    /// </example>
+    public CallOrder(Func<object?[], string?> traceparentOf) => this.traceparentOf = traceparentOf;
+
+    internal Call Called(Action<object?[]> record, object?[] arguments)
     {
-        var call = new Call(record);
+        var traceId = ActivityContext.TryParse(traceparentOf(arguments), null, out var context) ? context.TraceId : default;
+        var call = new Call(record, traceId);
         lock (gate)
-            calls.Enqueue(call);
+        {
+            if (!calls.TryGetValue(traceId, out var queue))
+                calls[traceId] = queue = new Queue<Call>();
+            queue.Enqueue(call);
+        }
         return call;
     }
 
@@ -33,18 +60,23 @@ public sealed class CallOrder
         {
             call.Finished = true;
             call.Arguments = arguments;
-            while (calls.TryPeek(out var first) && first.Finished)
+            var queue = calls[call.TraceId];
+            while (queue.TryPeek(out var first) && first.Finished)
             {
-                calls.Dequeue();
+                queue.Dequeue();
                 if (first.Arguments is { } recorded)
                     first.Record(recorded);
             }
+            if (queue.Count == 0)
+                calls.Remove(call.TraceId);
         }
     }
 
-    internal sealed class Call(Action<object?[]> record)
+    internal sealed class Call(Action<object?[]> record, ActivityTraceId traceId)
     {
         public Action<object?[]> Record { get; } = record;
+
+        public ActivityTraceId TraceId { get; } = traceId;
 
         public bool Finished { get; set; }
 

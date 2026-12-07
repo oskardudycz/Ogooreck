@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Ogooreck.Api.Tests.API.Messages.Fixtures;
 using Ogooreck.API;
 using Ogooreck.Assertions;
 using Xunit;
@@ -187,6 +188,177 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
         Assert.Equal(2, bodies.Count);
         Assert.Contains("""["socks"]""", bodies[0]);
         Assert.Contains("""["socks","shoes"]""", bodies[1]);
+    }
+
+    [Fact]
+    public async Task ReadingEarlierSteps_ListsEveryRequestEachStepSentWithItsResponse()
+    {
+        IReadOnlyList<RecordedStep> steps = [];
+
+        await api.Given(
+                AddProduct(cartId, "socks"),
+                Request(async (client, _) =>
+                {
+                    await client.PostAsJsonAsync($"/carts/{cartId}/products", new { product = "shoes" }, TestContext.Current.CancellationToken);
+                    return await client.GetAsync($"/carts/{cartId}/summary", TestContext.Current.CancellationToken);
+                }))
+            .When(Request((client, ctx) =>
+            {
+                steps = ctx.Steps;
+                return client.GetAsync($"/carts/{cartId}", TestContext.Current.CancellationToken);
+            }))
+            .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [$"POST /carts/{cartId}/products: 200", $"POST /carts/{cartId}/products: 200, GET /carts/{cartId}/summary: 302"],
+            steps.Select(step => string.Join(", ", step.Requests.Select(sent =>
+                $"{sent.Request.Method} {sent.Request.RequestUri!.PathAndQuery}: {(int)sent.Response.StatusCode}"))));
+    }
+
+    [Fact]
+    public async Task ReadingEarlierSteps_ListsWhatEachPublishedAndAppended()
+    {
+        var published = new Recorded<Observed>();
+        var appended = new Recorded<Observed>();
+        await using var spec = api.With(setup => setup.Recording(published, observed => observed).Appending(appended, observed => observed));
+        IReadOnlyList<RecordedStep> steps = [];
+
+        await spec.Given(
+                Action(ctx =>
+                {
+                    appended.Add(new Observed(new CartClosed(cartId), ctx.Traceparent));
+                    published.Add(new Observed(new OrderPlaced(cartId), ctx.Traceparent));
+                    return Task.CompletedTask;
+                }),
+                AddProduct(cartId, "socks"))
+            .When(Action(ctx =>
+            {
+                steps = ctx.Steps;
+                return Task.CompletedTask;
+            }))
+            .Then([], TestContext.Current.CancellationToken);
+
+        Assert.Equal<object>([new OrderPlaced(cartId)], steps[0].Published);
+        Assert.Equal<object>([new CartClosed(cartId)], steps[0].Appended);
+        Assert.Empty(steps[1].Published);
+        Assert.Empty(steps[1].Appended);
+    }
+
+    [Fact]
+    public async Task ReadingWhatAStepPublishedWithAMessageOfAnUnknownType_FailsNamingTheTypeAndTheListedOnes()
+    {
+        var published = new Recorded<Observed>();
+        await using var spec = api.With(setup => setup.Recording(published, observed => observed));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            spec.Given(Action(ctx =>
+                {
+                    published.Add(new Observed(new UnknownMessage("OrderShipped", [typeof(OrderPlaced)]), ctx.Traceparent));
+                    return Task.CompletedTask;
+                }))
+                .When(Action(ctx =>
+                {
+                    _ = ctx.Steps[0].Published;
+                    return Task.CompletedTask;
+                }))
+                .Then([], TestContext.Current.CancellationToken));
+
+        Assert.Contains(
+            "Given step 1: a message of the step has an unknown type: its messageType header is OrderShipped, and the listed types are OrderPlaced. List its type with MessageTypes(...).",
+            error.Message);
+    }
+
+    [Fact]
+    public Task FollowingTheRedirectOfTheLastResponse_OpensThePageItPointsTo() =>
+        api.Given(AddProduct(cartId, "socks"), GetCartSummary(cartId))
+            .When(Get(ctx => ctx.LastResponse.Headers.Location!.OriginalString))
+            .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task ReadingTheLastResponseWithoutAnEarlierResponse_FailsSayingThereIsNone()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given().When(Get(ctx => ctx.LastResponse.Headers.Location!.OriginalString)).Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
+
+        Assert.Equal("When request: no earlier step has a response, so there is no last response.", error.Message);
+    }
+
+    [Fact]
+    public async Task ReadingTheResponsesOfARequestSentTwice_GivesThemInTheOrderTheyArrived()
+    {
+        RecordedResponses responses = null!;
+
+        await api.Given(AddProduct(cartId, "socks"), GetCart(cartId), AddProduct(cartId, "shoes"))
+            .When(Request((client, ctx) =>
+            {
+                responses = ctx.ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/products");
+                return client.GetAsync($"/carts/{cartId}", TestContext.Current.CancellationToken);
+            }))
+            .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, responses.Count);
+        Assert.Contains("""["socks"]""", await responses.First().Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Contains("""["socks","shoes"]""", await responses[1].Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Same(responses[1], responses.Last());
+    }
+
+    [Fact]
+    public Task FollowingTheRedirectOfTheSingleResponseOfARequest_OpensThePageItPointsTo() =>
+        api.Given(AddProduct(cartId, "socks"), GetCartSummary(cartId), GetCart(cartId))
+            .When(Get(ctx => ctx.ResponsesOf(HttpMethod.Get, $"/carts/{cartId}/summary").Single().Headers.Location!.OriginalString))
+            .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task ReadingTheResponseOfARequestNoStepSent_FailsListingTheRequestsSent()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(AddProduct(cartId, "socks"))
+                .When(Get(ctx => ctx.ResponsesOf(HttpMethod.Get, "/login").First().Headers.Location!.OriginalString))
+                .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
+
+        Assert.Contains(
+            $"When request: no earlier request was GET /login. Earlier requests: 200 OK from POST /carts/{cartId}/products (Given step 1).",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task ReadingTheResponseOfARequestWithoutEarlierRequests_FailsSayingNoneWereSent()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given()
+                .When(Get(ctx => ctx.ResponsesOf(HttpMethod.Get, "/login").Last().Headers.Location!.OriginalString))
+                .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
+
+        Assert.Equal("When request: no earlier request was GET /login. Earlier requests: none.", error.Message);
+    }
+
+    [Fact]
+    public async Task ReadingTheSingleResponseOfARequestSentTwice_FailsListingBoth()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
+                .When(Get(ctx => ctx.ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/products").Single().Headers.Location!.OriginalString))
+                .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
+
+        Assert.Contains(
+            $"When request: 2 earlier requests were POST /carts/{cartId}/products, so there is no single one: " +
+            $"[0] 200 OK from POST /carts/{cartId}/products (Given step 1); [1] 200 OK from POST /carts/{cartId}/products (Given step 2). " +
+            "Pick one with First(), Last() or an index.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task ReadingAResponseBeyondTheOnesOfTheRequest_FailsListingThem()
+    {
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(AddProduct(cartId, "socks"), AddProduct(cartId, "shoes"))
+                .When(Get(ctx => ctx.ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/products")[2].Headers.Location!.OriginalString))
+                .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
+
+        Assert.Contains(
+            $"When request: asked for POST /carts/{cartId}/products [2], but there were 2: " +
+            $"[0] 200 OK from POST /carts/{cartId}/products (Given step 1); [1] 200 OK from POST /carts/{cartId}/products (Given step 2).",
+            error.Message);
     }
 
     [Fact]

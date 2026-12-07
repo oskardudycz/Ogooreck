@@ -1,6 +1,6 @@
 namespace Ogooreck.API;
 
-internal sealed class StepHandler(string traceparent, CancellationToken stepCancellation): DelegatingHandler
+internal sealed class StepHandler(string traceparent, RecordedStep step, CancellationToken stepCancellation): DelegatingHandler
 {
     private const string Traceparent = "traceparent";
 
@@ -14,6 +14,8 @@ internal sealed class StepHandler(string traceparent, CancellationToken stepCanc
         request.Headers.TryAddWithoutValidation(Traceparent, traceparent);
 
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stepCancellation);
-        return await base.SendAsync(request, cancellation.Token);
+        var response = await base.SendAsync(request, cancellation.Token);
+        step.Add(request, response);
+        return response;
     }
 }
