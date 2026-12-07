@@ -153,8 +153,18 @@ static async Task RunTestsThroughMcp(string framework, bool noBuild, DirectoryIn
     var run = content.Deserialize<TestRun>(JsonSerializerOptions.Web)!;
     Directory.CreateDirectory(resultsDirectory);
     File.Copy(run.SpansFile, Path.Combine(resultsDirectory, "spans.json"), overwrite: true);
+    var reports = Path.Combine(resultsDirectory, "test-results");
+    if (Directory.Exists(reports))
+        Directory.Delete(reports, recursive: true);
+    foreach (var file in Directory.EnumerateFiles(run.ResultsDirectory, "*", SearchOption.AllDirectories))
+    {
+        var copy = Path.Combine(reports, Path.GetRelativePath(run.ResultsDirectory, file));
+        Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+        File.Copy(file, copy);
+    }
     Console.WriteLine($"{run.Status}: {run.Tests.Passed} passed, {run.Tests.Failed} failed, {run.Tests.Skipped} skipped of {run.Tests.Total} in {run.Seconds:F0} s");
     Console.WriteLine($"The {run.Spans} spans of the run are in {Path.GetFullPath(Path.Combine(resultsDirectory, "spans.json"))}: read them with the MCP server's ogooreck_import_spans.");
+    Console.WriteLine($"The TRX and coverage reports of the run are in {Path.GetFullPath(reports)}.");
     foreach (var error in run.BuildErrors)
         Console.WriteLine($"  build error {error.Code} at {error.Location}: {error.Message}");
     foreach (var test in run.FailedTests)
@@ -218,7 +228,7 @@ static void DeleteDirectory(DirectoryInfo baseDir)
 }
 
 internal sealed record TestRun(string Status, double Seconds, TestCounts Tests, FailedTest[] FailedTests, BuildError[] BuildErrors, string[] RunErrors,
-    int Spans, string SpansFile, string[] OutputTail, string[] RunningWhenAborted, Coverage[] Coverage);
+    int Spans, string SpansFile, string[] OutputTail, string[] RunningWhenAborted, Coverage[] Coverage, string ResultsDirectory);
 
 internal sealed record TestCounts(int Total, int Passed, int Failed, int Skipped);
 

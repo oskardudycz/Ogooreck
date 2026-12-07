@@ -67,7 +67,7 @@ Call these before the first step. Each replaces a default.
 | Published messages | `ExpectPublished(...)`, `ExpectNothingPublished()`, `ExpectPublishedIn(recorder, ...)` |
 | Appended events | `ExpectAppended(...)`, `ExpectNothingAppended()`, `ExpectAppendedIn(recorder, ...)` |
 | Which message caused which | `ExpectCausation(Published(message, Sent(command)))`, with `Published`, `Sent` and `Appended` |
-| A message a consumer failed on | The plugin's check, listed [below](#what-each-plugin-waits-for); `ExpectConsumerFailure(message)` and `ExpectConsumerSkip(message)` for a catch-up of your own |
+| A message a consumer failed on | The plugin's check, listed [below](#what-each-plugin-waits-for); `ExpectConsumerFailure(message)` and `ExpectConsumerSkip(message)` for a catch-up of your own; `ExpectConsumerFailure()` for any consumer failure, also one that names no message |
 | Spans | `ExpectTrace(Span(...))`, `ExpectCorrelatedTrace()` |
 | Metrics | `ExpectMetric(name, tags, increase)` |
 | Business logic | `Then(events...)`, `Then(state)`, `Then(assertions...)`, `ThenThrows<TException>(...)` |
@@ -84,7 +84,7 @@ Call these before the first step. Each replaces a default.
 
 - Call each check on the plugin, for example `Messaging.Wolverine.ExpectDeadLettered(message)`. It passes only when that plugin's consumer failed on the message.
 - A message tried more than `ConsumerFailsAfter(attempts)` times, 3 by default, fails the step at once.
-- `WaitingOnlyFor(...)` limits the Marten, Kafka and RabbitMQ plugins to some projections, consumer groups or queues.
+- `WaitingOnlyFor(...)` limits the Marten, Kafka and RabbitMQ plugins to some projections, consumer groups or queues. On Marten, it takes a view type or the names of projections and subscriptions, and `NotWaitingFor(...)` skips the projections and subscriptions it names. Pass the limited plugin to `Use(...)` in the specification for all its tests, or in `api.With(...)` for the tests of one class on a shared app.
 - Run Wolverine tests that expect failed or dead-lettered messages one at a time, as Wolverine's docs keep tracked-session tests in one collection.
 - With `KafkaPlugin.Consuming(...)`, `ExpectPublished` passes as soon as the expected messages arrive, in order with others between them. `ExpectNothingPublished` always fails, because Ogooreck can't know when the app is done.
 

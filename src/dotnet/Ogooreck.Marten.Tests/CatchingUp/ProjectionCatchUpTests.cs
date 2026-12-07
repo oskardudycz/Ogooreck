@@ -192,6 +192,19 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     }
 
     [Fact]
+    public async Task NotWaitingForASubscriptionInOneTestOfASharedApp_RunsTheNextStepWhileItIsBehind()
+    {
+        await using var app = WithHeldSubscription();
+        await using var shop = app.With(spec => spec.Use(EventStore.Marten.NotWaitingFor("HeldCartSubscription"))
+            .Clock(clock).Deadline(TimeSpan.FromSeconds(30)));
+
+        await shop.Given(AddProduct(cartId, "socks"))
+            .When(GetCart(cartId))
+            .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], ct);
+        release.Set();
+    }
+
+    [Fact]
     public async Task WaitingOnlyForAProjectionTheAppDoesNotHave_FailsWhenThePluginStarts()
     {
         await using var app = MartenApi.WithProjections(database, _ => { }, EventStore.Marten.WaitingOnlyFor("KafkaProducer"));

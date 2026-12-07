@@ -31,14 +31,14 @@ public static class TrxResults
                 Path.GetFileName(Path.GetDirectoryName((string)method.Attribute("codeBase")!))!,
                 (string)result.Attribute("outcome")!,
                 (string?)result.Descendants(Trx + "Message").FirstOrDefault(),
-                (string?)result.Descendants(Trx + "StackTrace").FirstOrDefault(),
+                (string?)result.Descendants(Trx + "StackTrace").FirstOrDefault() ?? "",
                 DateTimeOffset.Parse((string)result.Attribute("startTime")!, CultureInfo.InvariantCulture),
                 TimeSpan.Parse((string)result.Attribute("duration")!, CultureInfo.InvariantCulture));
         });
     }
 }
 
-public sealed record TrxResult(string Name, string Framework, string Outcome, string? Message, string? StackTrace, DateTimeOffset Start,
+public sealed record TrxResult(string Name, string Framework, string Outcome, string? Message, string StackTrace, DateTimeOffset Start,
     TimeSpan Duration)
 {
     public bool Passed => Outcome == "Passed";

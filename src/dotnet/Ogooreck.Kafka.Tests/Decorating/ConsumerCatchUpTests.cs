@@ -121,6 +121,21 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
+    public async Task GroupStillBehindAtTheDeadline_FailsSayingHowFarItGot()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        await using var shop = new KafkaApi(broker, app, new BlockedGroup(broker, app.Topic, release.Task), Messaging.Kafka);
+        await using var hurried = shop.With(spec => spec.Deadline(TimeSpan.FromSeconds(3)));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            hurried.Given().When(CheckOut(cartId)).Then([], ct));
+
+        Assert.StartsWith($"When request POST /carts/{cartId}/checkout: the app didn't catch up within 00:00:03.", error.Message);
+        Assert.Contains($" Kafka consumer group blocked-", error.Message);
+        Assert.Contains($"has not caught up (inside Consume: False): {app.Topic} partition 0 position", error.Message);
+    }
+
+    [Fact]
     public async Task WaitingOnlyForAGroupNoConsumerIsIn_FailsWhenThePluginStarts()
     {
         var app = AppSettings.Own(await broker.NewTopic());

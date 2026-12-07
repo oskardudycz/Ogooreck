@@ -84,7 +84,7 @@ Call these before the first step. Each replaces a default.
 
 - Call each check on the plugin, for example `Messaging.Wolverine.ExpectDeadLettered(message)`. It passes only when that plugin's consumer failed on the message.
 - A message tried more than `ConsumerFailsAfter(attempts)` times, 3 by default, fails the step at once.
-- `WaitingOnlyFor(...)` limits the Marten, Kafka and RabbitMQ plugins to some projections, consumer groups or queues. On Marten, it takes a view type or the names of projections and subscriptions, and `NotWaitingFor(...)` skips the projections and subscriptions it names.
+- `WaitingOnlyFor(...)` limits the Marten, Kafka and RabbitMQ plugins to some projections, consumer groups or queues. On Marten, it takes a view type or the names of projections and subscriptions, and `NotWaitingFor(...)` skips the projections and subscriptions it names. Pass the limited plugin to `Use(...)` in the specification for all its tests, or in `api.With(...)` for the tests of one class on a shared app.
 - Run Wolverine tests that expect failed or dead-lettered messages one at a time, as Wolverine's docs keep tracked-session tests in one collection.
 - With `KafkaPlugin.Consuming(...)`, `ExpectPublished` passes as soon as the expected messages arrive, in order with others between them. `ExpectNothingPublished` always fails, because Ogooreck can't know when the app is done.
 

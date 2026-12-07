@@ -320,31 +320,31 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
                     consumer.Baseline.TryAdd(partition, end);
 
             using var waiting = KafkaTracing.Source.StartActivity("Kafka wait for the consumers to catch up");
-            while (true)
-            {
-                var changed = plugin.registry.Changed.Next;
-                foreach (var consumer in waited)
-                    foreach (var repeated in consumer.TakeRepeatedReads())
-                        context.Failed(ConsumerOf(consumer.GroupId!), plugin.reading.Read(repeated.Message),
-                            new InvalidOperationException($"read {repeated.Reads} times"));
-
-                var behind = 0;
-                foreach (var group in waited.GroupBy(consumer => consumer.GroupId!))
-                {
-                    var report = Report([.. group], ends);
-                    if (report.Length == 0)
-                        context.CaughtUp(ConsumerOf(group.Key));
-                    else
-                    {
-                        behind++;
-                        context.NotCaughtUp(ConsumerOf(group.Key), report);
-                    }
-                }
-
-                if (behind == 0)
-                    return;
+            for (var changed = plugin.registry.Changed.Next; AnyBehind(waited, ends, context); changed = plugin.registry.Changed.Next)
                 await changed.WaitAsync(context.Token);
+        }
+
+        private bool AnyBehind(TrackedConsumer<TKey, TValue>[] waited,
+            Dictionary<TrackedConsumer<TKey, TValue>, Dictionary<TopicPartition, long>> ends, CatchUpContext context)
+        {
+            foreach (var consumer in waited)
+                foreach (var repeated in consumer.TakeRepeatedReads())
+                    context.Failed(ConsumerOf(consumer.GroupId!), plugin.reading.Read(repeated.Message),
+                        new InvalidOperationException($"read {repeated.Reads} times"));
+
+            var anyBehind = false;
+            foreach (var group in waited.GroupBy(consumer => consumer.GroupId!))
+            {
+                var report = Report([.. group], ends);
+                if (report.Length == 0)
+                    context.CaughtUp(ConsumerOf(group.Key));
+                else
+                {
+                    anyBehind = true;
+                    context.NotCaughtUp(ConsumerOf(group.Key), report);
+                }
             }
+            return anyBehind;
         }
 
         private void CheckWaitingOnlyFor(TrackedConsumer<TKey, TValue>[] own)

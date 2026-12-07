@@ -50,6 +50,11 @@ public static TestStep CreateCart() =>
 public static TestStep AddProduct(Guid cartId, string product) =>
     Post($"/carts/{cartId}/products", new { product });
 
+public static TestStep AddProductWithTheCartPageForm(Guid cartId,
+    string product) =>
+    Post($"/carts/{cartId}/products/form",
+        new FormUrlEncodedContent([new("product", product)]));
+
 public static TestStep GetCart(Guid cartId) =>
     Get($"/carts/{cartId}");
 
@@ -79,10 +84,12 @@ public static TestStep RemoveProduct(Guid cartId, string product,
             TestContext.Current.CancellationToken);
     });
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Fixtures/ShopRequests.cs#L10-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRequests' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Fixtures/ShopRequests.cs#L10-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRequests' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A request that needs headers, such as `If-Match` for an optimistic concurrency check, builds an `HttpRequestMessage`, as `CheckOut` and `RemoveProduct` do.
+
+`Post`, `Put`, `Patch` and `Query` send their body as JSON. A body that is already an `HttpContent` goes as it is, so `AddProductWithTheCartPageForm` posts a form with `FormUrlEncodedContent`, as the shop's cart page does. A file upload works the same way, with `MultipartFormDataContent`.
 
 ## Name the state with scenarios
 
@@ -208,12 +215,19 @@ public Task ViewingTheOrderOfACheckedOutCart_RedirectsToTheOrder() =>
             ct);
 
 [Fact]
+public Task AddingTheFirstProductWithTheCartPageForm_RedirectsToTheCartPage() =>
+    api.Given()
+        .When(AddProductWithTheCartPageForm(cartId, "socks"))
+        .Then([ExpectResponse(SeeOther, RedirectsTo($"/carts/{cartId}/page"))],
+            ct);
+
+[Fact]
 public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
     api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
         .When(Get($"/orders/{cartId}/page"))
         .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L98-L113' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L98-L120' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The sample shop keeps a guest's cart in a cookie: opening a cart sets it, and `GET /cart` shows the cart named in it. The first test checks the cookie that opening a cart sets. The second tests that a returning guest sees their cart, so its `GET /cart` sends the cookie back with `SendCookies = true`:
@@ -241,7 +255,7 @@ public Task ReturningToTheShop_ShowsTheCartFromTheCookie() =>
             ExpectResponse(OK, Body(new { products = new[] { "socks" } }))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L115-L137' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCookies' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L122-L144' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCookies' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Ogooreck keeps the cookies that the responses of a scenario set, and sends them with each request that has `SendCookies = true`; a request without it sends none. `RequestOptions` sets what a request sends besides its path and body: its query, its headers, and with `SendCookies`, the cookies. Ogooreck sends a cookie only to the paths and domains it allows, as a browser does, and drops it after its `Max-Age` on the scenario's clock, so a test can move a fake clock 30 days ahead and see `GET /cart` return 404. To use a cookie's value in a step or a check, read `ctx.Cookies`.
@@ -326,7 +340,7 @@ public Task OpeningTheLocationOfThePlacedOrder_ShowsTheOrder() =>
             .Single().Headers.Location!.OriginalString))
         .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L139-L149' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiEarlierResponses' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L146-L156' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiEarlierResponses' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `ctx.ResponsesOf(method, path)` returns the responses to that request in the order they arrived, and `Single()`, `First()`, `Last()` or an index picks one. When no response matches, the step fails and lists the requests the steps sent. `ctx.LastResponse` is the latest response of any request. `ctx.Steps` lists every earlier step with its requests and responses, including each attempt of `Eventually`, and the messages it published and the events it appended.
