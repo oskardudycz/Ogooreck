@@ -25,7 +25,15 @@ public sealed class BillingService(KafkaOptions options): BackgroundService
             try
             {
                 while (true)
-                    consumer!.Consume(stoppingToken);
+                {
+                    try
+                    {
+                        consumer!.Consume(stoppingToken);
+                    }
+                    catch (ConsumeException)
+                    {
+                    }
+                }
             }
             catch (OperationCanceledException)
             {

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -46,6 +48,44 @@ public class ConsumingOptionsTests(KafkaBroker broker)
         await shop.Given()
             .When(CheckOut(cartId))
             .Then([ExpectPublishedIn(kafka.Published, new OrderPlaced(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task StartingTheConsumingPlugin_TracesItsWaitForThePartitions()
+    {
+        var stopped = new ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Ogooreck.Kafka",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = stopped.Enqueue
+        };
+        ActivitySource.AddActivityListener(listener);
+        var topic = await broker.NewTopic();
+        await using var kafka = KafkaPlugin.Consuming(() => Task.FromResult(broker.BootstrapServers), [topic]);
+        await using var shop = broker.PublishOnly.With(spec => spec.Use(kafka));
+
+        await shop.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
+
+        var waiting = Assert.Single(stopped, span => span.DisplayName == "Kafka wait for the consumer's partitions" &&
+                                                     span.Events.Any(happened => happened.Name.Contains(topic)));
+        Assert.Equal(["the consumer started polling", $"assigned partitions: {topic} [0], {topic} [1], {topic} [2]"],
+            waiting.Events.Select(happened => happened.Name));
+    }
+
+    [Fact]
+    public async Task StartingTheConsumingPluginBeforeItsTopicExists_StartsOnceTheTopicIsCreated()
+    {
+        var topic = $"shop-events-{Guid.NewGuid()}";
+        await using var kafka = KafkaPlugin.Consuming(() => Task.FromResult(broker.BootstrapServers), [topic]);
+        await using var shop = broker.PublishOnly.With(spec => spec.Use(kafka));
+
+        var then = shop.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
+        await Task.Delay(TimeSpan.FromSeconds(1), ct);
+        await broker.NewTopic(topic);
+        await then;
+
+        Assert.True(await broker.HasConsumerOf(topic));
     }
 
     [Fact]

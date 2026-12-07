@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using Confluent.Kafka;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -133,8 +135,16 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
-    public async Task StartingThePluginPastTheDeadline_FailsTheFirstStep()
+    public async Task StartingThePluginPastTheDeadline_FailsTheFirstStepWithTheBrokerErrorsTraced()
     {
+        var stopped = new ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Ogooreck.Kafka",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = stopped.Enqueue
+        };
+        ActivitySource.AddActivityListener(listener);
         await using var consuming = KafkaPlugin.Consuming(() => Task.FromResult("localhost:1"), ["shop-events"]);
         await using var shop = broker.PublishOnly.With(spec => spec.Deadline(TimeSpan.FromMilliseconds(500)).Use(consuming));
 
@@ -142,6 +152,9 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
             shop.Given().When(GetCart(cartId)).Then([], ct));
 
         Assert.Equal("When request: plugin KafkaConsumingPlugin didn't start within 00:00:00.5000000.", error.Message);
+        Assert.Contains(stopped, span => span.DisplayName == "Kafka wait for the consumer's partitions" &&
+                                         span.Events.Any(happened => happened.Name.StartsWith("Kafka error: ", StringComparison.Ordinal) &&
+                                                                     happened.Name.Contains("localhost:1")));
     }
 
     [Fact]
@@ -192,7 +205,15 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
                 {
                     while (true)
                     {
-                        consumer.Consume(stoppingToken);
+                        try
+                        {
+                            consumer.Consume(stoppingToken);
+                        }
+                        catch (ConsumeException)
+                        {
+                            continue;
+                        }
+
                         await release.WaitAsync(stoppingToken);
                     }
                 }

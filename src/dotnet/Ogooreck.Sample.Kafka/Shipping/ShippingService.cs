@@ -30,7 +30,16 @@ public sealed class ShippingService(
             var blocked = configuration.GetValue<bool>("Shipping:BlockHandler");
             while (true)
             {
-                var result = consumer.Consume(stoppingToken);
+                ConsumeResult<string, string> result;
+                try
+                {
+                    result = consumer.Consume(stoppingToken);
+                }
+                catch (ConsumeException)
+                {
+                    continue;
+                }
+
                 if (result.IsPartitionEOF || HeaderOf(result, "messageType") != typeof(OrderPlaced).FullName)
                     continue;
 
