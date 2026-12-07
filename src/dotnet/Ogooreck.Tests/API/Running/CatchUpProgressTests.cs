@@ -51,7 +51,7 @@ public class CatchUpProgressTests
 
     private void PassTheDeadline() => clock.Advance(OneSecond);
 
-    private static Task Forever() => new TaskCompletionSource().Task;
+    private static Task Forever(CatchUpContext context) => Task.Delay(Timeout.Infinite, context.Token);
 
     private Task<AssertionException> Fails(ApiSpecification api, TestStep? when = null) =>
         Assert.ThrowsAsync<AssertionException>(() => api.Given().When(when ?? Acting()).Then([], Ct));
@@ -64,13 +64,68 @@ public class CatchUpProgressTests
             context.NotCaughtUp("OrderStatus projection", "processed up to event 117 of 120");
             context.NotCaughtUp("OrderStatus projection", "processed up to event 118 of 120");
             PassTheDeadline();
-            await Forever();
+            await Forever(context);
         }));
 
         var error = await Fails(api);
 
         Assert.Equal(
             "When action: the app didn't catch up within 00:00:01. OrderStatus projection: processed up to event 118 of 120.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task CatchUpPastTheDeadline_FailsOnceItHasStopped()
+    {
+        var stopped = false;
+        await using var api = Api().CatchUp(new CatchUpOf(async context =>
+        {
+            context.NotCaughtUp("OrderStatus projection", "processed up to event 118 of 120");
+            PassTheDeadline();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, context.Token);
+            }
+            finally
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50), CancellationToken.None);
+                stopped = true;
+            }
+        }));
+
+        var error = await Fails(api);
+
+        Assert.True(stopped);
+        Assert.Equal(
+            "When action: the app didn't catch up within 00:00:01. OrderStatus projection: processed up to event 118 of 120.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task TrackerPastTheDeadline_FailsOnceItHasStopped()
+    {
+        var stopped = false;
+        await using var api = Api().CatchUp(new TrackerOf(async (step, context) =>
+        {
+            await step(context.Token);
+            context.NotCaughtUp("Wolverine handler of OrderPlaced", "1 message still running");
+            PassTheDeadline();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, context.Token);
+            }
+            finally
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50), CancellationToken.None);
+                stopped = true;
+            }
+        }));
+
+        var error = await Fails(api);
+
+        Assert.True(stopped);
+        Assert.Equal(
+            "When action: the app didn't catch up within 00:00:01. Wolverine handler of OrderPlaced: 1 message still running.",
             error.Message);
     }
 
@@ -83,7 +138,7 @@ public class CatchUpProgressTests
             context.NotCaughtUp("B", "processed up to event 3 of 4");
             context.CaughtUp("A");
             PassTheDeadline();
-            await Forever();
+            await Forever(context);
         }));
 
         var error = await Fails(api);
@@ -112,10 +167,10 @@ public class CatchUpProgressTests
     [Fact]
     public async Task CatchUpThatReportsNothing_FailsAtTheDeadlineSayingTheAppDidNotCatchUp()
     {
-        await using var api = Api().CatchUp(new CatchUpOf(async _ =>
+        await using var api = Api().CatchUp(new CatchUpOf(async context =>
         {
             PassTheDeadline();
-            await Forever();
+            await Forever(context);
         }));
 
         var error = await Fails(api);
@@ -227,7 +282,7 @@ public class CatchUpProgressTests
             await step(context.Token);
             context.NotCaughtUp("Wolverine handler of OrderPlaced", "1 message still running");
             PassTheDeadline();
-            await Forever();
+            await Forever(context);
         }));
 
         var error = await Fails(api);
@@ -290,7 +345,7 @@ public class CatchUpProgressTests
             context.CaughtUp("A");
             context.NotCaughtUp("A", "second");
             PassTheDeadline();
-            await Forever();
+            await Forever(context);
         }));
 
         var error = await Fails(api);
@@ -308,13 +363,13 @@ public class CatchUpProgressTests
                 await secondReported.Task;
                 context.NotCaughtUp("first", "reported later");
                 PassTheDeadline();
-                await Forever();
+                await Forever(context);
             }))
             .CatchUp(new CatchUpOf(async context =>
             {
                 context.NotCaughtUp("second", "reported first");
                 secondReported.SetResult();
-                await Forever();
+                await Forever(context);
             }));
 
         var error = await Fails(api);
@@ -328,12 +383,12 @@ public class CatchUpProgressTests
     public async Task CatchUpThatNeverReturns_LetsAnotherReport()
     {
         await using var api = Api()
-            .CatchUp(new CatchUpOf(_ => Forever()))
+            .CatchUp(new CatchUpOf(Forever))
             .CatchUp(new CatchUpOf(async context =>
             {
                 context.NotCaughtUp("B", "behind");
                 PassTheDeadline();
-                await Forever();
+                await Forever(context);
             }));
 
         var error = await Fails(api);
@@ -393,7 +448,7 @@ public class CatchUpProgressTests
             context.NotCaughtUp("OrderStatus projection", "processed up to event 117 of 120");
             clock.Advance(TimeSpan.FromSeconds(2));
             timeLeft = context.TimeLeft;
-            await Forever();
+            await Forever(context);
         }));
 
         await Fails(api);
@@ -404,10 +459,10 @@ public class CatchUpProgressTests
     [Fact]
     public async Task GivenStepThatNeverCatchesUp_FailsNamingIt()
     {
-        await using var api = Api().CatchUp(new CatchUpOf(async _ =>
+        await using var api = Api().CatchUp(new CatchUpOf(async context =>
         {
             PassTheDeadline();
-            await Forever();
+            await Forever(context);
         }));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() => api.Given(Acting()).When(Acting()).Then([], Ct));

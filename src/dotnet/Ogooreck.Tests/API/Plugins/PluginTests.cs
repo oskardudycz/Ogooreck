@@ -82,8 +82,34 @@ public class PluginTests
             {
                 plugin.Starts++;
                 context.NotCaughtUp("Kafka consumer group shop-shipping", "has no partitions assigned");
-                clock.Advance(TimeSpan.FromSeconds(1));
+                clock.Advance(TimeSpan.FromSeconds(2));
                 await new TaskCompletionSource().Task;
+            }
+        }
+    }
+
+    private sealed class SlowToStopStartPlugin(FakeTimeProvider clock): ISpecificationPlugin
+    {
+        public bool Stopped { get; private set; }
+
+        public void Register(SpecificationPluginRegistration registration) =>
+            registration.Starting(new SlowToStopStart(this, clock));
+
+        private sealed class SlowToStopStart(SlowToStopStartPlugin plugin, FakeTimeProvider clock): ICatchUp
+        {
+            public async Task CatchUp(CatchUpContext context)
+            {
+                context.NotCaughtUp("Kafka consumer group shop-shipping", "has no partitions assigned");
+                clock.Advance(TimeSpan.FromSeconds(1));
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, context.Token);
+                }
+                finally
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(50), CancellationToken.None);
+                    plugin.Stopped = true;
+                }
             }
         }
     }
@@ -274,7 +300,23 @@ public class PluginTests
             api.Given(Action(_ => Task.CompletedTask)).When(Action(_ => Task.CompletedTask)).Then([], Ct));
 
         Assert.Equal(
-            "Given step 1 action: plugin StuckStartPlugin didn't start within 00:00:01. Kafka consumer group shop-shipping: has no partitions assigned.",
+            "Given step 1 action: plugin StuckStartPlugin didn't start within 00:00:01. It kept running after Ogooreck cancelled it. Kafka consumer group shop-shipping: has no partitions assigned.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task PluginStartPastTheDeadline_FailsOnceItHasStopped()
+    {
+        var clock = new FakeTimeProvider();
+        var plugin = new SlowToStopStartPlugin(clock);
+        await using var api = Api().Clock(clock).Deadline(TimeSpan.FromSeconds(1)).Use(plugin);
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given().When(Action(_ => Task.CompletedTask)).Then([], Ct));
+
+        Assert.True(plugin.Stopped);
+        Assert.Equal(
+            "When action: plugin SlowToStopStartPlugin didn't start within 00:00:01. Kafka consumer group shop-shipping: has no partitions assigned.",
             error.Message);
     }
 

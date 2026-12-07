@@ -114,7 +114,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task CatchUpThatNeverReturns_FailsOnceTheDeadlinePasses()
+    public async Task CatchUpThatNeverReturns_FailsOnceTheDeadlinePassesSayingItKeptRunning()
     {
         await using var api = ApiWithAShortDeadline().CatchUp(async ct =>
         {
@@ -125,7 +125,7 @@ public class CatchUpFailureTests
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given().When(Responding()).Then([ExpectResponse(OK)], Ct));
 
-        Assert.Equal("When request: the app didn't catch up within 00:00:00.0010000.", error.Message);
+        Assert.Equal("When request: the app didn't catch up within 00:00:00.0010000. A catch-up kept running after Ogooreck cancelled it.", error.Message);
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public class CatchUpFailureTests
     }
 
     [Fact]
-    public async Task CatchUpAroundTheStepThatNeverReturns_FailsOnceTheDeadlinePasses()
+    public async Task CatchUpAroundTheStepThatNeverReturns_FailsOnceTheDeadlinePassesSayingItKeptRunning()
     {
         await using var api = ApiWithAShortDeadline()
             .CatchUp(async (step, ct) =>
@@ -237,7 +237,7 @@ public class CatchUpFailureTests
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given().When(Responding()).Then([ExpectResponse(OK)], Ct));
 
-        Assert.Equal("When request: the app didn't catch up within 00:00:00.0010000.", error.Message);
+        Assert.Equal("When request: the app didn't catch up within 00:00:00.0010000. A catch-up kept running after Ogooreck cancelled it.", error.Message);
     }
 
     [Fact]
