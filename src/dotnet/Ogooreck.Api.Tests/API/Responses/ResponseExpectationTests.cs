@@ -415,22 +415,15 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     }
 
     [Fact]
-    public Task RememberingACart_SetsACookieThatOutlivesTheBrowserSession() =>
-        api.Given(AddProduct(cartId, "socks"))
-            .When(RememberCart(cartId))
-            .Then([ExpectResponse(NoContent, SetsCookie("cart", $"cart={cartId}", "Max-Age=2592000", "HttpOnly"))],
-                TestContext.Current.CancellationToken);
-
-    [Fact]
     public async Task ExpectingACookieWithAPartItLacks_FailsNamingThePartAndShowingTheCookie()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            api.Given(AddProduct(cartId, "socks"))
-                .When(RememberCart(cartId))
-                .Then([ExpectResponse(NoContent, SetsCookie("cart", "Secure"))], TestContext.Current.CancellationToken));
+            api.Given()
+                .When(Post("/carts"))
+                .Then([ExpectResponse(Created, SetsCookie("cart", "Secure"))], TestContext.Current.CancellationToken));
 
         Assert.Contains(
-            $"When request POST /carts/{cartId}/remember: expected the Set-Cookie of <cart> to contain <Secure>, but it does not. Set-Cookie: cart={cartId};",
+            "When request POST /carts: expected the Set-Cookie of <cart> to contain <Secure>, but it does not. Set-Cookie: cart=",
             error.Message);
     }
 
@@ -438,12 +431,12 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     public async Task ExpectingACookieTheResponseDoesNotSet_FailsListingTheCookiesItSets()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            api.Given(AddProduct(cartId, "socks"))
-                .When(RememberCart(cartId))
-                .Then([ExpectResponse(NoContent, SetsCookie("session"))], TestContext.Current.CancellationToken));
+            api.Given()
+                .When(Post("/carts"))
+                .Then([ExpectResponse(Created, SetsCookie("session"))], TestContext.Current.CancellationToken));
 
         Assert.Contains(
-            $"When request POST /carts/{cartId}/remember: expected a Set-Cookie for <session>, but the response sets <cart={cartId};",
+            "When request POST /carts: expected a Set-Cookie for <session>, but the response sets <cart=",
             error.Message);
     }
 

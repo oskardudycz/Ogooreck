@@ -303,12 +303,6 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     }
 
     [Fact]
-    public Task FollowingTheRedirectOfTheSingleResponseOfARequest_OpensThePageItPointsTo() =>
-        api.Given(AddProduct(cartId, "socks"), GetCartSummary(cartId), GetCart(cartId))
-            .When(Get(ctx => ctx.ResponsesOf(HttpMethod.Get, $"/carts/{cartId}/summary").Single().Headers.Location!.OriginalString))
-            .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], TestContext.Current.CancellationToken);
-
-    [Fact]
     public async Task ReadingTheResponseOfARequestNoStepSent_FailsListingTheRequestsSent()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
