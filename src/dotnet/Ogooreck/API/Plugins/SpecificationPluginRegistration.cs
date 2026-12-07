@@ -237,6 +237,7 @@ public sealed class SpecificationPluginRegistration
     /// <summary>
     /// Adds a start that runs once, after the host starts and before the first step, and reports how far it got, such as consumers waiting for partitions.
     /// It runs under the specification's deadline, from the start of the plugin start: when the deadline passes first, the first step fails with "plugin &lt;name&gt; didn't start within &lt;deadline&gt;" and the start's last progress.
+    /// Before the step fails, Ogooreck cancels the start's token and waits for the start to stop, so the spans the start opened have ended when the failure is reported. A start that ignores the token gets one more deadline to stop, then the message says it kept running.
     /// </summary>
     /// <example>
     /// <code>

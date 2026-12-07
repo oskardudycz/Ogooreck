@@ -10,6 +10,8 @@ internal static class PluginStart
     {
         using var deadlineTimer = new CancellationTokenSource(settings.Deadline, settings.Clock);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, deadlineTimer.Token);
+        using var stopTimer = new CancellationTokenSource(settings.Deadline * 2, settings.Clock);
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(ct, stopTimer.Token);
         var started = settings.Clock.GetTimestamp();
         var progress = new CatchUpProgress(_ => false, report => new AssertionException(report.Describe("failed on", json), report.Error!));
         var context = new CatchUpContext(progress, deadline.Token, () =>
@@ -27,12 +29,16 @@ internal static class PluginStart
         ct.ThrowIfCancellationRequested();
         if (running.IsCompletedSuccessfully)
             return null;
-        _ = running.ContinueWith(task => task.Exception, TaskContinuationOptions.OnlyOnFaulted);
-        if (deadlineTimer.IsCancellationRequested)
-            return new AssertionException($"{step}: plugin {name} didn't start within {settings.Deadline}.{progress.Describe()}");
-
-        var exception = (await StepCatchUp.FailureOf(running.IsCompleted ? running : progress.Unexpected))!;
+        var deadlinePassed = deadlineTimer.IsCancellationRequested;
+        var failed = running.IsCompleted ? running : progress.Unexpected;
         await deadline.CancelAsync();
-        return new AssertionException($"{step}: plugin {name} failed to start: {exception.Message}", exception);
+        await Task.WhenAny(running, Task.Delay(Timeout.Infinite, stopping.Token));
+        _ = running.ContinueWith(task => task.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        var kept = running.IsCompleted ? "" : " It kept running after Ogooreck cancelled it.";
+        if (deadlinePassed)
+            return new AssertionException($"{step}: plugin {name} didn't start within {settings.Deadline}.{kept}{progress.Describe()}");
+
+        var exception = (await StepCatchUp.FailureOf(failed))!;
+        return new AssertionException($"{step}: plugin {name} failed to start: {exception.Message}{kept}", exception);
     }
 }

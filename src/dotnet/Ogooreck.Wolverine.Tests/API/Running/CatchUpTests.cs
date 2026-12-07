@@ -281,10 +281,10 @@ public class CatchUpTests(AppApi api, BareApp app)
         await using var spec = app.With(setup => setup
             .Clock(clock)
             .Deadline(TimeSpan.FromSeconds(1))
-            .CatchUp(_ =>
+            .CatchUp(ct =>
             {
                 clock.Advance(TimeSpan.FromSeconds(1));
-                return Task.Delay(Timeout.Infinite, TestContext.Current.CancellationToken);
+                return Task.Delay(Timeout.Infinite, ct);
             }));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
