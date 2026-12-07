@@ -176,8 +176,6 @@ app.MapGet("/carts/{id}/page", (string id) =>
         ? Results.Content($"<html><body><h1>Cart {id}</h1></body></html>", "text/html")
         : Results.NotFound());
 
-app.MapGet("/carts/{id}/summary", (string id) => Results.Redirect($"/carts/{id}"));
-
 app.MapPost("/carts/{id}/checkout", (string id, TimeProvider time, HttpRequest request, HttpResponse response) =>
 {
     if (!carts.TryGetValue(id, out var cart))

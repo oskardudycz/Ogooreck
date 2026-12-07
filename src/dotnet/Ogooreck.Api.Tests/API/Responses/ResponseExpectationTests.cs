@@ -391,10 +391,13 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
             .Then([ExpectResponse(OK, HtmlContaining(ctx => [$"Cart {ctx.CreatedId()}"]))], TestContext.Current.CancellationToken);
 
     [Fact]
-    public Task ViewingTheSummaryOfACreatedCart_RedirectsToItsServerGeneratedId() =>
-        api.Given(CreateCart())
-            .When(Get(ctx => $"/carts/{ctx.CreatedId()}/summary"))
-            .Then([ExpectResponse(Found, ctx => [RedirectsTo($"/carts/{ctx.CreatedId()}")])], TestContext.Current.CancellationToken);
+    public Task ViewingTheOrderOfACheckedOutCreatedCart_RedirectsToTheOrderOfItsServerGeneratedId() =>
+        api.Given(
+                CreateCart(),
+                Post(ctx => $"/carts/{ctx.CreatedId()}/products", new { product = "socks" }),
+                Post(ctx => $"/carts/{ctx.CreatedId()}/checkout"))
+            .When(Get(ctx => $"/carts/{ctx.CreatedId()}/order"))
+            .Then([ExpectResponse(SeeOther, ctx => [RedirectsTo($"/orders/{ctx.CreatedId()}")])], TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task ExpectingAnotherStatusWithChecksBuiltFromTheSteps_FailsOnTheStatusBeforeBuildingThem()

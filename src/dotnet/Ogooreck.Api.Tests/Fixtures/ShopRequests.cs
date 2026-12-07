@@ -46,9 +46,6 @@ public static class ShopRequests
 
     #endregion
 
-    public static TestStep GetCartSummary(Guid cartId) =>
-        Request(client => client.GetAsync($"/carts/{cartId}/summary", TestContext.Current.CancellationToken));
-
     public static TestStep CheckOut(Guid cartId, string correlationId) =>
         Request(client =>
         {
