@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using Confluent.Kafka;
 using Ogooreck.API;
 
@@ -7,15 +9,27 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
 {
     private readonly CancellationTokenSource stopping = new();
     private readonly Lock gate = new();
+    private readonly ConcurrentQueue<ActivityEvent> happened = new();
     private Task? started;
     private Task consuming = Task.CompletedTask;
 
     public Recorded<KafkaMessage<string, string>> Published { get; } = new();
 
-    public Task Start(CatchUpContext context, TimeSpan requestTimeout)
+    public async Task Start(CatchUpContext context, TimeSpan requestTimeout)
     {
+        using var waiting = KafkaTracing.Source.StartActivity("Kafka wait for the consumer's partitions")!;
+        Task consumer;
         lock (gate)
-            return (started ??= StartConsumer(requestTimeout)).WaitAsync(context.Token);
+            consumer = started ??= StartConsumer(requestTimeout);
+        try
+        {
+            await consumer.WaitAsync(context.Token);
+        }
+        finally
+        {
+            foreach (var recorded in happened.Where(recorded => recorded.Timestamp >= waiting.StartTimeUtc))
+                waiting.AddEvent(recorded);
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -34,8 +48,10 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
             GroupId = $"ogooreck-{Guid.NewGuid()}",
             EnableAutoCommit = false
         })
+            .SetErrorHandler((_, error) => Happened($"Kafka error: {error.Reason}"))
             .SetPartitionsAssignedHandler((assigning, partitions) =>
             {
+                Happened($"assigned partitions: {string.Join(", ", partitions.OrderBy(partition => partition.Topic).ThenBy(partition => partition.Partition.Value).Select(partition => $"{partition.Topic} [{partition.Partition.Value}]"))}");
                 var ends = partitions.Select(partition =>
                     new TopicPartitionOffset(partition, assigning.QueryWatermarkOffsets(partition, requestTimeout).High)).ToList();
                 assigned.TrySetResult();
@@ -47,16 +63,26 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
         await assigned.Task;
     }
 
+    private void Happened(string name) => happened.Enqueue(new ActivityEvent(name));
+
     private void Consume(IConsumer<string, string> consumer)
     {
         using (consumer)
         {
+            Happened("the consumer started polling");
             try
             {
                 while (true)
                 {
-                    var result = consumer.Consume(stopping.Token);
-                    Published.Add(new KafkaMessage<string, string>(result.Topic, result.Message));
+                    try
+                    {
+                        var result = consumer.Consume(stopping.Token);
+                        Published.Add(new KafkaMessage<string, string>(result.Topic, result.Message));
+                    }
+                    catch (ConsumeException exception)
+                    {
+                        Happened($"Kafka error: {exception.Error.Reason}");
+                    }
                 }
             }
             catch (OperationCanceledException)

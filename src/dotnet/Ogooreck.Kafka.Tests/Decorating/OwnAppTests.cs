@@ -29,6 +29,19 @@ public class OwnAppTests(KafkaBroker broker)
     }
 
     [Fact]
+    public async Task StartingTheAppBeforeItsTopicExists_StartsItOnceTheTopicIsCreated()
+    {
+        var topic = $"shop-events-{Guid.NewGuid()}";
+        await using var shop = new KafkaApi(broker, AppSettings.Own(topic), Messaging.Kafka);
+
+        var then = shop.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
+        await Task.Delay(TimeSpan.FromSeconds(1), ct);
+        await broker.NewTopic(topic);
+
+        await then;
+    }
+
+    [Fact]
     public async Task DecoratingAnAppThatOnlyProduces_StartsIt()
     {
         await using var shop = new KafkaApi(broker, AppSettings.WithoutShipping(),
