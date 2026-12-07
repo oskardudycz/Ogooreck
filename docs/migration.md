@@ -165,7 +165,7 @@ public async Task CheckingATypedBody_UsesTheAppsStringEnums()
     var cartId = Guid.NewGuid();
 
     await api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
-        .When(GetOrder(cartId))
+        .When(Get($"/orders/{cartId}"))
         .Then([
             ExpectResponse(OK, Body<Order>(order =>
             {
@@ -180,7 +180,7 @@ public async Task CheckingATypedBody_UsesTheAppsStringEnums()
 
 `Location(path)` checks an exact value. For a server-generated location or a prefix check, use a predicate such as `Location(location => location.StartsWith("/orders/", StringComparison.Ordinal))`. `ETag(WeakETag(version))` checks the complete weak ETag value.
 
-The client no longer follows redirects or keeps cookies. Check the redirect itself with `ExpectResponse(Found, RedirectsTo(path))`, then test the destination separately if needed. Send authentication headers explicitly when the endpoint requires them, and the cookies that earlier responses set with `SendCookies = true`.
+The client no longer follows redirects, and sends cookies only when a step asks for them. Check the redirect itself with `ExpectResponse(Found, RedirectsTo(path))`, then test the destination separately if needed. Send authentication headers explicitly when the endpoint requires them. To send the cookies that earlier responses set, pass `new RequestOptions { SendCookies = true }` to the step, as in [Cookies](api-testing.md#check-the-response).
 
 ## Let the app finish each step
 

@@ -21,7 +21,7 @@ public Task CheckingOut_PublishesAndHandlesOrderPlaced() =>
                     Span("handle OrderPlaced"))))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L127-L139' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiTrace' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L150-L162' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiTrace' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `ExpectMetric` checks how much a counter grew since the Given steps ended:
@@ -43,7 +43,7 @@ public Task CheckingOut_CountsAWebOrder() =>
                 increase: 1)
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L141-L157' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiMetric' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L164-L180' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiMetric' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 With the app in the test process, the When step waits until no span of the test's steps is still open, then each expectation checks once. A span that never ends fails the step at the deadline, naming the span, for example `spans of the When action: 1 open: handle OrderPlaced.`

@@ -100,27 +100,50 @@ public class CartsApiTests(ApiSpecification<Program> api)
     [Fact]
     public Task ViewingACartSummary_RedirectsToTheCart() =>
         api.Given(AddProduct(cartId, "socks"))
-            .When(GetCartSummary(cartId))
+            .When(Get($"/carts/{cartId}/summary"))
             .Then([ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))], ct);
 
     [Fact]
     public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
         api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
-            .When(GetOrderPage(cartId))
+            .When(Get($"/orders/{cartId}/page"))
             .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
 
     #endregion
 
-    #region ApiSendCookies
+    #region ApiCookies
 
     [Fact]
-    public Task OpeningTheRememberedCart_RedirectsToIt() =>
-        api.Given(AddProduct(cartId, "socks"), RememberCart(cartId))
-            .When(Get("/carts/remembered",
-                new() { SendCookies = true }))
+    public Task OpeningACart_KeepsItInACookie() =>
+        api.Given()
+            .When(Post("/carts"))
             .Then([
-                ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))
+                ExpectResponse(Created,
+                    SetsCookie("cart", "Max-Age=2592000", "HttpOnly"))
             ], ct);
+
+    [Fact]
+    public Task ReturningToTheShop_ShowsTheCartFromTheCookie() =>
+        api.Given(
+                Post("/carts"),
+                Post(ctx => $"/carts/{ctx.CreatedId()}/products",
+                    new { product = "socks" }))
+            .When(Get("/cart", new RequestOptions { SendCookies = true }))
+            .Then([
+                ExpectResponse(OK, Body(new { products = new[] { "socks" } }))
+            ], ct);
+
+    #endregion
+
+    #region ApiEarlierResponses
+
+    [Fact]
+    public Task OpeningTheLocationOfThePlacedOrder_ShowsTheOrder() =>
+        api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
+            .When(Get(ctx => ctx
+                .ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/checkout")
+                .Single().Headers.Location!.OriginalString))
+            .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);
 
     #endregion
 

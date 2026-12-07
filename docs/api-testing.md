@@ -195,7 +195,7 @@ public Task CheckingOutWithAnOutdatedVersion_IsRejected() =>
 <sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L44-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiIfMatch' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Ogooreck doesn't follow redirects and sends no cookies on its own, so the test sees what the app answered:
+Ogooreck doesn't follow redirects, so the test sees what the app answered:
 
 <!-- snippet: ApiRedirectsAndHtml -->
 <a id='snippet-ApiRedirectsAndHtml'></a>
@@ -203,36 +203,47 @@ Ogooreck doesn't follow redirects and sends no cookies on its own, so the test s
 [Fact]
 public Task ViewingACartSummary_RedirectsToTheCart() =>
     api.Given(AddProduct(cartId, "socks"))
-        .When(GetCartSummary(cartId))
+        .When(Get($"/carts/{cartId}/summary"))
         .Then([ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))], ct);
 
 [Fact]
 public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
     api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
-        .When(GetOrderPage(cartId))
+        .When(Get($"/orders/{cartId}/page"))
         .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
 ```
 <sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L98-L112' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A step that acts as the visitor's browser sends the cookies that earlier responses set, with `SendCookies = true`:
+The sample shop keeps a guest's cart in a cookie: opening a cart sets it, and `GET /cart` shows the cart named in it. The first test checks the cookie that opening a cart sets. The second tests that a returning guest sees their cart, so its `GET /cart` sends the cookie back with `SendCookies = true`:
 
-<!-- snippet: ApiSendCookies -->
-<a id='snippet-ApiSendCookies'></a>
+<!-- snippet: ApiCookies -->
+<a id='snippet-ApiCookies'></a>
 ```cs
 [Fact]
-public Task OpeningTheRememberedCart_RedirectsToIt() =>
-    api.Given(AddProduct(cartId, "socks"), RememberCart(cartId))
-        .When(Get("/carts/remembered",
-            new() { SendCookies = true }))
+public Task OpeningACart_KeepsItInACookie() =>
+    api.Given()
+        .When(Post("/carts"))
         .Then([
-            ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))
+            ExpectResponse(Created,
+                SetsCookie("cart", "Max-Age=2592000", "HttpOnly"))
+        ], ct);
+
+[Fact]
+public Task ReturningToTheShop_ShowsTheCartFromTheCookie() =>
+    api.Given(
+            Post("/carts"),
+            Post(ctx => $"/carts/{ctx.CreatedId()}/products",
+                new { product = "socks" }))
+        .When(Get("/cart", new RequestOptions { SendCookies = true }))
+        .Then([
+            ExpectResponse(OK, Body(new { products = new[] { "socks" } }))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L114-L125' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiSendCookies' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L114-L136' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCookies' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`ctx.Cookies` holds those cookies as a browser keeps them, in .NET's `CookieCollection`: a cookie is kept per name, domain and path, the last `Set-Cookie` of one wins, a deleted or expired cookie is gone, a cookie for another site's domain is left out, and a step sends only the cookies whose domain and path match its URL. Expiry follows the specification's clock, so moving a fake clock past a cookie's `Max-Age` expires it. Each step turns sending on for itself, so the steps of one scenario can also act as two browsers.
+Ogooreck keeps the cookies that the responses of a scenario set, and sends them with each request that has `SendCookies = true`; a request without it sends none. `RequestOptions` sets what a request sends besides its path and body: its query, its headers, and with `SendCookies`, the cookies. Ogooreck sends a cookie only to the paths and domains it allows, as a browser does, and drops it after its `Max-Age` on the scenario's clock, so a test can move a fake clock 30 days ahead and see `GET /cart` return 404. To use a cookie's value in a step or a check, read `ctx.Cookies`.
 
 `Body(expected)` serializes the expected fields with the app's response JSON settings: MVC's output formatter settings when registered, otherwise the minimal API settings. That includes string enums, naming policies and custom converters. Field names are compared using the inherited `PropertyNameCaseInsensitive` setting, including inside nested objects and arrays. `api.With(spec => spec.Json(options))` overrides these settings for that specification.
 
@@ -247,7 +258,7 @@ public async Task CheckingATypedBody_UsesTheAppsStringEnums()
     var cartId = Guid.NewGuid();
 
     await api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
-        .When(GetOrder(cartId))
+        .When(Get($"/orders/{cartId}"))
         .Then([
             ExpectResponse(OK, Body<Order>(order =>
             {
@@ -301,7 +312,25 @@ public Task ReadingACreatedCartByItsId_ShowsItOpen() =>
 
 `ctx.Responses` holds all earlier responses, for anything else a step needs from them.
 
-`ctx.LastResponse` is the latest of them, for example to follow a redirect. `ctx.Steps` lists every earlier step with each request it sent and its response, including each attempt of `Eventually`, and the messages and events the step caused. `ctx.ResponsesOf(method, path)` finds the responses to one request by its method and path, in the order their responses arrived, so `ctx.ResponsesOf(HttpMethod.Post, "/login").First()` reads the first login without counting steps; `Last()`, `Single()` and an index work too, and each fails with a message that lists the requests the steps sent. A response check reads the same context through `ExpectResponse(status, ctx => [...])`, which builds the checks once the status matches: `ExpectResponse(Found, ctx => [RedirectsTo($"/carts/{ctx.CreatedId()}")])`.
+To use one of them, find it by its request. Here the Given step checks out the cart, and the When step opens the order at the `Location` the checkout answered with:
+
+<!-- snippet: ApiEarlierResponses -->
+<a id='snippet-ApiEarlierResponses'></a>
+```cs
+[Fact]
+public Task OpeningTheLocationOfThePlacedOrder_ShowsTheOrder() =>
+    api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
+        .When(Get(ctx => ctx
+            .ResponsesOf(HttpMethod.Post, $"/carts/{cartId}/checkout")
+            .Single().Headers.Location!.OriginalString))
+        .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L138-L148' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiEarlierResponses' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`ctx.ResponsesOf(method, path)` returns the responses to that request in the order they arrived, and `Single()`, `First()`, `Last()` or an index picks one. When no response matches, the step fails and lists the requests the steps sent. `ctx.LastResponse` is the latest response of any request. `ctx.Steps` lists every earlier step with its requests and responses, including each attempt of `Eventually`, and the messages it published and the events it appended.
+
+A check reads the same context through `ExpectResponse(status, ctx => [...])`, which builds its checks once the status matches. `ExpectResponse(Found, ctx => [RedirectsTo($"/carts/{ctx.CreatedId()}")])` checks a redirect to a cart the server created.
 
 ## Set up the state with events, messages and time
 

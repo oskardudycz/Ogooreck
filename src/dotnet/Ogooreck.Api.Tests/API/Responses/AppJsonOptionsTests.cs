@@ -28,7 +28,7 @@ public class AppJsonOptionsTests(ApiSpecification<Program> api): IClassFixture<A
         var cartId = Guid.NewGuid();
 
         await api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
-            .When(GetOrder(cartId))
+            .When(Get($"/orders/{cartId}"))
             .Then([
                 ExpectResponse(OK, Body<Order>(order =>
                 {

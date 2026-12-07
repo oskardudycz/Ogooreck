@@ -2,25 +2,26 @@ using Microsoft.Extensions.Time.Testing;
 using Ogooreck.API;
 using Xunit;
 using static System.Net.HttpStatusCode;
-using static Ogooreck.Api.Tests.Fixtures.ShopRequests;
 using static Ogooreck.API.ApiSpecification;
 
 namespace Ogooreck.Api.Tests.API.Steps;
 
 public class CookieTests(ApiSpecification<Program> api): IClassFixture<ApiSpecification<Program>>
 {
-    private readonly Guid cartId = Guid.NewGuid();
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
     public Task RequestingWithoutSendingCookies_SendsNone() =>
-        api.Given(AddProduct(cartId, "socks"), RememberCart(cartId))
-            .When(Get("/carts/remembered"))
+        api.Given(Post("/carts"))
+            .When(Get("/cart"))
             .Then([ExpectResponse(NotFound)], ct);
 
     [Fact]
     public Task SendingCookiesAfterTheCookieWasDeleted_SendsNone() =>
-        api.Given(AddProduct(cartId, "socks"), RememberCart(cartId), ForgetTheRememberedCart())
+        api.Given(
+                Post("/carts"),
+                Post(ctx => $"/carts/{ctx.CreatedId()}/products", new { product = "socks" }),
+                Post(ctx => $"/carts/{ctx.CreatedId()}/checkout"))
             .When(Get("/headers", new() { SendCookies = true }))
             .Then([ExpectResponse(OK, Body<Dictionary<string, string>>(headers => Assert.DoesNotContain("Cookie", headers.Keys)))], ct);
 
@@ -31,48 +32,47 @@ public class CookieTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
         await using var spec = api.With(setup => setup.Clock(clock));
 
         await spec.Given(
-                AddProduct(cartId, "socks"),
-                RememberCart(cartId),
+                Post("/carts"),
                 Action(_ =>
                 {
                     clock.Advance(TimeSpan.FromDays(31));
                     return Task.CompletedTask;
                 }))
-            .When(Get("/carts/remembered", new() { SendCookies = true }))
+            .When(Get("/cart", new() { SendCookies = true }))
             .Then([ExpectResponse(NotFound)], ct);
     }
 
     [Fact]
-    public async Task SendingCookiesAfterTwoResponsesSetTheSameCookie_SendsTheLastOne()
-    {
-        var visitedCartId = Guid.NewGuid();
-
-        await api.Given(AddProduct(cartId, "socks"), AddProduct(visitedCartId, "shoes"), RememberCart(cartId), RememberCartForTheVisit(visitedCartId))
-            .When(Get("/carts/remembered", new() { SendCookies = true }))
-            .Then([ExpectResponse(Found, RedirectsTo($"/carts/{visitedCartId}"))], ct);
-    }
+    public Task SendingCookiesAfterTwoResponsesSetTheSameCookie_SendsTheLastOne() =>
+        api.Given(Post("/carts"), Post("/carts"))
+            .When(Get("/cart", new() { SendCookies = true }))
+            .Then([
+                ExpectResponse(OK, ctx => [
+                    Body(new { id = ctx.ResponsesOf(HttpMethod.Post, "/carts").Last().Headers.Location!.OriginalString["/carts/".Length..] })
+                ])
+            ], ct);
 
     [Fact]
     public Task SendingCookiesToAPageInsideTheCookiePath_SendsTheCookie() =>
-        api.Given(AddProduct(cartId, "socks"), RememberCartOnCartPages(cartId))
-            .When(Get("/carts/remembered", new() { SendCookies = true }))
-            .Then([ExpectResponse(Found, RedirectsTo($"/carts/{cartId}"))], ct);
+        api.Given(Post("/cookies", new[] { "cart=1; path=/headers" }))
+            .When(Get("/headers", new() { SendCookies = true }))
+            .Then([ExpectResponse(OK, Body<Dictionary<string, string>>(headers => Assert.Equal("cart=1", headers["Cookie"])))], ct);
 
     [Fact]
     public Task SendingCookiesToAPageOutsideTheCookiePath_SendsNone() =>
-        api.Given(AddProduct(cartId, "socks"), RememberCartOnCartPages(cartId))
+        api.Given(Post("/cookies", new[] { "cart=1; path=/carts" }))
             .When(Get("/headers", new() { SendCookies = true }))
             .Then([ExpectResponse(OK, Body<Dictionary<string, string>>(headers => Assert.DoesNotContain("Cookie", headers.Keys)))], ct);
 
     [Fact]
     public Task SendingCookiesAfterTheAppSetACookieForAnotherSite_SendsOnlyItsOwn() =>
-        api.Given(AddProduct(cartId, "socks"), RememberCartWithThePartnerSite(cartId))
+        api.Given(Post("/cookies", new[] { "cart=1; path=/", "partner-cart=1; domain=partner.example; path=/" }))
             .When(Get("/headers", new() { SendCookies = true }))
-            .Then([ExpectResponse(OK, Body<Dictionary<string, string>>(headers => Assert.Equal($"cart={cartId}", headers["Cookie"])))], ct);
+            .Then([ExpectResponse(OK, Body<Dictionary<string, string>>(headers => Assert.Equal("cart=1", headers["Cookie"])))], ct);
 
     [Fact]
     public Task ReadingCookies_GivesTheValuesTheEarlierResponsesSet() =>
-        api.Given(AddProduct(cartId, "socks"), RememberCart(cartId))
+        api.Given(Post("/carts"))
             .When(Get(ctx => $"/carts/{ctx.Cookies["cart"]!.Value}"))
-            .Then([ExpectResponse(OK, Body(new { products = new[] { "socks" } }))], ct);
+            .Then([ExpectResponse(OK, Body(ctx => new { id = ctx.CreatedId() }))], ct);
 }

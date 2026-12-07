@@ -41,7 +41,7 @@ public sealed class RequestOptions
     /// </summary>
     /// <example>
     /// <code>
-    /// Get("/carts/remembered", new() { SendCookies = true })
+    /// Get("/cart", new() { SendCookies = true })
     /// </code>
     /// </example>
     public bool SendCookies { get; init; }

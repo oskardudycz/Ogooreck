@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
+using Microsoft.AspNetCore.Mvc;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 
@@ -90,6 +91,12 @@ app.MapGet("/traceparent", (HttpRequest request) => request.Headers["traceparent
 app.MapGet("/headers", (HttpRequest request) =>
     request.Headers.ToDictionary(header => header.Key, header => header.Value.ToString()));
 
+app.MapPost("/cookies", ([FromBody] string[] setCookies, HttpResponse response) =>
+{
+    response.Headers.SetCookie = setCookies;
+    return Results.NoContent();
+});
+
 app.MapGet("/slow", async (CancellationToken ct) =>
 {
     await Task.Delay(Timeout.Infinite, ct);
@@ -118,12 +125,18 @@ app.MapMethods("/requests/{**rest}", ["GET", "HEAD", "POST", "PUT", "PATCH", "DE
 
 app.MapPost("/drafts", () => Results.Json(new { draft = true }, statusCode: StatusCodes.Status201Created));
 
-app.MapPost("/carts", () =>
+app.MapPost("/carts", (HttpResponse response) =>
 {
     var id = Guid.NewGuid();
     carts[id.ToString()] = Cart.Empty(id.ToString());
+    response.Cookies.Append("cart", id.ToString(), new CookieOptions { Path = "/", HttpOnly = true, MaxAge = TimeSpan.FromDays(30) });
     return Results.Created($"/carts/{id}", new CartCreated(id));
 });
+
+app.MapGet("/cart", (HttpRequest request) =>
+    request.Cookies.TryGetValue("cart", out var id) && carts.TryGetValue(id, out var cart)
+        ? Results.Ok(cart)
+        : Results.NotFound(cartNotFound));
 
 app.MapPost("/carts/{id}/products", (string id, AddProductRequest request) =>
 {
@@ -163,55 +176,9 @@ app.MapGet("/carts/{id}/page", (string id) =>
         ? Results.Content($"<html><body><h1>Cart {id}</h1></body></html>", "text/html")
         : Results.NotFound());
 
-app.MapPost("/carts/{id}/remember", (string id, HttpResponse response) =>
-{
-    if (!carts.ContainsKey(id))
-        return Results.NotFound(cartNotFound);
-
-    response.Cookies.Append("cart", id, new CookieOptions { Path = "/", HttpOnly = true, MaxAge = TimeSpan.FromDays(30) });
-    return Results.NoContent();
-});
-
-app.MapPost("/carts/{id}/remember-for-visit", (string id, HttpResponse response) =>
-{
-    if (!carts.ContainsKey(id))
-        return Results.NotFound(cartNotFound);
-
-    response.Cookies.Append("cart", id, new CookieOptions { Path = "/", HttpOnly = true });
-    return Results.NoContent();
-});
-
-app.MapPost("/carts/{id}/remember-on-cart-pages", (string id, HttpResponse response) =>
-{
-    if (!carts.ContainsKey(id))
-        return Results.NotFound(cartNotFound);
-
-    response.Cookies.Append("cart", id, new CookieOptions { Path = "/carts", HttpOnly = true });
-    return Results.NoContent();
-});
-
-app.MapPost("/carts/{id}/remember-with-partner", (string id, HttpResponse response) =>
-{
-    if (!carts.ContainsKey(id))
-        return Results.NotFound(cartNotFound);
-
-    response.Cookies.Append("cart", id, new CookieOptions { Path = "/", HttpOnly = true });
-    response.Cookies.Append("partner-cart", id, new CookieOptions { Domain = "partner.example", Path = "/", HttpOnly = true });
-    return Results.NoContent();
-});
-
-app.MapGet("/carts/remembered", (HttpRequest request) =>
-    request.Cookies.TryGetValue("cart", out var id) ? Results.Redirect($"/carts/{id}") : Results.NotFound());
-
-app.MapDelete("/carts/remembered", (HttpResponse response) =>
-{
-    response.Cookies.Delete("cart");
-    return Results.NoContent();
-});
-
 app.MapGet("/carts/{id}/summary", (string id) => Results.Redirect($"/carts/{id}"));
 
-app.MapPost("/carts/{id}/checkout", (string id, TimeProvider time, HttpRequest request) =>
+app.MapPost("/carts/{id}/checkout", (string id, TimeProvider time, HttpRequest request, HttpResponse response) =>
 {
     if (!carts.TryGetValue(id, out var cart))
         return Results.NotFound(cartNotFound);
@@ -233,6 +200,7 @@ app.MapPost("/carts/{id}/checkout", (string id, TimeProvider time, HttpRequest r
         .SetTag("messaging.message.correlation_id", correlationId);
     ordersPlaced.Add(1, new KeyValuePair<string, object?>("channel", "web"), new KeyValuePair<string, object?>("cart.id", id));
     PublishOrderPlaced(id, correlationId);
+    response.Cookies.Delete("cart");
 
     return Results.Created($"/orders/{order.Id}", order);
 });
