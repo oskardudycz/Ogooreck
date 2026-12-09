@@ -28,9 +28,17 @@ public sealed class OutsideConsumer: IAsyncDisposable
     public static async Task<OutsideConsumer> Joined(KafkaBroker broker, string topic, string groupId, string clientId,
         CancellationToken ct)
     {
+        await KnownToTheBroker(broker, topic, ct);
         var outside = new OutsideConsumer(broker, topic, groupId, clientId);
-        await outside.assigned.Task.WaitAsync(ct);
+        await await Task.WhenAny(outside.assigned.Task, outside.polling).WaitAsync(ct);
         return outside;
+    }
+
+    private static async Task KnownToTheBroker(KafkaBroker broker, string topic, CancellationToken ct)
+    {
+        using var producer = new ProducerBuilder<string, string>(new ProducerConfig { BootstrapServers = broker.BootstrapServers })
+            .Build();
+        await producer.ProduceAsync(topic, new Message<string, string> { Key = topic, Value = "" }, ct);
     }
 
     private void Poll()
