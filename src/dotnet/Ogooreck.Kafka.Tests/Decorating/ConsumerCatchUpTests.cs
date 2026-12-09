@@ -80,6 +80,50 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
+    public async Task AConsumerTheAppClosesAfterTheFirstStep_IsNoLongerWaitedFor()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        var services = new AppServicesPlugin();
+        await using var shop = new KafkaApi(broker, app,
+            new ExtraConsumerPlugin(broker, $"audit-{Guid.NewGuid()}"), Messaging.Kafka, services);
+        await shop.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
+        var audit = services.Services.GetServices<IConsumer<string, string>>().First();
+        await ConsumeUntilJoined(audit, app.Topic);
+
+        audit.Close();
+
+        await shop.Given()
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task AConsumerTheAppClosesAndDisposesAfterTheFirstStep_IsNoLongerWaitedFor()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        var services = new AppServicesPlugin();
+        await using var shop = new KafkaApi(broker, app,
+            new ExtraConsumerPlugin(broker, $"audit-{Guid.NewGuid()}"), Messaging.Kafka, services);
+        await shop.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
+        var audit = services.Services.GetServices<IConsumer<string, string>>().First();
+        await ConsumeUntilJoined(audit, app.Topic);
+
+        audit.Close();
+        audit.Dispose();
+
+        await shop.Given()
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+    }
+
+    private async Task ConsumeUntilJoined(IConsumer<string, string> consumer, string topic)
+    {
+        consumer.Subscribe(topic);
+        while (consumer.Assignment.Count == 0)
+            await Task.Run(() => consumer.Consume(TimeSpan.FromMilliseconds(100)), ct);
+    }
+
+    [Fact]
     public async Task RecordReadAgainAndAgain_FailsTheStepOnItsFourthRead()
     {
         var app = AppSettings.Own(await broker.NewTopic());
