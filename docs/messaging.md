@@ -412,6 +412,20 @@ Each step gets a new W3C trace context. Ogooreck sends it as the `traceparent` h
 
 Ogooreck counts a message or an event as the When step's when it carries the When step's trace id. That's why the messages of Given steps, of other tests on the same broker, and late arrivals from earlier tests stay out of `ExpectPublished` and `ExpectAppended`, and why tests can share a broker and a database in parallel. When `ExpectPublished` misses a message the app did publish, check that the message carries the `traceparent` header.
 
+Some work has no request behind it, such as a payment timeout that a timer fires. An app often continues the trace of the stream's last event for it: it starts the handler's span under that event's stored `traceparent`, so the events and messages the handler writes carry the trace of the step that wrote that event, not of the step that fired the timer. To have them count for the step that triggered the work, add a span link to the current activity when you start that span. Inside an Ogooreck step, the current activity is the step's:
+
+<!-- snippet: ContinuingAnEarlierTrace -->
+<a id='snippet-ContinuingAnEarlierTrace'></a>
+```cs
+var lastEvent = ActivityContext.Parse(traceparent, null);
+using var span = Handlers.StartActivity(name, ActivityKind.Internal,
+    lastEvent, links: [new ActivityLink(Activity.Current!.Context)]);
+```
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/API/Telemetry/TestSpans.cs#L36-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-ContinuingAnEarlierTrace' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Ogooreck then counts for a step also the events and messages written under a span that links to the step's trace, or under a span below it, and `ExpectTrace` finds those spans. The rest of the earlier trace, such as the Given step's own events, still doesn't count. Ogooreck reads the links from the spans it records, in process or over OTLP, so an event counts once its span has arrived. `ExpectPublished` and `ExpectAppended` check again when new spans arrive: in process while a span of the test, or one linked to it, is open, and with an `OtlpReceiver` or your own telemetry source until the deadline, so there a failing check on a recorder with a catch-up fails at the deadline, not at once.
+
 ## An app with no idle signal
 
 Some apps give no way to know they're done, such as a read model that a scheduled job updates. For those, wrap the When request in `Eventually(...)`: Ogooreck sends it again while its response expectations fail, until they pass or the deadline passes.

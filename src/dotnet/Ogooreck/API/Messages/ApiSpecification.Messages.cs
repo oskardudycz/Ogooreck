@@ -8,8 +8,10 @@ public partial class ApiSpecification
 {
     /// <summary>
     /// Checks the messages the When step published, on the specification's recorder of published messages: the one a plugin such as <c>KafkaPlugin</c> or <c>WolverinePlugin</c> registers, or one added with <c>Recording(...)</c>.
-    /// Only messages that carry the When step's trace id count. On a recorder with a catch-up function it checks that <paramref name="expected"/> is exactly what was published, in order, compared on all fields.
-    /// On a recorder without one it passes as soon as <paramref name="expected"/> appears as an in-order subsequence of the published messages, and fails at the deadline.
+    /// Only messages that carry the When step's trace id count, and messages written under a span that links to the When step's trace, or under a span below it,
+    /// as an app's handler does when it continues the trace of an earlier step. On a recorder with a catch-up function it checks that <paramref name="expected"/> is exactly what was published, in order, compared on all fields.
+    /// It checks again when new spans arrive, while a span of the test is open in process, and until the deadline with an <c>OtlpReceiver</c> or your own telemetry source.
+    /// On a recorder without one it passes as soon as <paramref name="expected"/> appears as an in-order subsequence of the published messages, checking again when new messages or spans arrive, and fails at the deadline.
     /// With more than one recorder of published messages it fails at once, saying to name one with <see cref="ExpectPublishedIn"/>.
     /// </summary>
     /// <example>
@@ -96,17 +98,28 @@ public partial class ApiSpecification
             var recording = RecordingFor(recorder?.Recorded, wording, call, ExpectInForm, outcome);
             if (!recording.HasCatchUp)
             {
-                await Waiting.Until(outcome, call, () => recording.Next,
+                await Waiting.Until(outcome, call, () => Task.WhenAny(recording.Next, outcome.Telemetry.SpansArrived),
                     _ => Task.FromResult(SubsequenceMismatch(wording, recording.MessagesOf(outcome), expected, outcome)),
                     found => $"{outcome.When}: {call}: {found}");
                 return;
             }
 
-            var published = recording.MessagesOf(outcome);
-            var difference = DifferenceOf(wording, published, expected);
+            IReadOnlyList<object> published = [];
+            string? difference = null;
+            await Waiting.Until(outcome, call, () => outcome.Telemetry.SpansArrived,
+                _ =>
+                {
+                    var spansMayStillArrive = outcome.Telemetry.SpansMayStillArrive;
+                    published = recording.MessagesOf(outcome);
+                    difference = DifferenceOf(wording, published, expected);
+                    return Task.FromResult(spansMayStillArrive ? difference : null);
+                },
+                _ => Failure());
             if (difference is not null)
-                throw new AssertionException(
-                    $"{outcome.When}: {call}: {difference}{Environment.NewLine}{Transcript("Expected", expected, outcome)}{Transcript($"{wording.Title} by the When step", published, outcome)}");
+                throw new AssertionException(Failure());
+
+            string Failure() =>
+                $"{outcome.When}: {call}: {difference}{Environment.NewLine}{Transcript("Expected", expected, outcome)}{Transcript($"{wording.Title} by the When step", published, outcome)}";
         };
 
     private static Func<Outcome, Task> ExpectNoMessages(MessageWording wording, (object Recorded, string Name)? recorder) =>

@@ -11,7 +11,8 @@ public partial class ApiSpecification
 
     /// <summary>
     /// Checks what the app did inside: the test's finished spans contain the expected tree, and the failure lists those spans.
-    /// The test's spans are those whose trace id belongs to a Given step or an attempt of the When step, so spans of parallel tests don't count.
+    /// The test's spans are those whose trace id belongs to a Given step or an attempt of the When step, so spans of parallel tests don't count,
+    /// and the spans that continue another trace with a link to one of those steps, with the spans below them.
     /// A child expected span may be anywhere below its parent in the same trace. For an app in process, the When step waits until no span of the test's steps is open,
     /// and the tree is checked once; a span that never ends fails the step at the deadline, naming it. Over OTLP or with your own source, it waits until the tree arrives,
     /// and fails at the deadline.

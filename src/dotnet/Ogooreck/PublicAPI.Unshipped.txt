@@ -24,3 +24,5 @@ static Ogooreck.API.ApiSpecification.SetsCookie(string! name, params string![]! 
 Ogooreck.API.CallOrder.CallOrder(System.Func<object?[]!, string?>! traceparentOf) -> void
 Ogooreck.API.CatchUpContext.Failed(string! consumer, System.Exception! error) -> void
 static Ogooreck.API.ApiSpecification.ExpectConsumerFailure() -> Ogooreck.API.Expectation!
+Ogooreck.API.RecordedSpan.LinkedTraceIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Ogooreck.API.RecordedSpan.LinkedTraceIds.init -> void

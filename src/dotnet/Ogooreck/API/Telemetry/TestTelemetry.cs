@@ -20,6 +20,17 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
 
     public bool Traces(string traceId) => traceIds.ContainsKey(traceId);
 
+    public bool SpansMayStillArrive =>
+        settings.Telemetry is InProcessTelemetry source ? OpenSpans(source).Any() : !IsOff;
+
+    public IEnumerable<string> OpenSpans(InProcessTelemetry source) =>
+        source.Open()
+            .Where(span => Traces(span.TraceId) || span.LinkedTraceIds.Any(Traces))
+            .Select(span => span.Name);
+
+    public HashSet<(string TraceId, string SpanId)> ContinuedSpans(ActivityTraceId traceId) =>
+        Continued(settings.Spans.Items(), traceId.ToHexString());
+
     public IEnumerable<ICatchUp> CatchUpsFor(IReadOnlyList<Expectation> expectations, Func<string> where)
     {
         if (settings.Telemetry is InProcessTelemetry source && expectations.Any(expectation => expectation.WaitsForSpans))
@@ -31,11 +42,31 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
 
     public void Add(ActivityTraceId traceId) => traceIds.TryAdd(traceId.ToHexString(), traceIds.Count);
 
-    public IReadOnlyList<RecordedSpan> Spans() =>
-        settings.Spans.Items()
-            .Where(span => traceIds.ContainsKey(span.TraceId))
-            .OrderBy(span => traceIds[span.TraceId])
+    public IReadOnlyList<RecordedSpan> Spans()
+    {
+        var spans = settings.Spans.Items();
+        var continued = traceIds.Keys.SelectMany(traceId => Continued(spans, traceId)).ToHashSet();
+        return spans
+            .Where(span => traceIds.ContainsKey(span.TraceId) || continued.Contains((span.TraceId, span.SpanId)))
+            .OrderBy(span => traceIds.GetValueOrDefault(span.TraceId, traceIds.Count))
             .ToList();
+    }
+
+    private static HashSet<(string TraceId, string SpanId)> Continued(IReadOnlyList<RecordedSpan> spans, string traceId)
+    {
+        var distinct = spans.DistinctBy(span => (span.TraceId, span.SpanId)).ToList();
+        var children = distinct.ToLookup(span => (span.TraceId, span.ParentSpanId));
+        var pending = new Stack<RecordedSpan>(distinct.Where(span => span.LinkedTraceIds.Contains(traceId)));
+        var continued = new HashSet<(string TraceId, string SpanId)>();
+        while (pending.TryPop(out var span))
+        {
+            continued.Add((span.TraceId, span.SpanId));
+            foreach (var child in children[(span.TraceId, span.SpanId)])
+                pending.Push(child);
+        }
+
+        return continued;
+    }
 
     public async Task TakeBaseline(CancellationToken ct)
     {

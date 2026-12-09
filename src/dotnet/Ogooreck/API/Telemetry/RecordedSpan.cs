@@ -15,4 +15,17 @@ namespace Ogooreck.API;
 /// </code>
 /// </example>
 public sealed record RecordedSpan(string TraceId, string SpanId, string? ParentSpanId, string Name,
-    IReadOnlyDictionary<string, string> Attributes);
+    IReadOnlyDictionary<string, string> Attributes)
+{
+    /// <summary>
+    /// The trace ids that the span's links point to, as 32 lowercase hex characters. An app that continues an earlier trace, such as a timeout handler
+    /// that starts its span under the stored <c>traceparent</c> of a stream's last event, links that span to the step that triggered it. The span, the spans below it,
+    /// and the messages and events they write then count for that step.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// spans.Add(new RecordedSpan(traceId, spanId, null, "handle TimeOutPayment", new Dictionary&lt;string, string&gt;()) { LinkedTraceIds = [whenTraceId] });
+    /// </code>
+    /// </example>
+    public IReadOnlyList<string> LinkedTraceIds { get; init; } = [];
+}

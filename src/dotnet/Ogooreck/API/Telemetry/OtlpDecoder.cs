@@ -52,6 +52,7 @@ internal static class OtlpDecoder
         string traceId = "", spanId = "", name = "";
         string? parentSpanId = null;
         var attributes = new Dictionary<string, string>();
+        var linkedTraceIds = new List<string>();
         var input = new CodedInputStream(message);
         uint tag;
         while ((tag = input.ReadTag()) != 0)
@@ -74,13 +75,17 @@ internal static class OtlpDecoder
                 case 74:
                     AddAttribute(input.ReadBytes().ToByteArray(), attributes);
                     break;
+                case 106:
+                    linkedTraceIds.AddRange(FieldsOf(input.ReadBytes().ToByteArray(), 1)
+                        .Select(linked => Convert.ToHexStringLower(linked)));
+                    break;
                 default:
                     input.SkipLastField();
                     break;
             }
         }
 
-        return new RecordedSpan(traceId, spanId, parentSpanId, name, attributes);
+        return new RecordedSpan(traceId, spanId, parentSpanId, name, attributes) { LinkedTraceIds = linkedTraceIds };
     }
 
     private static void ReadMetric(byte[] message, List<RecordedMeasurement> measurements)

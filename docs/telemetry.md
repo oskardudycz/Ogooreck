@@ -48,7 +48,7 @@ public Task CheckingOut_CountsAWebOrder() =>
 
 With the app in the test process, the When step waits until no span of the test's steps is still open, then each expectation checks once. A span that never ends fails the step at the deadline, naming the span, for example `spans of the When action: 1 open: handle OrderPlaced.`
 
-Spans are tied to a test by their trace id. A measurement has no trace id when it comes from an observable instrument, from a counter recorded outside any request, or over OTLP. Give such metrics a tag unique to the test, as the `cart.id` tag above, or run those tests one at a time. `ExpectCorrelatedTrace()` checks that all spans of a trace carry the same correlation id.
+Spans are tied to a test by their trace id, and so are the spans of work that continues another trace with a link to a step, as [How messages are tied to a test](messaging.md#how-messages-are-tied-to-a-test) shows. A measurement has no trace id when it comes from an observable instrument, from a counter recorded outside any request, or over OTLP. Give such metrics a tag unique to the test, as the `cart.id` tag above, or run those tests one at a time. `ExpectCorrelatedTrace()` checks that all spans of a trace carry the same correlation id.
 
 ## Test an app out of process
 
