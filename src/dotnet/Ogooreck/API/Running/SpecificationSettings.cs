@@ -196,8 +196,6 @@ internal sealed class SpecificationSettings
 
     public Recorded<RecordedMeasurement> Measurements { get; private set; } = new();
 
-    public int RecordedCount => Recordings.Items.Sum(recording => recording.Count);
-
     public void EnsureConfigurable(string call)
     {
         if (started)
