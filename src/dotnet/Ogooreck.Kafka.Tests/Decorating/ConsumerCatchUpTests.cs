@@ -47,6 +47,33 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
     }
 
     [Fact]
+    public async Task AConsumerTheAppStartsAfterTheFirstStep_IsWaitedForInTheNextCatchUp()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        var services = new AppServicesPlugin();
+        await using var shop = new KafkaApi(broker, app,
+            new ExtraConsumerPlugin(broker, $"audit-{Guid.NewGuid()}"), Messaging.Kafka, services);
+        await shop.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
+
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var audit = services.Services.GetServices<IConsumer<string, string>>().First();
+        audit.Subscribe(app.Topic);
+        var auditing = Task.Run(() =>
+        {
+            while (!stopping.IsCancellationRequested)
+                audit.Consume(stopping.Token);
+        }, CancellationToken.None);
+
+        await shop.Given()
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+
+        await stopping.CancelAsync();
+        await auditing.ContinueWith(_ => { }, TaskScheduler.Default);
+        audit.Close();
+    }
+
+    [Fact]
     public async Task RecordReadAgainAndAgain_FailsTheStepOnItsFourthRead()
     {
         var app = AppSettings.Own(await broker.NewTopic());

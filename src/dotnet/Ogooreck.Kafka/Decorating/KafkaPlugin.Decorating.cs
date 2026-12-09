@@ -299,7 +299,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
 
         public async Task CatchUp(CatchUpContext context)
         {
-            var own = Consumers.ToArray();
+            var own = await Joined(Consumers.ToArray(), context);
             if (own.Length == 0)
                 return;
 
@@ -374,6 +374,19 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
                 foreach (var member in group.Members.Where(member => !known.Contains(member.ConsumerId)))
                     throw new AssertionException(
                         $"Consumer group {group.GroupId} has a member (client {member.ClientId}, member id {member.ConsumerId}) that isn't a consumer the Kafka plugin decorated, so it takes partitions Ogooreck can't wait for. Resolve that consumer from DI, so the plugin wraps it, or configure the Kafka plugin with .CatchingUpWith(...) with your own wait.");
+        }
+
+        private async Task<TrackedConsumer<TKey, TValue>[]> Joined(TrackedConsumer<TKey, TValue>[] consumers,
+            CatchUpContext context)
+        {
+            foreach (var consumer in consumers)
+                consumer.RememberMemberId();
+            var joinedLater = consumers.Where(consumer => consumer.GroupId is null && !string.IsNullOrEmpty(consumer.MemberId))
+                .ToArray();
+            if (joinedLater.Length > 0)
+                OwnGroups(joinedLater,
+                    await joinedLater[0].Ask(admin => KafkaGroups.DescribeActive(admin, registration.Deadline)).WaitAsync(context.Token));
+            return [.. consumers.Where(consumer => consumer.GroupId is not null)];
         }
 
         private static ConsumerGroupDescription[] OwnGroups(TrackedConsumer<TKey, TValue>[] own,
