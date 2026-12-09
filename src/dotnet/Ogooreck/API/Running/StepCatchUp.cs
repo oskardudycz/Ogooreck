@@ -7,6 +7,7 @@ namespace Ogooreck.API;
 internal sealed class StepCatchUp: IDisposable
 {
     private readonly SpecificationSettings settings;
+    private readonly RunApps apps;
     private readonly CancellationToken ct;
     private readonly JsonSerializerOptions json;
     private readonly CancellationTokenSource deadlineTimer;
@@ -19,10 +20,11 @@ internal sealed class StepCatchUp: IDisposable
     private CancellationTokenRegistration deadlineRegistration;
     private long? deadlineStarted;
 
-    public StepCatchUp(SpecificationSettings settings, JsonSerializerOptions json, Func<ConsumerReport, bool> expected,
+    public StepCatchUp(SpecificationSettings settings, RunApps apps, JsonSerializerOptions json, Func<ConsumerReport, bool> expected,
         Func<string> where, CancellationToken ct)
     {
         this.settings = settings;
+        this.apps = apps;
         this.ct = ct;
         this.json = json;
         deadlineTimer = new CancellationTokenSource(Timeout.InfiniteTimeSpan, settings.Clock);
@@ -46,7 +48,8 @@ internal sealed class StepCatchUp: IDisposable
 
     public async Task RunStep(Func<CancellationToken, Task> step, Func<string> where)
     {
-        if (settings.AroundSteps.Items.Length == 0)
+        var aroundSteps = apps.AroundSteps;
+        if (aroundSteps.Length == 0)
         {
             await step(ct);
             StepFinished = true;
@@ -78,7 +81,7 @@ internal sealed class StepCatchUp: IDisposable
             }
         };
         var wrapped = once;
-        foreach (var tracker in Enumerable.Reverse(settings.AroundSteps.Items))
+        foreach (var tracker in Enumerable.Reverse(aroundSteps))
         {
             var inner = wrapped;
             wrapped = _ => Tracked(tracker, inner);
@@ -117,13 +120,13 @@ internal sealed class StepCatchUp: IDisposable
 
     public async Task AfterStep(string where, ICatchUp[] stepCatchUps)
     {
-        ICatchUp[] catchUps = [.. settings.CatchUps.Items, .. stepCatchUps];
+        ICatchUp[] catchUps = [.. apps.CatchUps, .. stepCatchUps];
         if (catchUps.Length == 0)
             return;
 
         while (true)
         {
-            var before = settings.RecordedCount;
+            var before = apps.RecordedCount;
             var running = catchUps.Select(CaughtUp).ToArray();
             var pending = running.ToList();
             var deadlinePassing = Task.Delay(Timeout.Infinite, deadline.Token);
@@ -149,7 +152,7 @@ internal sealed class StepCatchUp: IDisposable
                     failure);
             }
 
-            if (settings.RecordedCount == before)
+            if (apps.RecordedCount == before)
                 return;
             ct.ThrowIfCancellationRequested();
             if (DeadlinePassed)

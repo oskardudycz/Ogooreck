@@ -12,7 +12,7 @@ namespace Ogooreck.API;
 /// It builds its own client for that address. Use <see cref="For(Func{Task{Uri}})"/> for a fixture, or subclass it and pass the address to the base constructor.
 /// The defaults are JSON web defaults, telemetry off and a 30-second deadline. The app is not Ogooreck's: disposing the specification disposes its handler only, and the caller stops the app and disposes the telemetry source or <see cref="OtlpReceiver"/> it passed to <c>Telemetry(...)</c>.
 /// </remarks>
-public partial class ApiSpecification: IDisposable, IAsyncDisposable
+public partial class ApiSpecification: IDisposable, IAsyncDisposable, IRunApp
 {
     private readonly SpecificationSettings settings = new() { Telemetry = TelemetrySources.Off };
     private readonly Lazy<StartedHost> host;
@@ -455,6 +455,10 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable
     /// </code>
     /// </example>
     public GivenApiSpecificationBuilder Given(params TestStep[] steps) => new(host, settings, steps);
+
+    Lazy<StartedHost> IRunApp.Host => host;
+
+    SpecificationSettings IRunApp.Settings => settings;
 
     /// <summary>Sets a named group of Given steps followed by more steps.</summary>
     /// <example>

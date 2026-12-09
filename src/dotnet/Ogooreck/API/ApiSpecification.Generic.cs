@@ -14,7 +14,7 @@ namespace Ogooreck.API;
 /// A specification created with <c>For&lt;Program&gt;()</c>, <c>new()</c> or a subclass owns one app, and its host customization is given when it is created.
 /// <see cref="With"/> makes a specification that runs on that same app with other test setup, and <see cref="WithNewApp(Func{ApiSpecification{TProgram}, ApiSpecification{TProgram}})"/> is the explicit way to start a separate app, which costs an app start.
 /// </remarks>
-public class ApiSpecification<TProgram>: IDisposable, IAsyncDisposable where TProgram : class
+public class ApiSpecification<TProgram>: IDisposable, IAsyncDisposable, IRunApp where TProgram : class
 {
     private readonly WebApplicationFactory<TProgram> defaultFactory = new();
     private readonly Lazy<StartedHost> host;
@@ -494,6 +494,10 @@ public class ApiSpecification<TProgram>: IDisposable, IAsyncDisposable where TPr
     /// </code>
     /// </example>
     public GivenApiSpecificationBuilder Given(params TestStep[] steps) => new(host, settings, steps);
+
+    Lazy<StartedHost> IRunApp.Host => host;
+
+    SpecificationSettings IRunApp.Settings => settings;
 
     /// <summary>Sets a named group of Given steps followed by more steps.</summary>
     /// <example>
