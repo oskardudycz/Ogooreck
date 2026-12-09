@@ -91,11 +91,11 @@ public sealed class KafkaBroker: IAsyncLifetime
         }
     }
 
-    public async Task<string> NewTopic(string? name = null)
+    public async Task<string> NewTopic(string? name = null, int partitions = 3)
     {
         var topic = name ?? $"shop-events-{Guid.NewGuid()}";
         using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = BootstrapServers }).Build();
-        await admin.CreateTopicsAsync([new TopicSpecification { Name = topic, NumPartitions = 3, ReplicationFactor = 1 }]);
+        await admin.CreateTopicsAsync([new TopicSpecification { Name = topic, NumPartitions = partitions, ReplicationFactor = 1 }]);
         return topic;
     }
 
