@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Marten;
 using Ogooreck.Sample.Marten.Events;
 using static Ogooreck.Sample.Marten.Core.Tracing;
@@ -6,6 +7,8 @@ namespace Ogooreck.Sample.Marten.Orders;
 
 public static class Configuration
 {
+    private static readonly ActivitySource Jobs = new("Ogooreck.Sample.Marten.Jobs");
+
     public static IEndpointRouteBuilder MapOrders(this IEndpointRouteBuilder app)
     {
         app.MapPost("/carts/{cartId:guid}/checkout", async (Guid cartId, IDocumentSession session) =>
@@ -35,6 +38,25 @@ public static class Configuration
             await shipping.SaveChangesAsync();
             return Results.NoContent();
         });
+
+        #region ContinuingAnEarlierTrace
+
+        app.MapPost("/orders/{cartId:guid}/expire", async (
+            Guid cartId, IDocumentSession session, CancellationToken ct) =>
+        {
+            var stream = await session.Events.FetchStreamAsync(cartId, token: ct);
+            var lastEvent = stream[^1].GetHeader("traceparent")!.ToString()!;
+            using var expiring = Jobs.StartActivity("expire order",
+                ActivityKind.Internal, ActivityContext.Parse(lastEvent, null),
+                links: [new ActivityLink(Activity.Current!.Context)]);
+
+            session.SetHeader("traceparent", CurrentTraceparent());
+            session.Events.Append(cartId, new OrderExpired(cartId));
+            await session.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        #endregion
 
         return app;
     }

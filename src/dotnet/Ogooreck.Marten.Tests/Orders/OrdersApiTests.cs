@@ -33,6 +33,16 @@ public class OrdersApiTests(ShopApi shop): IClassFixture<ShopApi>
 
     #endregion
 
+    #region MartenContinuedWork
+
+    [Fact]
+    public Task ExpiringAnUnpaidOrder_AppendsOrderExpired() =>
+        shop.Given(CheckOut(cartId))
+            .When(ExpireOrder(cartId))
+            .Then([ExpectAppended(new OrderExpired(cartId))], ct);
+
+    #endregion
+
     #region MartenProjectionCatchUp
 
     [Fact]

@@ -152,11 +152,19 @@ Each step gets a new W3C trace context. Ogooreck sends it as the `traceparent` h
 
 Ogooreck counts a message or an event as the When step's when it carries the When step's trace id. That's why the messages of Given steps, of other tests on the same broker, and late arrivals from earlier tests stay out of `ExpectPublished` and `ExpectAppended`, and why tests can share a broker and a database in parallel. When `ExpectPublished` misses a message the app did publish, check that the message carries the `traceparent` header.
 
-Some work has no request behind it, such as a payment timeout that a timer fires. An app often continues the trace of the stream's last event for it: it starts the handler's span under that event's stored `traceparent`, so the events and messages the handler writes carry the trace of the step that wrote that event, not of the step that fired the timer. To have them count for the step that triggered the work, add a span link to the current activity when you start that span. Inside an Ogooreck step, the current activity is the step's:
+### Work that continues an earlier trace
+
+Some work has no request of its own: a scheduler expires unpaid orders, a timer times out a payment. Apps often run it in the trace of the stream it changes, so that the stream's whole history reads as one trace. The shop's endpoint for expiring an order, called by a scheduler, starts its span under the `traceparent` stored with the order's last event:
 
 snippet: ContinuingAnEarlierTrace
 
-Ogooreck then counts for a step also the events and messages written under a span that links to the step's trace, or under a span below it, and `ExpectTrace` finds those spans. The rest of the earlier trace, such as the Given step's own events, still doesn't count. Ogooreck reads the links from the spans it records, in process or over OTLP, so an event counts once its span has arrived. `ExpectPublished` and `ExpectAppended` check again when new spans arrive: in process while a span of the test, or one linked to it, is open, and with an `OtlpReceiver` or your own telemetry source until the deadline, so there a failing check on a recorder with a catch-up fails at the deadline, not at once.
+The test checks out a cart in the Given step and expires the order in the When step:
+
+snippet: MartenContinuedWork
+
+Without the `links:` argument this test fails, because `ExpectAppended` finds no event. `OrderExpired` carries the trace of the Given step, which wrote the order's last event, so Ogooreck doesn't count it for the When step. The link points from the work's span to the current activity, which is the request the When step sent. Ogooreck counts for a step also the events and messages written under a span that links to the step's trace, or under a span below it. The rest of the earlier trace still doesn't count, so the Given step's `OrderPlaced` stays out of the When step's events.
+
+The same holds for `ExpectPublished` and `ExpectTrace`, and for spans exported over OTLP. Over OTLP, the work's span can arrive after its events, so Ogooreck checks again as spans arrive. With an `OtlpReceiver` or your own telemetry source, Ogooreck can't know whether more spans will come, so a failing `ExpectPublished` or `ExpectAppended` on a recorder with a catch-up fails at the deadline instead of at once.
 
 ## An app with no idle signal
 
