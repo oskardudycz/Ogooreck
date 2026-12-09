@@ -15,17 +15,14 @@ internal static class McpHost
 {
     public static async Task Run()
     {
-        var spans = new CollectedSpans();
-        await using var receiver = SpanReceiver.Start(spans,
-            System.Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT") is { Length: > 0 } endpoint
-                ? new Uri($"{endpoint.TrimEnd('/')}/v1/traces")
-                : null);
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
-        builder.Services.AddSingleton(spans);
-        builder.Services.AddSingleton(receiver);
+        builder.Services.AddSingleton(new CollectedSpans());
+        builder.Services.AddSingleton(new SpanForwarding(
+            System.Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT") is { Length: > 0 } endpoint
+                ? new Uri($"{endpoint.TrimEnd('/')}/v1/traces")
+                : null));
         builder.Services.AddSingleton<SourceFiles>();
-        builder.Services.AddSingleton<TestRunner>();
         if (!string.IsNullOrEmpty(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
             builder.Services.AddOpenTelemetry()
                 .ConfigureResource(resource => resource.AddService("Ogooreck.Mcp"))

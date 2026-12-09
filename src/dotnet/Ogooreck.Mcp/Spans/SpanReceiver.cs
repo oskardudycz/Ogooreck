@@ -9,6 +9,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Ogooreck.Mcp;
 
+public sealed record SpanForwarding(Uri? To);
+
 public sealed class SpanReceiver: IAsyncDisposable
 {
     private static readonly HttpClient Forwarding = new();
