@@ -33,13 +33,9 @@ public static class TestSpans
 
     public static string ContinueWithALink(string traceparent, string name, string childName)
     {
-        #region ContinuingAnEarlierTrace
-
         var lastEvent = ActivityContext.Parse(traceparent, null);
         using var span = Handlers.StartActivity(name, ActivityKind.Internal,
             lastEvent, links: [new ActivityLink(Activity.Current!.Context)]);
-
-        #endregion
 
         using var child = Handlers.StartActivity(childName)!;
         return child.Id!;
