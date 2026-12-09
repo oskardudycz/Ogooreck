@@ -53,7 +53,7 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
             {
                 Happened($"assigned partitions: {string.Join(", ", partitions.OrderBy(partition => partition.Topic).ThenBy(partition => partition.Partition.Value).Select(partition => $"{partition.Topic} [{partition.Partition.Value}]"))}");
                 var ends = partitions.Select(partition =>
-                    new TopicPartitionOffset(partition, assigning.QueryWatermarkOffsets(partition, requestTimeout).High)).ToList();
+                    new TopicPartitionOffset(partition, EndOf(assigning, partition, requestTimeout))).ToList();
                 assigned.TrySetResult();
                 return ends;
             })
@@ -61,6 +61,21 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
         consumer.Subscribe(topics);
         consuming = Task.Run(() => Consume(consumer));
         await assigned.Task;
+    }
+
+    private Offset EndOf(IConsumer<string, string> consumer, TopicPartition partition, TimeSpan requestTimeout)
+    {
+        while (true)
+        {
+            try
+            {
+                return consumer.QueryWatermarkOffsets(partition, requestTimeout).High;
+            }
+            catch (KafkaException exception) when (exception.Error.Code == ErrorCode.NotLeaderForPartition && !stopping.IsCancellationRequested)
+            {
+                Happened($"Kafka error: {partition.Topic} [{partition.Partition.Value}]: {exception.Error.Reason}");
+            }
+        }
     }
 
     private void Happened(string name) => happened.Enqueue(new ActivityEvent(name));
