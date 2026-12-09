@@ -169,8 +169,8 @@ public class OwnAppTests(KafkaBroker broker)
     [Fact]
     public async Task AnotherConsumerInTheShippingGroupOutsideDI_FailsTheFirstStepNamingTheGroupAndTheMember()
     {
-        var shipping = AppSettings.Own(await broker.NewTopic());
-        var app = shipping with { BillingGroupId = shipping.ShippingGroupId };
+        var app = AppSettings.Own(await broker.NewTopic());
+        await using var billing = await OutsideConsumer.Joined(broker, app.Topic, app.ShippingGroupId, "billing-worker", ct);
         await using var shop = new KafkaApi(broker, app, Messaging.Kafka);
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
