@@ -75,6 +75,17 @@ public static class OtlpPayloads
             span.WriteInt32(7);
         });
 
+    public static byte[] Linked(byte[] span, params (string TraceId, string SpanId)[] links) =>
+        [
+            .. span, .. links.SelectMany(link => Message(output => output.Nested(13, Message(fields =>
+            {
+                fields.WriteTag(1, WireFormat.WireType.LengthDelimited);
+                fields.WriteBytes(ByteString.CopyFrom(Convert.FromHexString(link.TraceId)));
+                fields.WriteTag(2, WireFormat.WireType.LengthDelimited);
+                fields.WriteBytes(ByteString.CopyFrom(Convert.FromHexString(link.SpanId)));
+            }))))
+        ];
+
     public static byte[] TraceRequest(params byte[][] spans) =>
         Message(request => request.Nested(1, Message(resource =>
         {

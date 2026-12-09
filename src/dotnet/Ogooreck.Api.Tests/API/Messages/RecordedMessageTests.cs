@@ -195,4 +195,34 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
             .When(recorded.Adding(new OrderPlaced(cartId)))
             .Then([ExpectAppendedIn(recorded.Items, new OrderPlaced(cartId))], ct);
     }
+
+    [Fact]
+    public async Task ExpectingEventsOfWorkThatContinuesTheGivenStepsTraceWithALink_CountsThemButNotTheGivenStepsEvents()
+    {
+        await using var spec = recorded.AppendingSpec(withCatchUp: true);
+
+        await spec.Given(recorded.Adding(new OrderPlaced(cartId)))
+            .When(recorded.ContinuingTheTraceOfTheLastAdded(new CartClosed(cartId)))
+            .Then([ExpectAppendedIn(recorded.Items, new CartClosed(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task ExpectingMessagesOfWorkThatContinuesTheGivenStepsTraceWithALinkWithoutCatchUp_FindsThem()
+    {
+        await using var spec = recorded.Spec();
+
+        await spec.Given(recorded.Adding(new OrderPlaced(cartId)))
+            .When(recorded.ContinuingTheTraceOfTheLastAdded(new ShipOrder(cartId)))
+            .Then([ExpectPublishedIn(recorded.Items, new ShipOrder(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task ExpectingEventsOfContinuedWorkWhoseSpanEndsAfterTheStep_CountsThemOnceItEnds()
+    {
+        await using var spec = recorded.AppendingSpec(withCatchUp: true);
+
+        await spec.Given(recorded.Adding(new OrderPlaced(cartId)))
+            .When(recorded.ContinuingTheTraceOfTheLastAddedUntilTheFirstCheck(new CartClosed(cartId)))
+            .Then([ExpectAppendedIn(recorded.Items, new CartClosed(cartId))], ct);
+    }
 }

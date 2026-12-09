@@ -185,7 +185,7 @@ public sealed class WhenApiSpecificationBuilder
         HttpRequestMessage? lastRequest = null;
         StepHandler? sending = null;
         HttpResponseMessage? response = null;
-        var recorded = new RecordedStep(phase, settings.Recordings.Items, settings.Clock);
+        var recorded = new RecordedStep(phase, settings.Recordings.Items, telemetry, settings.Clock);
         string Where() => WhereOf(phase, step, sending?.LastRequest ?? lastRequest);
         using var catchUp = new StepCatchUp(settings, settings.Json ?? started.Json, expectedFailure, Where, ct);
 

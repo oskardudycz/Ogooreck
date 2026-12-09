@@ -8,7 +8,7 @@ internal sealed class SpansCatchUp(InProcessTelemetry source, TestTelemetry tele
         while (true)
         {
             var changed = source.Changed;
-            var open = source.Open().Where(span => telemetry.Traces(span.TraceId)).Select(span => span.Name).ToList();
+            var open = telemetry.OpenSpans(source).ToList();
             if (open.Count == 0)
             {
                 context.CaughtUp(consumer);

@@ -31,6 +31,29 @@ public static class TestSpans
             span?.SetTag(key, value);
     }
 
+    public static string ContinueWithALink(string traceparent, string name, string childName)
+    {
+        #region ContinuingAnEarlierTrace
+
+        var lastEvent = ActivityContext.Parse(traceparent, null);
+        using var span = Handlers.StartActivity(name, ActivityKind.Internal,
+            lastEvent, links: [new ActivityLink(Activity.Current!.Context)]);
+
+        #endregion
+
+        using var child = Handlers.StartActivity(childName)!;
+        return child.Id!;
+    }
+
+    public static Activity StartOpenWithALink(string name, string traceparent)
+    {
+        var previous = Activity.Current;
+        var activity = Work.StartActivity(name, ActivityKind.Internal, ActivityContext.Parse(traceparent, null),
+            links: [new ActivityLink(previous!.Context)])!;
+        Activity.Current = previous;
+        return activity;
+    }
+
     public static Activity StartOpen(string name, string traceparent)
     {
         var previous = Activity.Current;

@@ -1,3 +1,4 @@
+using Ogooreck.Api.Tests.API.Telemetry;
 using Ogooreck.API;
 using Ogooreck.Testing;
 using static Ogooreck.API.ApiSpecification;
@@ -14,6 +15,8 @@ public record Dispatched(Guid CartId);
 
 public sealed class RecordedMessages(ApiSpecification<Program> app)
 {
+    private string? lastTraceparent;
+
     public Recorded<Observed> Items { get; } = new();
 
     public TestStep Adding(Func<string, IEnumerable<Observed>> items) =>
@@ -21,11 +24,31 @@ public sealed class RecordedMessages(ApiSpecification<Program> app)
         {
             foreach (var item in items(ctx.Traceparent))
                 Items.Add(item);
+            lastTraceparent = ctx.Traceparent;
+            return Task.CompletedTask;
+        });
+
+    public TestStep ContinuingTheTraceOfTheLastAdded(params object[] messages) =>
+        Action(_ =>
+        {
+            var traceparent = TestSpans.ContinueWithALink(lastTraceparent!, "handle payment timeout", "append");
+            foreach (var message in messages)
+                Items.Add(new Observed(message, traceparent));
             return Task.CompletedTask;
         });
 
     public TestStep Adding(params object[] messages) =>
         Adding(traceparent => messages.Select(message => new Observed(message, traceparent)));
+
+    public TestStep ContinuingTheTraceOfTheLastAddedUntilTheFirstCheck(params object[] messages) =>
+        Action(_ =>
+        {
+            var work = TestSpans.StartOpenWithALink("handle payment timeout", lastTraceparent!);
+            foreach (var message in messages)
+                Items.Add(new Observed(message, work.Id));
+            Items.Add(new Observed(new FirstCheck(work.Stop), null));
+            return Task.CompletedTask;
+        });
 
     public TestStep AddingAfterTheFirstCheck(params object[] messages) =>
         Adding(_ => [], traceparent =>

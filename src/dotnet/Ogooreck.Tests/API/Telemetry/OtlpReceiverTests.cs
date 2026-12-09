@@ -109,6 +109,23 @@ public class OtlpReceiverTests
     }
 
     [Fact]
+    public async Task DecodingASpanWithLinks_ReadsTheLinkedTraceIds()
+    {
+        await using var receiver = OtlpReceiver.Start();
+        var (spans, _) = Attached(receiver);
+        const string otherTraceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+
+        await Post(receiver, "v1/traces", TraceRequest(
+            Linked(Span(TraceId, "b7ad6b7169203331", null, "handle payment timeout"),
+                (otherTraceId, "00f067aa0ba902b7"), (TraceId, "00f067aa0ba902b8")),
+            Span(TraceId, "00f067aa0ba902b9", null, "no links")));
+
+        Assert.Equal(
+            new[] { new[] { otherTraceId, TraceId }, [] },
+            spans.Items().Select(span => span.LinkedTraceIds.ToArray()));
+    }
+
+    [Fact]
     public async Task DecodingAnAttributeWithUnknownFields_SkipsThemAndReadsAFalseBool()
     {
         await using var receiver = OtlpReceiver.Start();

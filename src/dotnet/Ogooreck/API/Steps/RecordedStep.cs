@@ -16,12 +16,14 @@ public sealed class RecordedStep
     private readonly Lock gate = new();
     private readonly List<Sent> sent = [];
     private readonly IReadOnlyList<RecordingSource> recordings;
+    private readonly TestTelemetry telemetry;
     private readonly TimeProvider clock;
 
-    internal RecordedStep(string phase, IReadOnlyList<RecordingSource> recordings, TimeProvider clock)
+    internal RecordedStep(string phase, IReadOnlyList<RecordingSource> recordings, TestTelemetry telemetry, TimeProvider clock)
     {
         Phase = phase;
         this.recordings = recordings;
+        this.telemetry = telemetry;
         this.clock = clock;
     }
 
@@ -80,7 +82,7 @@ public sealed class RecordedStep
     }
 
     private IReadOnlyList<object> MessagesOf(RecordingRole role) =>
-        [.. recordings.Where(recording => recording.Role == role).SelectMany(recording => recording.ObservedOf(TraceId, Phase)).Select(observed => observed.Message)];
+        [.. recordings.Where(recording => recording.Role == role).SelectMany(recording => recording.ObservedOf(TraceId, telemetry, Phase)).Select(observed => observed.Message)];
 
     private sealed record Sent(HttpRequestMessage Request, HttpResponseMessage Response, DateTimeOffset Received);
 }

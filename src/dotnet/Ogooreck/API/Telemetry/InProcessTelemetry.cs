@@ -25,10 +25,14 @@ internal sealed class InProcessTelemetry: ITelemetrySource
         }
     }
 
-    public IReadOnlyList<(string TraceId, string Name)> Open()
+    public IReadOnlyList<(string TraceId, string Name, IReadOnlyList<string> LinkedTraceIds)> Open()
     {
         lock (opening)
-            return [.. open.Values.OrderBy(span => span.StartTimeUtc).Select(span => (span.TraceId.ToHexString(), span.DisplayName))];
+            return
+            [
+                .. open.Values.OrderBy(span => span.StartTimeUtc)
+                    .Select(span => (span.TraceId.ToHexString(), span.DisplayName, LinkedTraceIdsOf(span)))
+            ];
     }
 
     public void Attach(Recorded<RecordedSpan> spans, Recorded<RecordedMeasurement> measurements)
@@ -120,7 +124,13 @@ internal sealed class InProcessTelemetry: ITelemetrySource
             activity.SpanId.ToHexString(),
             activity.ParentSpanId == default ? null : activity.ParentSpanId.ToHexString(),
             activity.DisplayName,
-            activity.TagObjects.ToDictionary(tag => tag.Key, tag => StringOf(tag.Value)));
+            activity.TagObjects.ToDictionary(tag => tag.Key, tag => StringOf(tag.Value)))
+        {
+            LinkedTraceIds = LinkedTraceIdsOf(activity)
+        };
+
+    private static IReadOnlyList<string> LinkedTraceIdsOf(Activity activity) =>
+        [.. activity.Links.Select(link => link.Context.TraceId.ToHexString())];
 
     private void Record<T>(Instrument instrument, T value, ReadOnlySpan<KeyValuePair<string, object?>> tags,
         object? state) where T : struct, INumberBase<T>
