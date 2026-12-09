@@ -36,6 +36,9 @@
   <Project Path="Ogooreck.Mcp.XunitFixture/Ogooreck.Mcp.XunitFixture.csproj">
     <Build Project="false" />
   </Project>
+  <Project Path="Ogooreck.Mcp.XunitTrxReportFixture/Ogooreck.Mcp.XunitTrxReportFixture.csproj">
+    <Build Project="false" />
+  </Project>
   <Project Path="Ogooreck.Mcp.Tests/Ogooreck.Mcp.Tests.csproj" />
   <Project Path="Ogooreck.RabbitMQ/Ogooreck.RabbitMQ.csproj" />
   <Project Path="Ogooreck.Api.Tests/Ogooreck.Api.Tests.csproj" />

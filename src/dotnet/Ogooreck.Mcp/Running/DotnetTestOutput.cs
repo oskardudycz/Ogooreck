@@ -21,6 +21,10 @@ internal static partial class DotnetTestOutput
             FailedTests(output).ToArray());
     }
 
+    public static string[] FailuresOutsideTests(string[] output) =>
+        FailedOutsideTest().Matches(string.Join('\n', [.. output, ""])).Select(failed => failed.Groups["message"].Value.TrimEnd())
+            .Distinct().ToArray();
+
     private static IEnumerable<TrxResult> FailedTests(string[] output) =>
         FailedTest().Matches(string.Join('\n', [.. output, ""])).Select(failed => new TrxResult(failed.Groups["name"].Value,
             failed.Groups["framework"].Value, "Failed", failed.Groups["message"].Value.TrimEnd(), failed.Groups["stackTrace"].Value.TrimEnd(),
@@ -35,6 +39,10 @@ internal static partial class DotnetTestOutput
     [GeneratedRegex(@"^failed (?<name>.+) \([^()\n]*\)\nfrom .+ \((?<framework>[^|()\n]+)\|[^)\n]*\)\n(?<message>(?:(?!at |--- |failed |.+ \[\+\d+/x\d+/\?\d+\]).+\n)*)(?<stackTrace>(?:(?:at |--- ).*\n)*)",
         RegexOptions.Multiline)]
     private static partial Regex FailedTest();
+
+    [GeneratedRegex(@"^failed [^\n]+(?<! \(\d[^()\n]*\))\nfrom .+ \([^|()\n]+\|[^)\n]*\)\n(?<message>(?:(?!at |--- |failed |.+ \[\+\d+/x\d+/\?\d+\]).+\n)+)",
+        RegexOptions.Multiline)]
+    private static partial Regex FailedOutsideTest();
 }
 
 internal sealed record TestResults(TestCounts Counts, string[] Frameworks, TrxResult[] Tests);

@@ -23,7 +23,10 @@ public static class TrxResults
         var methods = trx.Descendants(Trx + "TestMethod").ToDictionary(
             method => (string)method.Parent!.Attribute("id")!);
 
-        return trx.Descendants(Trx + "UnitTestResult").Select(result =>
+        return trx.Descendants(Trx + "UnitTestResult")
+            .GroupBy(result => ((string)result.Attribute("testId")!, (string?)result.Attribute("testName")))
+            .Select(results => results.MinBy(result => DateTimeOffset.Parse((string)result.Attribute("startTime")!, CultureInfo.InvariantCulture))!)
+            .Select(result =>
         {
             var method = methods[(string)result.Attribute("testId")!];
             return new TrxResult(

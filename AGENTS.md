@@ -37,6 +37,7 @@ src/dotnet/
 ├── Ogooreck.Mcp.TimestampedTrxFixture/          MSTest project with a TRX report extension that names reports by time; left out of the solution build the same way
 ├── Ogooreck.Mcp.TimestampedTrxSameAssemblyNameFixture/ copy of the MSTest project under the same assembly name, whose tests run at other speeds; left out of the solution build the same way
 ├── Ogooreck.Mcp.XunitFixture/                   xUnit v3 project without the TRX report extension that the MCP tests run on Microsoft.Testing.Platform; left out of the solution build the same way
+├── Ogooreck.Mcp.XunitTrxReportFixture/         xUnit v3 project with the TRX report extension whose class fixture fails its cleanup; left out of the solution build the same way
 ├── Ogooreck.Tests/                              library tests
 ├── Ogooreck.Sample.Api/                         sample API used by the API tests
 ├── Ogooreck.Api.Tests/                          API testing samples
