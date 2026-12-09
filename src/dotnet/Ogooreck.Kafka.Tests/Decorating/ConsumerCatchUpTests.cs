@@ -58,11 +58,17 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var audit = services.Services.GetServices<IConsumer<string, string>>().First();
         audit.Subscribe(app.Topic);
+        var joined = new TaskCompletionSource();
         var auditing = Task.Run(() =>
         {
             while (!stopping.IsCancellationRequested)
-                audit.Consume(stopping.Token);
+            {
+                audit.Consume(TimeSpan.FromMilliseconds(100));
+                if (audit.Assignment.Count > 0)
+                    joined.TrySetResult();
+            }
         }, CancellationToken.None);
+        await joined.Task.WaitAsync(ct);
 
         await shop.Given()
             .When(CheckOut(cartId))
