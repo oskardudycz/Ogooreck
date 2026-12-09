@@ -7,7 +7,7 @@ using ModelContextProtocol.Server;
 namespace Ogooreck.Mcp;
 
 [McpServerToolType]
-public sealed partial class TestRunTool(CollectedSpans collected, TestRunner runner, SourceFiles sources)
+public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding forwarding, SourceFiles sources)
 {
     private const int OutputTailLines = 30;
     private const int SlowestTestsShown = 10;
@@ -61,10 +61,11 @@ public sealed partial class TestRunTool(CollectedSpans collected, TestRunner run
     private async Task<TestRunResult> RunOnce(string path, string[] arguments, double? hangTimeout, string? coverage,
         string? coverageFiles, int coverageTop, CoverageSort coverageSort, int attempt, CancellationToken ct)
     {
-        collected.Replace([]);
+        var spans = new CollectedSpans();
+        await using var receiver = SpanReceiver.Start(spans, forwarding.To);
         var results = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ogooreck-results", RunName()));
         var stopwatch = Stopwatch.StartNew();
-        var process = await runner.Run(path, arguments, results.FullName, hangTimeout, coverage, ct);
+        var process = await new TestRunner(receiver, spans).Run(path, arguments, results.FullName, hangTimeout, coverage, ct);
         var trx = TrxResults.Read(results.FullName);
         var reported = process.ResultsFrom == TestRunner.DotnetTestOutput
             ? DotnetTestOutput.Read(process.Output)
@@ -72,8 +73,9 @@ public sealed partial class TestRunTool(CollectedSpans collected, TestRunner run
                 trx.Select(test => test.Framework).Distinct().Order().ToArray(), [.. trx]);
         var tests = reported.Tests;
         var ran = trx.Where(test => !test.Skipped).Select(test => (Test: test, Span: SpanOf(test, process.Span))).ToArray();
-        collected.Add(ran.Select(test => test.Span));
-        var tree = new SpanTree(collected.All());
+        spans.Add(ran.Select(test => test.Span));
+        collected.Replace(spans.All());
+        var tree = new SpanTree(spans.All());
         var failedRuns = tree.Runs.Where(run => run.Error is not null).ToLookup(SpanTree.TestOf);
         var failedTests = tests.Where(test => test.Failed)
             .GroupBy(test => (test.Message, ThrownAt: ThrownAt(test)))
@@ -105,7 +107,7 @@ public sealed partial class TestRunTool(CollectedSpans collected, TestRunner run
             buildErrors,
             runErrors,
             tree.Spans.Count,
-            await JsonFiles.Write(SpansFile(), collected.All(), ct),
+            await JsonFiles.Write(SpansFile(), tree.Spans, ct),
             process.ExitCode != 0 && failedTests.Length == 0 && buildErrors.Length == 0
                 ? process.Output.Where(line => line.Length > 0).TakeLast(OutputTailLines).ToArray()
                 : [],
