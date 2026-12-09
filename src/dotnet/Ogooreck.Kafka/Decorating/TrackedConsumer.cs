@@ -119,11 +119,9 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
                 }
             }
 
-            if (called.Name == nameof(IDisposable.Dispose))
-            {
-                everyConsumer.TryRemove(tracked, out _);
+            if (called.Name is nameof(IDisposable.Dispose) or nameof(IConsumer<TKey, TValue>.Close) &&
+                everyConsumer.TryRemove(tracked, out _))
                 tracked.Dispose();
-            }
             return called.Invoke(tracked.Inner, BindingFlags.DoNotWrapExceptions, null, args, null);
         }
     }

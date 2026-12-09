@@ -23,6 +23,7 @@ namespace Ogooreck.Kafka;
 /// It asks the broker through each decorated consumer's connection, so each request waits behind that consumer's open fetch, up to its <c>fetch.wait.max.ms</c> (500 ms by default). Set it low in the test app's consumers, for example to 10 ms, so catch-ups take milliseconds.
 /// A member of such a group that isn't a decorated consumer fails the step, because it takes partitions the plugin can't wait for. The failure says to resolve that consumer from DI or to use <see cref="CatchingUpWith(Func{CancellationToken, Task})"/>.
 /// It doesn't see consumers that use <c>Assign()</c> without a group, and a consumer that joins after a check is found by the next one.
+/// A consumer the app closes or disposes is no longer waited for.
 /// An app that has no consumer is not waited for, and its producer topics are not checked.
 /// Run one app per test project, for example through an assembly fixture, or give each copy of the app its own group and topic names: two copies in one group split the messages.
 /// Every option returns a plugin that shares this plugin's recorder, so a shared setup defines the plugin once and a test class uses an option on the same app through <c>app.With(spec =&gt; spec.Use(...))</c>.
@@ -233,8 +234,11 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
 
     private sealed class Run(KafkaPlugin<TKey, TValue> plugin, SpecificationPluginRegistration registration): ICatchUp
     {
-        private ConcurrentQueue<TrackedConsumer<TKey, TValue>> Consumers =>
-            registration.AppServices.GetRequiredKeyedService<ConcurrentQueue<TrackedConsumer<TKey, TValue>>>(plugin.Origin);
+        private TrackedConsumer<TKey, TValue>[] Consumers =>
+        [
+            .. registration.AppServices.GetRequiredKeyedService<ConcurrentQueue<TrackedConsumer<TKey, TValue>>>(plugin.Origin)
+                .Where(plugin.registry.Consumers.ContainsKey)
+        ];
 
         public void Decorate(IServiceCollection services)
         {
@@ -261,7 +265,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
 
         public async Task Start(CatchUpContext context)
         {
-            var own = Consumers.ToArray();
+            var own = Consumers;
             if (own.Length == 0)
                 return;
 
@@ -299,7 +303,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
 
         public async Task CatchUp(CatchUpContext context)
         {
-            var own = await Joined(Consumers.ToArray(), context);
+            var own = await Joined(Consumers, context);
             if (own.Length == 0)
                 return;
 
