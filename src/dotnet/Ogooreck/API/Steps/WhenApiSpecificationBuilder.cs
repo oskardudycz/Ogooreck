@@ -174,7 +174,7 @@ public sealed class WhenApiSpecificationBuilder
     {
         foreach (var other in others)
         {
-            if (other.Host.IsValueCreated && other.Settings.Started)
+            if (other.Settings.Started)
                 continue;
             using var before = Diagnostics.Start("Before", Diagnostics.Starts, run);
             var started = other.Host.Value;

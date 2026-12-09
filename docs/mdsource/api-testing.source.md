@@ -106,6 +106,14 @@ snippet: WolverineAction
 
 [Choosing the Given](given-when-then.md#choosing-the-given) explains when to use which.
 
+## Test a flow across several apps
+
+When a flow crosses apps, such as one app sending a message that another app handles, give each app its own specification and run the steps of the other apps with `On(otherApp, step)`, in Given or in When:
+
+snippet: OnAnotherApp
+
+The test still runs once. Ogooreck starts every app the steps name, waits after each step until the catch-ups of all of them are done and no app records anything new, and counts the messages, events, traces and metrics of every app in the expectations. Don't run a second Given/When/Then on another app inside a step to set it up: that run waits only for its own app, and its spans fall outside the test's trace.
+
 ## Other test frameworks and F#
 
 Ogooreck throws its own `AssertionException`, so it works with any test framework. The [NUnit](/src/dotnet/Ogooreck.NUnit.Tests/CartTests.cs), [MSTest](/src/dotnet/Ogooreck.MSTest.Tests/CartTests.cs) and [TUnit](/src/dotnet/Ogooreck.TUnit.Tests/CartTests.cs) samples run the same cart test.

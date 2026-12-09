@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Ogooreck.Api.Tests.API.Messages.Fixtures;
@@ -29,12 +30,37 @@ public class StepOnAnotherAppTests
     [Fact]
     public async Task WhenStepOnAnotherApp_RespondsFromThatApp()
     {
+        #region OnAnotherApp
         await using var carts = new ApiSpecification<Program>();
         await using var orders = new ApiSpecification<Program>();
 
         await carts.Given(On(orders, AddProduct(cartId, "socks")))
             .When(On(orders, CheckOut(cartId)))
             .Then([ExpectResponse(Created)], ct);
+        #endregion
+    }
+
+    [Fact]
+    public async Task WhenStepOnAnotherAppOutOfProcess_RespondsFromThatApp()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        await using var carts = new ApiSpecification<Program>();
+        await using var orders = For(() => Task.FromResult(factory.Server.BaseAddress), factory.Server.CreateHandler);
+
+        await carts.Given(On(orders, AddProduct(cartId, "socks")))
+            .When(On(orders, CheckOut(cartId)))
+            .Then([ExpectResponse(Created)], ct);
+    }
+
+    [Fact]
+    public async Task AnotherAppOfAnEarlierRun_KeepsItsState()
+    {
+        await using var carts = new ApiSpecification<Program>();
+        await using var orders = new ApiSpecification<Program>();
+
+        await carts.Given().When(On(orders, AddProduct(cartId, "socks"))).Then([ExpectResponse(OK)], ct);
+
+        await carts.Given().When(On(orders, CheckOut(cartId))).Then([ExpectResponse(Created)], ct);
     }
 
     [Fact]
