@@ -34,6 +34,8 @@ internal sealed class RequestStep(Func<HttpClient, StepContext, Task<HttpRespons
 
 internal sealed class AttemptStep(TestStep step): TestStep
 {
+    public TestStep Step => step;
+
     internal override bool MayFail => true;
 
     internal override string Kind => step.Kind;

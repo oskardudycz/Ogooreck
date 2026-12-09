@@ -48,6 +48,7 @@ Call these before the first step. Each replaces a default.
 | `AppendToStream(streamId, events...)` | Appends events to a stream |
 | `Action(ctx => ...)` | Runs any code, such as moving a fake clock |
 | `Attempt(step)` | Runs a Given step that may fail |
+| `On(otherApp, step)` | Runs a Given or When step on another app of the same test; the run waits for every app's catch-ups and counts the messages, traces and metrics of every app |
 | `Eventually(request)` | Sends the When request again until its response expectations pass |
 | `Scenario(steps...)` | Combines steps into a reusable array |
 

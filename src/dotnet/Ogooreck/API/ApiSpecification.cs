@@ -420,6 +420,22 @@ public partial class ApiSpecification
     /// </example>
     public static TestStep Attempt(TestStep request) => new AttemptStep(request);
 
+    /// <summary>A Given or When step that runs on another app of the same test. Its catch-ups, recordings, traces and metrics count in this run, which waits until no app of the run records anything new.</summary>
+    /// <example>
+    /// <code>
+    /// await carts.Given(On(orders, AddProduct(cartId, "socks"))).When(On(orders, CheckOut(cartId))).Then(ExpectResponse(Created));
+    /// </code>
+    /// </example>
+    public static TestStep On<TProgram>(ApiSpecification<TProgram> app, TestStep step) where TProgram : class => new OnStep(app, step);
+
+    /// <summary>A Given or When step that runs on another app of the same test. Its catch-ups, recordings, traces and metrics count in this run, which waits until no app of the run records anything new.</summary>
+    /// <example>
+    /// <code>
+    /// await carts.Given(On(orders, AddProduct(cartId, "socks"))).When(On(orders, CheckOut(cartId))).Then(ExpectResponse(Created));
+    /// </code>
+    /// </example>
+    public static TestStep On(ApiSpecification app, TestStep step) => new OnStep(app, step);
+
     /// <summary>Any code, such as advancing a fake clock or triggering a job. It produces no response.</summary>
     /// <example>
     /// <code>
