@@ -18,6 +18,19 @@ public class RunErrorsTests(McpServer server): IClassFixture<McpServer>
     }
 
     [Fact]
+    public async Task RunningXunitTestsWhoseClassCleanupFailsOnTheTestingPlatform_CountsEachTestOnceAndFailsWithTheCleanupError()
+    {
+        var run = await server.TestRun(XunitTrxReportProject);
+
+        Assert.Equal("failed", run.Status);
+        Assert.Equal(new TestCounts(2, 2, 0, 0), run.Tests);
+        Assert.Empty(run.FailedTests);
+        Assert.Contains(run.RunErrors, error =>
+            error.Contains("[Test Class Cleanup Failure (Ogooreck.Mcp.XunitTrxReportFixture.CleanupTests)]: Class fixture type 'Ogooreck.Mcp.XunitTrxReportFixture.FailingCleanup' threw in DisposeAsync", StringComparison.Ordinal)
+            && error.Contains("the broker connection was already closed", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task RunningNoTests_FailsSayingSo()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~NoSuchTest"]);

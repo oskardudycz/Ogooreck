@@ -13,6 +13,7 @@ internal static class Sources
     public const string XunitProject = "Ogooreck.Mcp.XunitFixture";
     public const string XunitFailingTest = "Ogooreck.Mcp.XunitFixture.ProductTests.RegisteringAProduct_RespondsWithOk";
     public const string XunitFailingWhen = "src/dotnet/Ogooreck.Mcp.XunitFixture/ProductTests.cs:27";
+    public const string XunitTrxReportProject = "Ogooreck.Mcp.XunitTrxReportFixture";
     public const string TrxOptionsSolution = "Ogooreck.Mcp.Tests/Fixtures/Ogooreck.Mcp.TrxOptionsFixtures.slnx";
     public const string SameAssemblyNameSolution = "Ogooreck.Mcp.Tests/Fixtures/Ogooreck.Mcp.SameAssemblyNameFixtures.slnx";
     public const string TimestampedTrxSolution = "Ogooreck.Mcp.Tests/Fixtures/Ogooreck.Mcp.TimestampedTrxFixtures.slnx";

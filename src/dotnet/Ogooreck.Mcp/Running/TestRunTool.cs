@@ -85,7 +85,7 @@ public sealed partial class TestRunTool(CollectedSpans collected, TestRunner run
                 sameFailure.Names[1..]))
             .ToArray();
         var buildErrors = BuildErrorsIn(process.Output);
-        string[] runErrors = [.. TrxResults.RunErrors(results.FullName), .. reported.Counts.Total == 0 && !process.Hung && buildErrors.Length == 0 ? ["No test ran."] : Array.Empty<string>()];
+        string[] runErrors = [.. TrxResults.RunErrors(results.FullName), .. DotnetTestOutput.FailuresOutsideTests(process.Output), .. reported.Counts.Total == 0 && !process.Hung && buildErrors.Length == 0 ? ["No test ran."] : Array.Empty<string>()];
 
         return new TestRunResult(
             process.Hung ? "hung" : process.ExitCode != 0 || failedTests.Length > 0 || runErrors.Length > 0 ? "failed" : "passed",
