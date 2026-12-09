@@ -515,8 +515,8 @@ public class ApiSpecification<TProgram>: IDisposable, IAsyncDisposable where TPr
     private StartedHost Start()
     {
         settings.Start();
-        factory = customise(defaultFactory.WithWebHostBuilder(builder => builder.UseSetting("OTEL_SDK_DISABLED",
-            OtlpExport.AppSdkDisabled(new ConfigurationBuilder().AddEnvironmentVariables().Build()))));
+        factory = customise(defaultFactory).WithWebHostBuilder(builder => builder.UseSetting("OTEL_SDK_DISABLED",
+            OtlpExport.AppSdkDisabled(new ConfigurationBuilder().AddEnvironmentVariables().Build())));
         if (settings.Services.Items.Length > 0)
             factory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(settings.ConfigureServices));
         return new StartedHost(
