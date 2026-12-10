@@ -45,13 +45,15 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
     private readonly KafkaPublishing<TKey, TValue>? publishing;
     private readonly int attempts;
     private readonly string[] waitingOnlyFor;
+    private readonly string[] notWaitingAtStartFor;
 
-    internal KafkaPlugin() : this(new KafkaRegistry<TKey, TValue>(), KafkaReading<TKey, TValue>.Default, null, null, null, 3, [])
+    internal KafkaPlugin() : this(new KafkaRegistry<TKey, TValue>(), KafkaReading<TKey, TValue>.Default, null, null, null, 3, [], [])
     {
     }
 
     private KafkaPlugin(KafkaRegistry<TKey, TValue> registry, KafkaReading<TKey, TValue> reading,
-        ICatchUp? catchingUpWith, object? origin, KafkaPublishing<TKey, TValue>? publishing, int attempts, string[] waitingOnlyFor)
+        ICatchUp? catchingUpWith, object? origin, KafkaPublishing<TKey, TValue>? publishing, int attempts, string[] waitingOnlyFor,
+        string[] notWaitingAtStartFor)
     {
         this.registry = registry;
         this.reading = reading;
@@ -59,6 +61,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
         this.publishing = publishing;
         this.attempts = attempts;
         this.waitingOnlyFor = waitingOnlyFor;
+        this.notWaitingAtStartFor = notWaitingAtStartFor;
         Origin = origin ?? this;
     }
 
@@ -155,7 +158,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
     /// </code>
     /// </example>
     public KafkaPlugin<TKey, TValue> ConsumerFailsAfter(int attempts) =>
-        new(registry, reading, catchingUpWith, Origin, publishing, attempts, waitingOnlyFor);
+        new(registry, reading, catchingUpWith, Origin, publishing, attempts, waitingOnlyFor, notWaitingAtStartFor);
 
     /// <summary>
     /// Returns a plugin that waits after each step only for the consumers of the consumer groups you name, for a test that doesn't need the others to catch up.
@@ -167,7 +170,19 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
     /// </code>
     /// </example>
     public KafkaPlugin<TKey, TValue> WaitingOnlyFor(params string[] groups) =>
-        new(registry, reading, catchingUpWith, Origin, publishing, attempts, [.. waitingOnlyFor, .. groups]);
+        new(registry, reading, catchingUpWith, Origin, publishing, attempts, [.. waitingOnlyFor, .. groups], notWaitingAtStartFor);
+
+    /// <summary>
+    /// Returns a plugin that does not wait at startup for consumers subscribed to <paramref name="topics"/>,
+    /// for apps whose topics are created later by another app. Catch-up waits for those consumers once they join.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// Messaging.Kafka.NotWaitingAtStartFor("orders")
+    /// </code>
+    /// </example>
+    public KafkaPlugin<TKey, TValue> NotWaitingAtStartFor(params string[] topics) =>
+        new(registry, reading, catchingUpWith, Origin, publishing, attempts, waitingOnlyFor, [.. notWaitingAtStartFor, .. topics]);
 
     /// <summary>
     /// Checks that the consumers of <paramref name="group"/> failed on <paramref name="message"/> after the When step: they read it more times than <see cref="ConsumerFailsAfter"/> allows.
@@ -209,7 +224,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
     private KafkaPlugin<TKey, TValue> With(KafkaReading<TKey, TValue>? reading = null, ICatchUp? catchingUpWith = null,
         KafkaPublishing<TKey, TValue>? publishing = null) =>
         new(registry, reading ?? this.reading, catchingUpWith ?? this.catchingUpWith, Origin, publishing ?? this.publishing,
-            attempts, waitingOnlyFor);
+            attempts, waitingOnlyFor, notWaitingAtStartFor);
 
     private static string ConsumerOf(string group) => $"Kafka consumer group {group}";
 
@@ -265,7 +280,7 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
 
         public async Task Start(CatchUpContext context)
         {
-            var own = Consumers;
+            var own = Consumers.Where(consumer => !IsDeferredAtStart(consumer)).ToArray();
             if (own.Length == 0)
                 return;
 
@@ -350,6 +365,9 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
             }
             return anyBehind;
         }
+
+        private bool IsDeferredAtStart(TrackedConsumer<TKey, TValue> consumer) =>
+            consumer.Topics.Any(topic => plugin.notWaitingAtStartFor.Contains(topic));
 
         private void CheckWaitingOnlyFor(TrackedConsumer<TKey, TValue>[] own)
         {

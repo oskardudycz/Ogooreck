@@ -1,1 +1,2 @@
 #nullable enable
+Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.NotWaitingAtStartFor(params string![]! topics) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!

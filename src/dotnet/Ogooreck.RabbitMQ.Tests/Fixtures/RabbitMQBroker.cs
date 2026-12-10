@@ -29,7 +29,8 @@ public sealed class RabbitMQBroker: IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        await App.DisposeAsync();
+        if (App is not null)
+            await App.DisposeAsync();
         await container.DisposeAsync();
     }
 }
