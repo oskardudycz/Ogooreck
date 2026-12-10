@@ -133,6 +133,54 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     }
 
     [Fact]
+    public Task ExpectingAMeasurementOfWorkThatStartsItsOwnTraceLinkedToTheStep_CountsIt() =>
+        api.Given()
+            .When(Action(context =>
+            {
+                DoWorkInItsOwnTrace(linkedTo: context.Traceparent);
+                return Task.CompletedTask;
+            }))
+            .Then([ExpectMetric("work.done", new Dictionary<string, string> { ["work.id"] = cartId.ToString() }, 1)],
+                TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task ExpectingAMeasurementOfWorkInItsOwnTraceLinkedToTheStepThatEndsAfterTheStep_CountsIt()
+    {
+        var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var spec = api.With(setup => setup.CatchUp(_ =>
+        {
+            ending.TrySetResult();
+            return Task.CompletedTask;
+        }));
+
+        await spec.Given()
+            .When(Action(context =>
+            {
+                var previous = Activity.Current;
+                Activity.Current = null;
+                var work = Work.StartActivity("work", ActivityKind.Internal, default(ActivityContext),
+                    links: [new ActivityLink(ActivityContext.Parse(context.Traceparent, null))])!;
+                WorkDone.Add(1, new KeyValuePair<string, object?>("work.id", cartId.ToString()));
+                Activity.Current = previous;
+                _ = ending.Task.ContinueWith(_ => work.Stop(), TaskScheduler.Default);
+                return Task.CompletedTask;
+            }))
+            .Then([ExpectMetric("work.done", new Dictionary<string, string> { ["work.id"] = cartId.ToString() }, 1)],
+                TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public Task ExpectingAMeasurementOfWorkInItsOwnTraceNotLinkedToTheStep_LeavesItOut() =>
+        api.Given()
+            .When(Action(_ =>
+            {
+                DoWorkInItsOwnTrace(linkedTo: null);
+                return Task.CompletedTask;
+            }))
+            .Then([ExpectMetric("work.done", new Dictionary<string, string> { ["work.id"] = cartId.ToString() }, 0)],
+                TestContext.Current.CancellationToken);
+
+    [Fact]
     public async Task ExpectingAMetricByTagsNoSeriesHas_FailsAtOnceWithIncreaseZero()
     {
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
@@ -167,6 +215,16 @@ public class MetricTests(ApiSpecification<Program> api): IClassFixture<ApiSpecif
     private static readonly ActivitySource Work = new("Ogooreck.Api.Tests.Work");
 
     private static readonly Counter<int> WorkDone = new Meter("Ogooreck.Api.Tests.Work").CreateCounter<int>("work.done");
+
+    private void DoWorkInItsOwnTrace(string? linkedTo)
+    {
+        var previous = Activity.Current;
+        Activity.Current = null;
+        using (Work.StartActivity("work", ActivityKind.Internal, default(ActivityContext),
+                   links: linkedTo is null ? null : [new ActivityLink(ActivityContext.Parse(linkedTo, null))]))
+            WorkDone.Add(1, new KeyValuePair<string, object?>("work.id", cartId.ToString()));
+        Activity.Current = previous;
+    }
 
     private sealed class CartExpiriesHandled: ISpecificationPlugin
     {

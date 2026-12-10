@@ -89,9 +89,12 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
         if (settings.Telemetry is not OtlpReceiver { WaitsForMetricsExport: true })
             await Collect(where, ct);
         var measurements = settings.Measurements.Items();
+        var continued = Continued(
+            settings.Telemetry is InProcessTelemetry source ? [.. settings.Spans.Items(), .. source.Open()] : settings.Spans.Items(),
+            traceIds.Keys);
         var counted = measurements
             .Select((measurement, index) => (Measurement: measurement, BeforeBaseline: index < baseline))
-            .Where(each => each.Measurement.Instrument == name && HasTags(each.Measurement, tags) && Counts(each.Measurement))
+            .Where(each => each.Measurement.Instrument == name && HasTags(each.Measurement, tags) && Counts(each.Measurement, continued))
             .ToList();
 
         var delta = counted
@@ -129,8 +132,10 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
         }
     }
 
-    private bool Counts(RecordedMeasurement measurement) =>
-        measurement.TraceId is null || traceIds.ContainsKey(measurement.TraceId);
+    private bool Counts(RecordedMeasurement measurement, HashSet<(string TraceId, string SpanId)> continued) =>
+        measurement.TraceId is null
+        || traceIds.ContainsKey(measurement.TraceId)
+        || (measurement.SpanId is not null && continued.Contains((measurement.TraceId, measurement.SpanId)));
 
     private static bool HasTags(RecordedMeasurement measurement, IReadOnlyDictionary<string, string> tags) =>
         tags.All(tag => measurement.Tags.TryGetValue(tag.Key, out var value) && value == tag.Value);
