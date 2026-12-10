@@ -154,6 +154,23 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
         audit.Close();
     }
 
+    [Fact]
+    public async Task ConsumerResolvedButNotYetPolling_IsSkippedUntilItStartsConsuming()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        var services = new AppServicesPlugin();
+        await using var shop = new KafkaApi(broker, app,
+            new ExtraConsumerPlugin(broker, $"audit-{Guid.NewGuid()}"), Messaging.Kafka, services);
+        await shop.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
+
+        var audit = services.Services.GetServices<IConsumer<string, string>>().First();
+        await shop.Given()
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+
+        audit.Close();
+    }
+
     private static Task Poll(IConsumer<string, string> consumer, CancellationToken ct) =>
         Task.Run(() =>
         {

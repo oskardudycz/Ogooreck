@@ -19,12 +19,14 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
     private readonly FakeTimeProvider clock = new();
     private readonly ManualResetEventSlim release = new();
+    private readonly TaskCompletionSource subscriptionRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentQueue<Activity> stopped = new();
     private ActivityListener? listener;
 
     public void Dispose()
     {
         release.Set();
+        subscriptionRelease.TrySetResult();
         listener?.Dispose();
     }
 
@@ -35,7 +37,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
             options => options.Projections.Add(new HeldCartProjection(release), ProjectionLifecycle.Async), plugin);
 
     private MartenApi WithHeldSubscription(MartenPlugin? plugin = null) =>
-        MartenApi.WithProjections(database, options => options.Events.Subscribe(new HeldCartSubscription(release)), plugin);
+        MartenApi.WithProjections(database, options => options.Events.Subscribe(new HeldCartSubscription(subscriptionRelease.Task)), plugin);
 
     private MartenApi WithFailingProjection(bool skipApplyErrors) =>
         MartenApi.WithProjections(database, options =>
@@ -88,7 +90,7 @@ public class ProjectionCatchUpTests(PostgresDatabase database): IDisposable
 
         Assert.StartsWith($"When request POST /carts/{cartId}/products: the app didn't catch up within 00:00:02.", error.Message);
         Assert.Contains(" Marten subscription HeldCartSubscription:All: processed up to event 0 of 1.", error.Message);
-        release.Set();
+        subscriptionRelease.TrySetResult();
     }
 
     [Fact]

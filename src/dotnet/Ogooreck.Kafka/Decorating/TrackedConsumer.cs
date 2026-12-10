@@ -10,12 +10,13 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
     private readonly Lock gate = new();
     private readonly List<RepeatedRead<TKey, TValue>> repeatedReads = [];
     private int inside;
+    private int polled;
+    private IAdminClient? admin;
+    private bool disposed;
 
     public IConsumer<TKey, TValue> Inner { get; } = inner;
 
     public Dictionary<TopicPartition, long> Baseline { get; } = [];
-
-    private readonly IAdminClient admin = new DependentAdminClientBuilder(inner.Handle).Build();
 
     private readonly ConcurrentDictionary<Task, byte> requests = new();
 
@@ -23,7 +24,13 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
 
     public string? GroupId { get; set; }
 
-    public void RememberMemberId() => MemberId = Inner.MemberId;
+    public bool HasPolled => Volatile.Read(ref polled) > 0;
+
+    public void RememberMemberId()
+    {
+        if (HasPolled)
+            MemberId = Inner.MemberId;
+    }
 
     public bool InsideConsume => Volatile.Read(ref inside) > 0;
 
@@ -32,6 +39,7 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
 
     public void Entering()
     {
+        Volatile.Write(ref polled, 1);
         RememberMemberId();
         Interlocked.Increment(ref inside);
         registry.Changed.Notify();
@@ -67,16 +75,34 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
 
     public Task<T> Ask<T>(Func<IAdminClient, Task<T>> request)
     {
-        var asked = request(admin);
-        requests[asked] = 0;
+        Task<T> asked;
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            admin ??= new DependentAdminClientBuilder(Inner.Handle).Build();
+            asked = request(admin);
+            requests[asked] = 0;
+        }
+
         asked.ContinueWith(done => requests.TryRemove(done, out _), TaskScheduler.Default);
         return asked;
     }
 
     private void Dispose()
     {
-        Task.WhenAll(requests.Keys).ContinueWith(_ => { }, TaskScheduler.Default).Wait();
-        admin.Dispose();
+        IAdminClient? closing;
+        Task[] pending;
+        lock (gate)
+        {
+            disposed = true;
+            closing = admin;
+            pending = [.. requests.Keys];
+        }
+
+        if (closing is null)
+            return;
+        Task.WhenAll(pending).ContinueWith(_ => { }, TaskScheduler.Default).Wait();
+        closing.Dispose();
     }
 
     public static IConsumer<TKey, TValue> Decorate(IConsumer<TKey, TValue> consumer, KafkaRegistry<TKey, TValue> registry,

@@ -61,8 +61,10 @@ public sealed class KafkaBroker: IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        await App.DisposeAsync();
-        await PublishOnly.DisposeAsync();
+        if (App is not null)
+            await App.DisposeAsync();
+        if (PublishOnly is not null)
+            await PublishOnly.DisposeAsync();
         await Consuming.DisposeAsync();
         await container.DisposeAsync();
     }

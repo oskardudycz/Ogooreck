@@ -32,13 +32,13 @@ public class HeldCartProjection(ManualResetEventSlim release): SingleStreamProje
     }
 }
 
-public class HeldCartSubscription(ManualResetEventSlim release): SubscriptionBase
+public class HeldCartSubscription(Task release): SubscriptionBase
 {
-    public override Task<IChangeListener> ProcessEventsAsync(EventRange page, ISubscriptionController controller,
+    public override async Task<IChangeListener> ProcessEventsAsync(EventRange page, ISubscriptionController controller,
         IDocumentOperations operations, CancellationToken cancellationToken)
     {
-        release.Wait(cancellationToken);
-        return Task.FromResult<IChangeListener>(NullChangeListener.Instance);
+        await release.WaitAsync(cancellationToken);
+        return NullChangeListener.Instance;
     }
 }
 
