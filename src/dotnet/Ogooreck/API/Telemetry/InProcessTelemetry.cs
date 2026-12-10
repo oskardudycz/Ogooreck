@@ -25,13 +25,13 @@ internal sealed class InProcessTelemetry: ITelemetrySource
         }
     }
 
-    public IReadOnlyList<(string TraceId, string Name, IReadOnlyList<string> LinkedTraceIds)> Open()
+    public IReadOnlyList<RecordedSpan> Open()
     {
         lock (opening)
             return
             [
                 .. open.Values.OrderBy(span => span.StartTimeUtc)
-                    .Select(span => (span.TraceId.ToHexString(), span.DisplayName, LinkedTraceIdsOf(span)))
+                    .Select(span => SpanOf(span, new Dictionary<string, string>()))
             ];
     }
 
@@ -120,17 +120,23 @@ internal sealed class InProcessTelemetry: ITelemetrySource
         };
 
     private static RecordedSpan SpanOf(Activity activity) =>
-        new(activity.TraceId.ToHexString(),
+        SpanOf(activity, activity.TagObjects.ToDictionary(tag => tag.Key, tag => StringOf(tag.Value)));
+
+    private static RecordedSpan SpanOf(Activity activity, IReadOnlyDictionary<string, string> attributes)
+    {
+        var links = activity.Links
+            .Select(link => (TraceId: link.Context.TraceId.ToHexString(), SpanId: link.Context.SpanId.ToHexString()))
+            .ToList();
+        return new RecordedSpan(activity.TraceId.ToHexString(),
             activity.SpanId.ToHexString(),
             activity.ParentSpanId == default ? null : activity.ParentSpanId.ToHexString(),
             activity.DisplayName,
-            activity.TagObjects.ToDictionary(tag => tag.Key, tag => StringOf(tag.Value)))
+            attributes)
         {
-            LinkedTraceIds = LinkedTraceIdsOf(activity)
+            LinkedTraceIds = [.. links.Select(link => link.TraceId)],
+            LinkedSpans = links
         };
-
-    private static IReadOnlyList<string> LinkedTraceIdsOf(Activity activity) =>
-        [.. activity.Links.Select(link => link.Context.TraceId.ToHexString())];
+    }
 
     private void Record<T>(Instrument instrument, T value, ReadOnlySpan<KeyValuePair<string, object?>> tags,
         object? state) where T : struct, INumberBase<T>

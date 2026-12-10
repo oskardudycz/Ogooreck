@@ -225,4 +225,24 @@ public class RecordedMessageTests(ApiSpecification<Program> api): IClassFixture<
             .When(recorded.ContinuingTheTraceOfTheLastAddedUntilTheFirstCheck(new CartClosed(cartId)))
             .Then([ExpectAppendedIn(recorded.Items, new CartClosed(cartId))], ct);
     }
+
+    [Fact]
+    public async Task ExpectingEventsOfWorkThatContinuesTheGivenStepsTraceFromOtherContinuedWork_CountsThemButNotTheGivenStepsEvents()
+    {
+        await using var spec = recorded.AppendingSpec(withCatchUp: true);
+
+        await spec.Given(recorded.Adding(new OrderPlaced(cartId)))
+            .When(recorded.ContinuingTheTraceOfTheLastAddedFromContinuedWork(new CartClosed(cartId)))
+            .Then([ExpectAppendedIn(recorded.Items, new CartClosed(cartId))], ct);
+    }
+
+    [Fact]
+    public async Task ExpectingMessagesOfWorkThatContinuesTheGivenStepsTraceFromOtherContinuedWorkWithoutCatchUp_FindsThem()
+    {
+        await using var spec = recorded.Spec();
+
+        await spec.Given(recorded.Adding(new OrderPlaced(cartId)))
+            .When(recorded.ContinuingTheTraceOfTheLastAddedFromContinuedWork(new ShipOrder(cartId)))
+            .Then([ExpectPublishedIn(recorded.Items, new ShipOrder(cartId))], ct);
+    }
 }
