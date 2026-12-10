@@ -48,8 +48,9 @@ Call these before the first step. Each replaces a default.
 | `AppendToStream(streamId, events...)` | Appends events to a stream |
 | `Action(ctx => ...)` | Runs any code, such as moving a fake clock |
 | `Attempt(step)` | Runs a Given step that may fail |
+| `WithoutCatchUp(step)` | Runs a step without waiting for catch-ups afterwards |
 | `On(otherApp, step)` | Runs a Given or When step on another app of the same test; the run waits for every app's catch-ups and counts the messages, traces and metrics of every app |
-| `Eventually(request)` | Sends the When request again until its response expectations pass |
+| `Eventually(request)` | Sends the request again until response expectations pass (in When) or the request succeeds (in Given) |
 | `Scenario(steps...)` | Combines steps into a reusable array |
 
 ## Expectations
@@ -70,7 +71,7 @@ Call these before the first step. Each replaces a default.
 | Which message caused which | `ExpectCausation(Published(message, Sent(command)))`, with `Published`, `Sent` and `Appended` |
 | A message a consumer failed on | The plugin's check, listed [below](#what-each-plugin-waits-for); `ExpectConsumerFailure(message)` and `ExpectConsumerSkip(message)` for a catch-up of your own; `ExpectConsumerFailure()` for any consumer failure, also one that names no message |
 | Spans | `ExpectTrace(Span(...))`, `ExpectCorrelatedTrace()` |
-| Metrics | `ExpectMetric(name, tags, increase)` |
+| Metrics | `ExpectMetric(name, tags, increase)`, `ExpectGauge(name, tags, value)` |
 | Business logic | `Then(events...)`, `Then(state)`, `Then(assertions...)`, `ThenThrows<TException>(...)` |
 
 ## What each plugin waits for
@@ -85,7 +86,7 @@ Call these before the first step. Each replaces a default.
 
 - Call each check on the plugin, for example `Messaging.Wolverine.ExpectDeadLettered(message)`. It passes only when that plugin's consumer failed on the message.
 - A message tried more than `ConsumerFailsAfter(attempts)` times, 3 by default, fails the step at once.
-- `WaitingOnlyFor(...)` limits the Marten, Kafka and RabbitMQ plugins to some projections, consumer groups or queues. On Marten, it takes a view type or the names of projections and subscriptions, and `NotWaitingFor(...)` skips the projections and subscriptions it names. Pass the limited plugin to `Use(...)` in the specification for all its tests, or in `api.With(...)` for the tests of one class on a shared app.
+- `WaitingOnlyFor(...)` limits the Marten, Kafka and RabbitMQ plugins to some projections, consumer groups or queues. On Marten, it takes a view type or the names of projections and subscriptions, and `NotWaitingFor(...)` skips the projections and subscriptions it names. On Kafka, `NotWaitingAtStartFor(...)` skips waiting at startup for consumers whose topics are created later. Pass the limited plugin to `Use(...)` in the specification for all its tests, or in `api.With(...)` for the tests of one class on a shared app.
 - Run Wolverine tests that expect failed or dead-lettered messages one at a time, as Wolverine's docs keep tracked-session tests in one collection.
 - With `KafkaPlugin.Consuming(...)`, `ExpectPublished` passes as soon as the expected messages arrive, in order with others between them. `ExpectNothingPublished` always fails, because Ogooreck can't know when the app is done.
 
@@ -105,7 +106,7 @@ Pass your own `MessageHeaders` to the plugin's `Headers(...)` when your app uses
 
 | Tool | Returns |
 |---|---|
-| `ogooreck_test_run` | The status, counts, slowest tests, build errors and failed tests of a run; with `coverage` or `--coverlet`, code coverage; with `repeat`, `repeatFor` or `repeatUntil`, runs until a failure; with `hangTimeout`, stops a hung run |
+| `ogooreck_test_run` | The status, counts, slowest tests, duration outliers (in repeated runs), build errors, build warnings and failed tests of a run; with `coverage` or `--coverlet`, code coverage; with `repeat`, `repeatFor` or `repeatUntil`, runs until a failure; with `hangTimeout`, stops a hung run |
 | `ogooreck_test_spans` | The span tree of a test |
 | `ogooreck_scenario_diagram` | A Mermaid sequence diagram of a test's steps and messages |
 | `ogooreck_find_spans` | Spans by name, error or attribute |
