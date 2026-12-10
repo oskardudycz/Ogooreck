@@ -6,8 +6,6 @@
 
 snippet: ApiUsings
 
-The samples on this page test the shop from the [getting started](../README.md#getting-started): carts, products and orders. Most of them call the version of the shop that keeps its data in memory; the last sections use its Marten and Wolverine versions.
-
 ## Share one app
 
 Inject `ApiSpecification<Program>` as a class fixture. It starts the app on the first step and stops it after the last test of the class. Each test then uses its own new ids, so the tests of a class, or of several classes, share the app without seeing each other's data.
@@ -48,7 +46,7 @@ A request with a stale `If-Match` version gets a different answer than one with 
 
 snippet: ApiIfMatch
 
-Ogooreck doesn't follow redirects, so the test sees what the app answered:
+Ogooreck doesn't follow redirects — neither in process nor against a URL host — so the test sees what the app answered:
 
 snippet: ApiRedirectsAndHtml
 
@@ -58,7 +56,7 @@ snippet: ApiCookies
 
 Ogooreck keeps the cookies that the responses of a scenario set, and sends them with each request that has `SendCookies = true`; a request without it sends none. `RequestOptions` sets what a request sends besides its path and body: its query, its headers, and with `SendCookies`, the cookies. Ogooreck sends a cookie only to the paths and domains it allows, as a browser does, and drops it after its `Max-Age` on the scenario's clock, so a test can move a fake clock 30 days ahead and see `GET /cart` return 404. To use a cookie's value in a step or a check, read `ctx.Cookies`.
 
-`Body(expected)` serializes the expected fields with the app's response JSON settings: MVC's output formatter settings when registered, otherwise the minimal API settings. That includes string enums, naming policies and custom converters. Field names are compared using the inherited `PropertyNameCaseInsensitive` setting, including inside nested objects and arrays. `api.With(spec => spec.Json(options))` overrides these settings for that specification.
+`Body(expected)` serializes the expected fields with the app's response JSON settings — including string enums, naming policies, case-insensitivity and custom converters. `api.With(spec => spec.Json(options))` overrides these settings for that specification.
 
 For a check that needs a typed body, use `Body<T>(check)`. It deserializes with those same settings:
 
@@ -112,7 +110,7 @@ When a flow crosses apps, such as one app sending a message that another app han
 
 snippet: OnAnotherApp
 
-The test still runs once. Ogooreck starts every app the steps name, waits after each step until the catch-ups of all of them are done and no app records anything new, and counts the messages, events, traces and metrics of every app in the expectations. Don't run a second Given/When/Then on another app inside a step to set it up: that run waits only for its own app, and its spans fall outside the test's trace.
+The test still runs once. Ogooreck starts every app the steps name, waits after each step until the catch-ups of all of them are done and no app records anything new, and counts the messages, events, traces and metrics of every app in the expectations. Starting a nested Given/When/Then inside a step fails immediately and points you to `On(otherApp, step)`.
 
 ## Other test frameworks and F#
 

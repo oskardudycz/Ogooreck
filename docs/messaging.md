@@ -230,6 +230,8 @@ public Task PublishingAnOrderPlaced_SendsShipOrder() =>
 
 `Publish(...)` produces through the app's own producer, as JSON, with the step's trace context and the [recommended headers](#message-headers). Use `PublishingTo(topic, key)` when your app needs a Kafka key. The topic must exist: Ogooreck creates no topics.
 
+For an app running in another process (for example under Aspire), use `KafkaPlugin.Consuming(async () => bootstrapServers, ["orders"])` to record messages directly from the broker. Because it can't see the app's consumers, it has no catch-up: `ExpectPublishedIn(kafka.Published, ...)` passes once the expected messages arrive in order (allowing other messages between them), and `ExpectNothingPublished` cannot determine when the app is idle.
+
 ## RabbitMQ
 
 ```shell
@@ -400,7 +402,7 @@ public sealed class FakeClock(DateTimeOffset now): ISpecificationPlugin
 <sup><a href='/src/dotnet/Ogooreck.Wolverine.Tests/Fixtures/FakeClock.cs#L7-L20' title='Snippet source file'>snippet source</a> | <a href='#snippet-FakeClockPlugin' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-For another messaging tool, decorate the app's own service with `services.Decorate<TService>(...)`, record its calls with `CallRecorder.Wrap(...)`, and read the recommended headers with `MessageReader`. Register an `IMessagePublisher` or `IStreamAppender` with `TryAdd`, as the Wolverine and Marten plugins do, so an app can still use its own.
+For another messaging tool, decorate the app's own service with `services.Decorate<TService>(...)`, record its calls with `CallRecorder.Wrap(...)`, read the recommended headers with `MessageReader`, and wake waiting catch-ups without polling using `ChangeSignal`. Register an `IMessagePublisher` or `IStreamAppender` with `TryAdd`, as the Wolverine and Marten plugins do, so an app can still use its own.
 
 ## Message headers
 
@@ -455,7 +457,7 @@ Without the `links:` argument this test fails, because `ExpectAppended` finds no
 
 The links can form a chain. A background worker that the step runs may start a new trace for each due order, linked to the step, and send a command from it. The command's handler may then continue the order's earlier trace, with a link to its own span. Ogooreck follows such links span by span: a span that links to a span already counted for the step counts too, with the spans below it. Only the spans the chain reaches count, so the earlier trace's own spans stay out.
 
-The same holds for `ExpectPublished` and `ExpectTrace`, and for spans exported over OTLP. Over OTLP, the work's span can arrive after its events, so Ogooreck checks again as spans arrive. With an `OtlpReceiver` or your own telemetry source, Ogooreck can't know whether more spans will come, so a failing `ExpectPublished` or `ExpectAppended` on a recorder with a catch-up fails at the deadline instead of at once.
+The same holds for `ExpectPublished`, `ExpectTrace` and `ExpectMetric`, both in process and over OTLP.
 
 ## An app with no idle signal
 

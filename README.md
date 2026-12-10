@@ -5,21 +5,7 @@
 
 # 🥒 Ogooreck
 
-Ogooreck is a Sneaky Test library. It helps to write readable and self-documenting tests. It's both C# and F# friendly!
-
-Main assumptions:
-- write tests seamlessly,
-- make them readable,
-- cut needed boilerplate by the set of helpful extensions and wrappers,
-- don't create a full-blown BDD framework,
-- no Domain-Specific Language,
-- don't replace testing frameworks (works with all, so XUnit, NUnit, MSTests, etc.),
-- testing frameworks and assert library agnostic,
-- keep things simple, but allow compositions and extension.
-
-Current available for testing:
-- [Business Logic](docs/business-logic.md),
-- [API](docs/api-testing.md).
+Ogooreck is a Sneaky Test library for readable, self-documenting **Given / When / Then** tests in C# and F# — without a BDD framework or DSL. It works with xUnit, NUnit, MSTest, TUnit, and any assertion library.
 
 ## What you get
 
@@ -48,7 +34,7 @@ We'll test a small shop. Customers add products to a cart and check out. Checkin
 
 ### Test a business rule
 
-The cart's rules live in a decider: a function that takes a command and the current state of the cart, and returns an event. The [endpoint](/src/dotnet/Ogooreck.Sample.Wolverine/Carts/Configuration.cs) resolves the current time and the product's price before it calls the decider, so they come in with the command. The decider is in [ShoppingCartDecider.cs](/src/dotnet/Ogooreck.Sample.Wolverine/Carts/ShoppingCartDecider.cs), its commands and states in [ShoppingCart.cs](/src/dotnet/Ogooreck.Sample.Wolverine/Carts/ShoppingCart.cs), and the events it returns, which the shop also publishes, in [ShopEvents.cs](/src/dotnet/Ogooreck.Sample.Wolverine/Events/ShopEvents.cs).
+The cart's rules live in a decider: a function that takes a command (already carrying the current time and product price) and the cart's current state, and returns an event:
 
 <!-- snippet: ShoppingCartDeciderTests -->
 <a id='snippet-ShoppingCartDeciderTests'></a>
