@@ -111,4 +111,16 @@ public class TelemetryMatchingTests
                 measurements.Add(new RecordedMeasurement("orders.placed", new Dictionary<string, string> { ["channel"] = "web" }, 1, trace, false));
             }))
             .Then([ExpectMetric("orders.placed", new Dictionary<string, string> { ["channel"] = "web" }, 1)], Ct);
+
+    [Fact]
+    public Task ExpectingAMetricOfWorkInItsOwnTraceLinkedToTheStep_CountsOnlyMeasurementsThatNameTheirSpan() =>
+        Api().Given()
+            .When(Emitting((trace, spans, measurements) =>
+            {
+                const string workTrace = "000000000000000000000000000000c1";
+                spans.Add(SpanOf(workTrace, "00000000000000c1", null, "work") with { LinkedTraceIds = [trace] });
+                measurements.Add(new RecordedMeasurement("work.done", NoAttributes, 1, workTrace, false) { SpanId = "00000000000000c1" });
+                measurements.Add(new RecordedMeasurement("work.done", NoAttributes, 1, workTrace, false));
+            }))
+            .Then([ExpectMetric("work.done", NoAttributes, 1)], Ct);
 }
