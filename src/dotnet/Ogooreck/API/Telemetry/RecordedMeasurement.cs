@@ -15,4 +15,16 @@ namespace Ogooreck.API;
 /// </code>
 /// </example>
 public sealed record RecordedMeasurement(string Instrument, IReadOnlyDictionary<string, string> Tags, double Value,
-    string? TraceId, bool IsCumulative);
+    string? TraceId, bool IsCumulative)
+{
+    /// <summary>
+    /// The span id the measurement was recorded under, as 16 lowercase hex characters, or null when it is not known. A measurement whose trace is not a step's trace
+    /// still counts when its span is one that counts for the step, such as the span of a worker that starts its own trace linked to the step.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// measurements.Add(new RecordedMeasurement("orders.placed", tags, 1, traceId, false) { SpanId = spanId });
+    /// </code>
+    /// </example>
+    public string? SpanId { get; init; }
+}

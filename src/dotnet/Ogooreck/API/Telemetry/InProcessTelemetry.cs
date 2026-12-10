@@ -145,12 +145,16 @@ internal sealed class InProcessTelemetry: ITelemetrySource
         foreach (var tag in tags)
             tagValues[tag.Key] = StringOf(tag.Value);
 
+        var span = instrument.IsObservable ? null : Activity.Current;
         var measurement = new RecordedMeasurement(
             instrument.Name,
             tagValues,
             instrument is Histogram<T> ? 1 : double.CreateTruncating(value),
-            instrument.IsObservable ? null : Activity.Current?.TraceId.ToHexString(),
-            instrument.IsObservable || instrument is Gauge<T>);
+            span?.TraceId.ToHexString(),
+            instrument.IsObservable || instrument is Gauge<T>)
+        {
+            SpanId = span?.SpanId.ToHexString()
+        };
 
         if (!instrument.IsObservable || observed is null)
         {
