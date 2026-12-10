@@ -28,4 +28,16 @@ public sealed record RecordedSpan(string TraceId, string SpanId, string? ParentS
     /// </code>
     /// </example>
     public IReadOnlyList<string> LinkedTraceIds { get; init; } = [];
+
+    /// <summary>
+    /// The spans that the span's links point to, as trace and span ids in lowercase hex. Work that continues another trace can itself be taken over:
+    /// a timeout handler that runs in the trace of a step-linked worker may continue a stream's earlier trace and link to the handler's span.
+    /// A span linked to a span that counts for a step counts too, together with the spans below it, so the chain of links is followed span by span.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// spans.Add(new RecordedSpan(traceId, spanId, earlierSpanId, "close cart", new Dictionary&lt;string, string&gt;()) { LinkedSpans = [(handlerTraceId, handlerSpanId)] });
+    /// </code>
+    /// </example>
+    public IReadOnlyList<(string TraceId, string SpanId)> LinkedSpans { get; init; } = [];
 }

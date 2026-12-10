@@ -41,6 +41,43 @@ public static class TestSpans
         return child.Id!;
     }
 
+    public static string ContinueFromContinuedWork(string traceparent, string name, string childName)
+    {
+        var step = Activity.Current!;
+        Activity.Current = null;
+        string continued;
+        using (Handlers.StartActivity("expire authorization", ActivityKind.Internal, default(ActivityContext),
+                   links: [new ActivityLink(step.Context)]))
+        using (Handlers.StartActivity("handle TimeOutPayment"))
+            continued = ContinueWithALink(traceparent, name, childName);
+        Activity.Current = step;
+        return continued;
+    }
+
+    public static Activity StartOpenFromContinuedWork(string name, string traceparent)
+    {
+        var step = Activity.Current!;
+        Activity.Current = null;
+        Activity work;
+        using (Handlers.StartActivity("expire authorization", ActivityKind.Internal, default(ActivityContext),
+                   links: [new ActivityLink(step.Context)]))
+        using (Handlers.StartActivity("handle TimeOutPayment"))
+            work = StartOpenWithALink(name, traceparent);
+        Activity.Current = step;
+        return work;
+    }
+
+    public static string Finished(string name)
+    {
+        var previous = Activity.Current;
+        Activity.Current = null;
+        string traceparent;
+        using (var span = Handlers.StartActivity(name)!)
+            traceparent = span.Id!;
+        Activity.Current = previous;
+        return traceparent;
+    }
+
     public static Activity StartOpenWithALink(string name, string traceparent)
     {
         var previous = Activity.Current;

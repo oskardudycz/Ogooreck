@@ -453,6 +453,8 @@ public Task ExpiringAnUnpaidOrder_AppendsOrderExpired() =>
 
 Without the `links:` argument this test fails, because `ExpectAppended` finds no event. `OrderExpired` carries the trace of the Given step, which wrote the order's last event, so Ogooreck doesn't count it for the When step. The link points from the work's span to the current activity, which is the request the When step sent. Ogooreck counts for a step also the events and messages written under a span that links to the step's trace, or under a span below it. The rest of the earlier trace still doesn't count, so the Given step's `OrderPlaced` stays out of the When step's events.
 
+The links can form a chain. A background worker that the step runs may start a new trace for each due order, linked to the step, and send a command from it. The command's handler may then continue the order's earlier trace, with a link to its own span. Ogooreck follows such links span by span: a span that links to a span already counted for the step counts too, with the spans below it. Only the spans the chain reaches count, so the earlier trace's own spans stay out.
+
 The same holds for `ExpectPublished` and `ExpectTrace`, and for spans exported over OTLP. Over OTLP, the work's span can arrive after its events, so Ogooreck checks again as spans arrive. With an `OtlpReceiver` or your own telemetry source, Ogooreck can't know whether more spans will come, so a failing `ExpectPublished` or `ExpectAppended` on a recorder with a catch-up fails at the deadline instead of at once.
 
 ## An app with no idle signal

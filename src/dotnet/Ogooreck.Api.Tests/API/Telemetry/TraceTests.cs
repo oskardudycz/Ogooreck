@@ -212,6 +212,38 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     }
 
     [Fact]
+    public async Task ExpectingSpansOfWorkThatContinuesAnEarlierTraceFromOtherContinuedWork_FindsThem()
+    {
+        var earlier = $"00-{ActivityTraceId.CreateRandom()}-{ActivitySpanId.CreateRandom()}-01";
+
+        await api.Given()
+            .When(Action(_ =>
+            {
+                ContinueFromContinuedWork(earlier, "close cart", "append");
+                return Task.CompletedTask;
+            }))
+            .Then([ExpectTrace(Span("close cart", Span("append")))], TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ExpectingASpanOfTheEarlierTraceThatContinuedWorkTakesOver_LeavesItOut()
+    {
+        var earlier = Finished("earlier checkout");
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given()
+                .When(Action(_ =>
+                {
+                    ContinueFromContinuedWork(earlier, "close cart", "append");
+                    return Task.CompletedTask;
+                }))
+                .Then([ExpectTrace(Span("earlier checkout"))], TestContext.Current.CancellationToken));
+
+        Assert.Contains("No span 'earlier checkout'", error.Message);
+        Assert.Contains("  close cart (trace ", error.Message);
+    }
+
+    [Fact]
     public async Task ExpectingASpanThatEndsAfterTheStep_PassesOnceItEnds()
     {
         var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -250,6 +282,27 @@ public class TraceTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
                 return Task.CompletedTask;
             }))
             .Then([ExpectTrace(Span("late timeout handling"))], TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ExpectingASpanOfWorkThatContinuesAnEarlierTraceFromOtherContinuedWorkAndEndsAfterTheStep_PassesOnceItEnds()
+    {
+        var earlier = $"00-{ActivityTraceId.CreateRandom()}-{ActivitySpanId.CreateRandom()}-01";
+        var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var spec = api.With(setup => setup.CatchUp(_ =>
+        {
+            ending.TrySetResult();
+            return Task.CompletedTask;
+        }));
+
+        await spec.Given()
+            .When(Action(context =>
+            {
+                var work = StartOpenFromContinuedWork("late cart closing", earlier);
+                _ = ending.Task.ContinueWith(_ => work.Stop(), TaskScheduler.Default);
+                return Task.CompletedTask;
+            }))
+            .Then([ExpectTrace(Span("late cart closing"))], TestContext.Current.CancellationToken);
     }
 
     [Fact]

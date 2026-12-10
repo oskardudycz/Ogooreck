@@ -37,6 +37,15 @@ public sealed class RecordedMessages(ApiSpecification<Program> app)
             return Task.CompletedTask;
         });
 
+    public TestStep ContinuingTheTraceOfTheLastAddedFromContinuedWork(params object[] messages) =>
+        Action(_ =>
+        {
+            var traceparent = TestSpans.ContinueFromContinuedWork(lastTraceparent!, "close cart", "append");
+            foreach (var message in messages)
+                Items.Add(new Observed(message, traceparent));
+            return Task.CompletedTask;
+        });
+
     public TestStep Adding(params object[] messages) =>
         Adding(traceparent => messages.Select(message => new Observed(message, traceparent)));
 

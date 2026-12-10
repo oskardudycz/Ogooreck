@@ -26,5 +26,7 @@ Ogooreck.API.CatchUpContext.Failed(string! consumer, System.Exception! error) ->
 static Ogooreck.API.ApiSpecification.ExpectConsumerFailure() -> Ogooreck.API.Expectation!
 Ogooreck.API.RecordedSpan.LinkedTraceIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Ogooreck.API.RecordedSpan.LinkedTraceIds.init -> void
+Ogooreck.API.RecordedSpan.LinkedSpans.get -> System.Collections.Generic.IReadOnlyList<(string! TraceId, string! SpanId)>!
+Ogooreck.API.RecordedSpan.LinkedSpans.init -> void
 static Ogooreck.API.ApiSpecification.On(Ogooreck.API.ApiSpecification! app, Ogooreck.API.TestStep! step) -> Ogooreck.API.TestStep!
 static Ogooreck.API.ApiSpecification.On<TProgram>(Ogooreck.API.ApiSpecification<TProgram!>! app, Ogooreck.API.TestStep! step) -> Ogooreck.API.TestStep!
