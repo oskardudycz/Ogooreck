@@ -24,7 +24,7 @@ public Task CheckingOut_PublishesAndHandlesOrderPlaced() =>
 <sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L158-L170' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiTrace' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`ExpectMetric` checks how much a counter grew since the Given steps ended:
+`ExpectMetric` checks how much a counter grew since the Given steps ended, and `ExpectGauge` checks a gauge's current value:
 
 <!-- snippet: ApiMetric -->
 <a id='snippet-ApiMetric'></a>

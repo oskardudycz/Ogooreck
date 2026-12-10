@@ -10,7 +10,7 @@ Your dashboards, alerts and whoever investigates a problem in production rely on
 
 snippet: ApiTrace
 
-`ExpectMetric` checks how much a counter grew since the Given steps ended:
+`ExpectMetric` checks how much a counter grew since the Given steps ended, and `ExpectGauge` checks a gauge's current value:
 
 snippet: ApiMetric
 
