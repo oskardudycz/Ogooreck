@@ -7,6 +7,7 @@ namespace Ogooreck.API;
 internal sealed class SpecificationSettings
 {
     private static readonly AsyncLocal<SpecificationSettings?> RunningOne = new();
+    private static readonly AsyncLocal<string?> CurrentStep = new();
     private readonly SemaphoreSlim startingGate = new(1, 1);
     private bool started;
     private volatile bool startingDone;
@@ -87,6 +88,12 @@ internal sealed class SpecificationSettings
     {
         get => RunningOne.Value;
         set => RunningOne.Value = value;
+    }
+
+    public static string? RunningStep
+    {
+        get => CurrentStep.Value;
+        set => CurrentStep.Value = value;
     }
 
     public SpecificationSettings RunningOrSelf =>

@@ -492,9 +492,9 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable, IRunApp
                 exception);
         }
 
-        var handler = handlerFactory?.Invoke() ?? new SocketsHttpHandler();
+        var handler = handlerFactory?.Invoke() ?? new SocketsHttpHandler { AllowAutoRedirect = false };
         if (handler is DelegatingHandler { InnerHandler: null } delegating)
-            delegating.InnerHandler = new SocketsHttpHandler();
+            delegating.InnerHandler = new SocketsHttpHandler { AllowAutoRedirect = false };
         var json = hostServices is null ? ApiJsonSettings.Web : ApiJsonSettings.FromServices(hostServices);
         return new StartedHost(handler, uri, json.Response);
     }

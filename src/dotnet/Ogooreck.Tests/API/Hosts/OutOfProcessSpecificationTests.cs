@@ -86,6 +86,27 @@ public class OutOfProcessSpecificationTests
     }
 
     [Fact]
+    public async Task RedirectFromAUrlHost_IsNotFollowed()
+    {
+        await using var server = EchoServer.Start();
+        await using var api = For(() => Task.FromResult(server.Address));
+
+        await api.Given().When(Get("/redirect")).Then([ExpectResponse(SeeOther, RedirectsTo("/echo"))], Ct);
+    }
+
+    [Fact]
+    public async Task RedirectThroughADelegatingHandlerWithoutInnerHandler_IsNotFollowed()
+    {
+        await using var server = EchoServer.Start();
+        var handler = new CountingHandler();
+        await using var api = For(() => Task.FromResult(server.Address), () => handler);
+
+        await api.Given().When(Get("/redirect")).Then([ExpectResponse(SeeOther, RedirectsTo("/echo"))], Ct);
+
+        Assert.Equal(1, handler.Requests);
+    }
+
+    [Fact]
     public async Task SubclassPassingTheAddressToItsBase_SendsRequestsThere()
     {
         await using var server = EchoServer.Start();
