@@ -370,14 +370,27 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
             CatchUpContext context)
         {
             using var checking = KafkaTracing.Source.StartActivity("Kafka check the consumer groups for other members");
-            var known = plugin.registry.Consumers.Keys.Select(consumer => consumer.MemberId).ToHashSet();
+            var known = RememberedMemberIds();
             var groups = OwnGroups(own,
                 await asking.Ask(admin => KafkaGroups.Describe(admin, [.. own.Select(consumer => consumer.GroupId!).Distinct()], registration.Deadline)));
+            known.UnionWith(RememberedMemberIds());
 
             foreach (var group in groups)
                 foreach (var member in group.Members.Where(member => !known.Contains(member.ConsumerId)))
                     throw new AssertionException(
                         $"Consumer group {group.GroupId} has a member (client {member.ClientId}, member id {member.ConsumerId}) that isn't a consumer the Kafka plugin decorated, so it takes partitions Ogooreck can't wait for. Resolve that consumer from DI, so the plugin wraps it, or configure the Kafka plugin with .CatchingUpWith(...) with your own wait.");
+        }
+
+        private HashSet<string?> RememberedMemberIds()
+        {
+            var ids = new HashSet<string?>();
+            foreach (var consumer in plugin.registry.Consumers.Keys)
+            {
+                consumer.RememberMemberId();
+                ids.Add(consumer.MemberId);
+            }
+
+            return ids;
         }
 
         private async Task<TrackedConsumer<TKey, TValue>[]> Joined(TrackedConsumer<TKey, TValue>[] consumers,
