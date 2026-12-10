@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Ogooreck.Assertions;
 
@@ -9,6 +8,14 @@ namespace Ogooreck.API;
 public sealed class WhenApiSpecificationBuilder
 {
     private const string WhenPhase = "When";
+
+    private static readonly Expectation GivenSucceeded = new(outcome =>
+    {
+        var status = outcome.Response!.StatusCode;
+        if ((int)status >= 400)
+            throw new AssertionException($"status was {ApiSpecification.Describe(status)}, expected a 2xx or 3xx response.");
+        return Task.CompletedTask;
+    });
 
     private readonly Lazy<StartedHost> host;
     private readonly SpecificationSettings settings;
@@ -69,11 +76,6 @@ public sealed class WhenApiSpecificationBuilder
 
     private async Task Then(Expectation[] expectations, Diagnostics run, CancellationToken ct)
     {
-        for (var index = 0; index < given.Length; index++)
-            if (given[index] is EventuallyStep)
-                throw new AssertionException(
-                    $"Given step {index + 1} {given[index].Kind}: Eventually(...) is allowed only as the When step; use the request without Eventually in Given.");
-
         var responses = new List<HttpResponseMessage>();
         var steps = new List<RecordedStep>();
         var telemetry = new TestTelemetry(settings);
@@ -90,7 +92,8 @@ public sealed class WhenApiSpecificationBuilder
             {
                 var step = given[index];
                 var phase = $"Given step {index + 1}";
-                var (response, where, _, _) = await Run(step, phase, started, responses, steps, telemetry, [], _ => false, _ => [], givenSpan, ct);
+                Expectation[] givenExpectations = step is EventuallyStep ? [GivenSucceeded] : [];
+                var (response, where, _, _) = await Run(step, phase, started, responses, steps, telemetry, givenExpectations, _ => false, _ => [], givenSpan, ct);
 
                 if (response is not null && !step.MayFail && (int)response.StatusCode >= 400)
                     throw new AssertionException(
@@ -260,14 +263,19 @@ public sealed class WhenApiSpecificationBuilder
             }
         }
 
+        async Task ExecuteStep(CancellationToken token) =>
+            response = step is EventuallyStep ? await SendEventually(token) : await Send(token);
+
         try
         {
             using var span = Diagnostics.Start(phase, null, parent, phaseTag);
             using (Diagnostics.Measure(Diagnostics.Steps, phaseTag))
                 try
                 {
-                    await catchUp.RunStep(async token =>
-                        response = step is EventuallyStep ? await SendEventually(token) : await Send(token), Where);
+                    if (step.SkipsCatchUp)
+                        await ExecuteStep(ct);
+                    else
+                        await catchUp.RunStep(ExecuteStep, Where);
                 }
                 finally
                 {
@@ -278,18 +286,19 @@ public sealed class WhenApiSpecificationBuilder
                 responses.Add(response);
             steps.Add(recorded);
 
-            using (var catchingUp = Diagnostics.Start("catch-up", Diagnostics.CatchUps, span, phaseTag))
-                try
-                {
-                    await catchingUp.Within(() => catchUp.AfterStep(Where(), [.. stepCatchUps(Where)]));
-                    if (catchUp.Skipped is { Length: > 0 } skipped)
-                        catchingUp.Tag("ogooreck.catch_up.skipped", skipped);
-                }
-                catch (Exception exception) when (!ct.IsCancellationRequested)
-                {
-                    catchingUp.Fail(exception);
-                    throw;
-                }
+            if (!step.SkipsCatchUp)
+                using (var catchingUp = Diagnostics.Start("catch-up", Diagnostics.CatchUps, span, phaseTag))
+                    try
+                    {
+                        await catchingUp.Within(() => catchUp.AfterStep(Where(), [.. stepCatchUps(Where)]));
+                        if (catchUp.Skipped is { Length: > 0 } skipped)
+                            catchingUp.Tag("ogooreck.catch_up.skipped", skipped);
+                    }
+                    catch (Exception exception) when (!ct.IsCancellationRequested)
+                    {
+                        catchingUp.Fail(exception);
+                        throw;
+                    }
             return (response, Where(), traceId, catchUp);
         }
         catch (Exception exception) when (ct.IsCancellationRequested)
@@ -322,15 +331,4 @@ public sealed class WhenApiSpecificationBuilder
 
     private static string WhereOf(string phase, TestStep step, HttpRequestMessage? request) =>
         request is null ? $"{phase} {step.Kind}" : $"{phase} {step.Kind} {ApiSpecification.Describe(request)}";
-}
-
-internal readonly record struct TestCaller(string Test, string File, int Line)
-{
-    public static TestCaller Of(StackFrame caller, string method, string file, int line)
-    {
-        var type = caller.GetMethod()!.DeclaringType!;
-        while (type.DeclaringType is not null && type.IsDefined(typeof(CompilerGeneratedAttribute), false))
-            type = type.DeclaringType;
-        return new($"{type.FullName}.{method}", file, line);
-    }
 }

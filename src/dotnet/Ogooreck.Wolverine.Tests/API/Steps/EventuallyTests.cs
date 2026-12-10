@@ -64,16 +64,19 @@ public class EventuallyTests(AppApi api)
     }
 
     [Fact]
-    public async Task UsingEventuallyInGiven_FailsSayingItBelongsInWhen()
+    public async Task UsingEventuallyInGiven_RepeatsUntilTheRequestSucceedsAndCatchesUpWithWolverine()
     {
-        var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            api.Given(AddProduct(orderId, "socks"), Eventually(GetOrder(orderId)))
-                .When(GetOrder(orderId))
-                .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken));
+        var attempts = 0;
 
-        Assert.Equal(
-            "Given step 2 eventually request: Eventually(...) is allowed only as the When step; use the request without Eventually in Given.",
-            error.Message);
+        await api.Given(
+                AddProduct(orderId, "socks"),
+                Eventually(Request(client =>
+                    client.PostAsync($"/carts/{(++attempts < 3 ? Guid.NewGuid() : orderId)}/checkout", null,
+                        TestContext.Current.CancellationToken))))
+            .When(Eventually(CountedGetOrder()))
+            .Then([ExpectResponse(OK, Body(PlacedView))], TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, attempts);
     }
 
     [Fact]

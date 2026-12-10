@@ -15,6 +15,8 @@ public abstract class TestStep
 
     internal virtual bool MayFail => false;
 
+    internal virtual bool SkipsCatchUp => false;
+
     internal abstract string Kind { get; }
 
     internal abstract Task<HttpResponseMessage?> Run(HttpClient client, StepContext context, CancellationToken ct);
@@ -92,4 +94,18 @@ internal sealed class EventuallyStep(RequestStep request): TestStep
 
     internal override Task<HttpResponseMessage?> Run(HttpClient client, StepContext context, CancellationToken ct) =>
         request.Run(client, context, ct);
+}
+
+internal sealed class WithoutCatchUpStep(TestStep step): TestStep
+{
+    public TestStep Step => step;
+
+    internal override bool MayFail => step.MayFail;
+
+    internal override bool SkipsCatchUp => true;
+
+    internal override string Kind => step.Kind;
+
+    internal override Task<HttpResponseMessage?> Run(HttpClient client, StepContext context, CancellationToken ct) =>
+        step.Run(client, context, ct);
 }

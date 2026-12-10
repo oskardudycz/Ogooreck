@@ -64,12 +64,73 @@ public class EventuallyTests(ApiSpecification<Program> api): IClassFixture<ApiSp
     }
 
     [Fact]
-    public async Task UsingEventuallyInGiven_FailsSayingItBelongsInWhen()
+    public async Task UsingEventuallyInGiven_RepeatsUntilTheRequestSucceeds()
     {
-        var error = await Assert.ThrowsAsync<AssertionException>(() =>
-            api.Given(Eventually(GetCart(cartId))).When(GetCart(cartId)).Then([ExpectResponse(NotFound)], ct));
+        var attempts = 0;
 
-        Assert.Contains("Given step 1 eventually request: Eventually(...) is allowed only as the When step", error.Message);
+        await api.Given(
+                AddProduct(cartId, "socks"),
+                Eventually(Request(client =>
+                    client.GetAsync($"/carts/{(++attempts < 3 ? Guid.NewGuid() : cartId)}", ct))))
+            .When(GetCart(cartId))
+            .Then([ExpectResponse(OK)], ct);
+
+        Assert.Equal(3, attempts);
+    }
+
+    [Fact]
+    public async Task UsingEventuallyInGivenPastTheDeadline_FailsWithTheAttemptsAndTheLastResponse()
+    {
+        await using var spec = api.With(setup => setup.Deadline(TimeSpan.FromMilliseconds(200)));
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            spec.Given(Eventually(GetCart(cartId)))
+                .When(GetCart(cartId))
+                .Then([ExpectResponse(NotFound)], ct));
+
+        Assert.Matches(@"Given step 1 eventually request GET /carts/[^:]+: the response expectations still failed when the deadline of 00:00:00\.2000000 passed, after \d+ attempts\. Last response: 404 NotFound", error.Message);
+    }
+
+    [Fact]
+    public async Task RunningAGivenStepWithoutCatchUp_SkipsTheCatchUpAfterThatStep()
+    {
+        var catchUps = 0;
+        var tracks = 0;
+        await using var spec = api.With(setup => setup
+            .CatchUp(_ =>
+            {
+                catchUps++;
+                return Task.CompletedTask;
+            })
+            .CatchUp(async (step, token) =>
+            {
+                tracks++;
+                await step(token);
+            }));
+
+        await spec.Given(WithoutCatchUp(AddProduct(cartId, "socks")))
+            .When(GetCart(cartId))
+            .Then([ExpectResponse(OK)], ct);
+
+        Assert.Equal(1, catchUps);
+        Assert.Equal(1, tracks);
+    }
+
+    [Fact]
+    public async Task RunningAGivenAttemptWithoutCatchUpOnAnotherApp_RunsOnThatAppAndAllowsFailure()
+    {
+        var catchUps = 0;
+        await using var other = new ApiSpecification<Program>().CatchUp(_ =>
+        {
+            catchUps++;
+            return Task.CompletedTask;
+        });
+
+        await api.Given(WithoutCatchUp(Attempt(On(other, GetCart(cartId)))))
+            .When(GetCart(cartId))
+            .Then([ExpectResponse(NotFound)], ct);
+
+        Assert.Equal(1, catchUps);
     }
 
     [Fact]

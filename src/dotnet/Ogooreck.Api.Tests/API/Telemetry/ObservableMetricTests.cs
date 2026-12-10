@@ -68,6 +68,59 @@ public class ObservableMetricTests
                 TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    public async Task ExpectingAGaugeAfterGivenSteps_ChecksItsCurrentValue()
+    {
+        var cartId = Guid.NewGuid();
+        var name = $"orders.in_progress.{cartId:N}";
+        var inProgress = 0;
+        using var meter = new Meter($"Ogooreck.Api.Tests.Gauge.{cartId:N}");
+        meter.CreateObservableGauge(name, () =>
+            new Measurement<int>(inProgress, new KeyValuePair<string, object?>("cart.id", cartId.ToString())));
+        await using var spec = For<Program>();
+
+        await spec.Given(Action(_ =>
+            {
+                inProgress = 2;
+                return Task.CompletedTask;
+            }))
+            .When(GetCart(cartId))
+            .Then([ExpectGauge(name, new Dictionary<string, string> { ["cart.id"] = cartId.ToString() }, 2)],
+                TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ExpectingAGaugeWithAnotherValue_FailsSayingWhatWasFound()
+    {
+        var cartId = Guid.NewGuid();
+        var name = $"orders.in_progress.{cartId:N}";
+        using var meter = new Meter($"Ogooreck.Api.Tests.Gauge.{cartId:N}");
+        meter.CreateObservableGauge(name, () =>
+            new Measurement<int>(1, new KeyValuePair<string, object?>("cart.id", cartId.ToString())));
+        await using var spec = For<Program>();
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            spec.Given()
+                .When(GetCart(cartId))
+                .Then([ExpectGauge(name, new Dictionary<string, string> { ["cart.id"] = cartId.ToString() }, 2)],
+                    TestContext.Current.CancellationToken));
+
+        Assert.Contains($"ExpectGauge({name}, {{cart.id={cartId}}}, 2): expected value 2, but found 1.", error.Message);
+    }
+
+    [Fact]
+    public async Task ExpectingAGaugeThatWasNeverRecorded_FailsSayingNoneWasFound()
+    {
+        await using var spec = For<Program>();
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            spec.Given()
+                .When(GetCart(cartId: Guid.NewGuid()))
+                .Then([ExpectGauge("orders.missing", AnyTags, 1)], TestContext.Current.CancellationToken));
+
+        Assert.Contains("ExpectGauge(orders.missing, {}, 1): expected value 1, but found none.", error.Message);
+    }
+
     private static Ogooreck.API.TestStep[] FiveOpenCarts() =>
         [CreateCart(), CreateCart(), CreateCart(), CreateCart(), CreateCart()];
 
