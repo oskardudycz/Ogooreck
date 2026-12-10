@@ -42,7 +42,7 @@ public sealed class OtlpReceiver: ITelemetrySource
     private readonly object gate = new();
     private readonly List<(Recorded<RecordedSpan> Spans, Recorded<RecordedMeasurement> Measurements)> sinks = [];
     private readonly Dictionary<string, Sender> senders = [];
-    private TaskCompletionSource nextMetricsExport = NewExport();
+    private readonly ChangeSignal metricsExported = new();
 
     private OtlpReceiver(WebApplication app, OtlpReceiverOptions options, TimeProvider clock)
     {
@@ -127,11 +127,10 @@ public sealed class OtlpReceiver: ITelemetrySource
 
         while (true)
         {
-            Task next;
+            var next = metricsExported.Next;
             TimeSpan? untilSilent;
             lock (gate)
             {
-                next = nextMetricsExport.Task;
                 var now = clock.GetUtcNow();
                 var delivered = senders.Where(sender => sender.Value.Exports - before.GetValueOrDefault(sender.Key) >= 2)
                     .Select(sender => sender.Key).ToHashSet();
@@ -190,8 +189,6 @@ public sealed class OtlpReceiver: ITelemetrySource
         }
     }
 
-    private static TaskCompletionSource NewExport() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-
     private void MapExports()
     {
         app.MapPost("/v1/traces", (HttpRequest request) => Receive(request, bytes =>
@@ -208,7 +205,7 @@ public sealed class OtlpReceiver: ITelemetrySource
                 foreach (var measurement in measurements)
                     sink.Measurements.Add(measurement);
             CountExport(OtlpDecoder.Senders(bytes));
-            SignalMetricsExport();
+            metricsExported.Notify();
         }));
     }
 
@@ -246,18 +243,6 @@ public sealed class OtlpReceiver: ITelemetrySource
     {
         lock (gate)
             return sinks.ToArray();
-    }
-
-    private void SignalMetricsExport()
-    {
-        TaskCompletionSource arrived;
-        lock (gate)
-        {
-            arrived = nextMetricsExport;
-            nextMetricsExport = NewExport();
-        }
-
-        arrived.SetResult();
     }
 
     private async Task<IResult> Receive(HttpRequest request, Action<byte[]> record)

@@ -1,32 +1,18 @@
 using JasperFx.Events.Projections;
+using Ogooreck.API;
 
 namespace Ogooreck.Marten;
 
 internal sealed class ShardChanges: IObserver<ShardState>
 {
-    private readonly Lock gate = new();
-    private TaskCompletionSource next = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly ChangeSignal signal = new();
 
-    public Task Next()
-    {
-        lock (gate)
-            return next.Task;
-    }
+    public Task Next() => signal.Next;
 
-    public void OnNext(ShardState value) => Swap().SetResult();
+    public void OnNext(ShardState value) => signal.Notify();
 
     public void OnCompleted() =>
-        Swap().SetException(new InvalidOperationException("Marten stopped tracking the progress of the async projections."));
+        signal.Fail(new InvalidOperationException("Marten stopped tracking the progress of the async projections."));
 
-    public void OnError(Exception error) => Swap().SetException(error);
-
-    private TaskCompletionSource Swap()
-    {
-        lock (gate)
-        {
-            var changed = next;
-            next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            return changed;
-        }
-    }
+    public void OnError(Exception error) => signal.Fail(error);
 }

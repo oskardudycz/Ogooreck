@@ -34,7 +34,7 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
     {
         RememberMemberId();
         Interlocked.Increment(ref inside);
-        registry.Changed.Raise();
+        registry.Changed.Notify();
     }
 
     public void Leaving(object? consumed)
@@ -42,7 +42,7 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
         if (consumed is ConsumeResult<TKey, TValue> { IsPartitionEOF: false } result)
             Read(result);
         Interlocked.Decrement(ref inside);
-        registry.Changed.Raise();
+        registry.Changed.Notify();
     }
 
     public IReadOnlyList<RepeatedRead<TKey, TValue>> TakeRepeatedReads()

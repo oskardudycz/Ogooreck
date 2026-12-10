@@ -19,18 +19,11 @@ internal sealed class HostState(Recorded<RabbitMQMessage> published, int attempt
     private readonly HashSet<(string Queue, MessageKey Message)> failing = [];
     private readonly List<DeliveryReport> reports = [];
     private int reported;
-    private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly ChangeSignal changed = new();
 
     public IConnection? Connection { get; private set; }
 
-    public Task Changed
-    {
-        get
-        {
-            lock (gate)
-                return changed.Task;
-        }
-    }
+    public Task Changed => changed.Next;
 
     public IReadOnlyCollection<string> ConsumedQueues
     {
@@ -180,15 +173,9 @@ internal sealed class HostState(Recorded<RabbitMQMessage> published, int attempt
 
     private void Changing(Action change)
     {
-        TaskCompletionSource signalled;
         lock (gate)
-        {
             change();
-            signalled = changed;
-            changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        }
-
-        signalled.SetResult();
+        changed.Notify();
     }
 
     private void Published(object?[] arguments) =>

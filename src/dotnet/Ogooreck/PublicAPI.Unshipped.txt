@@ -32,3 +32,8 @@ Ogooreck.API.RecordedMeasurement.SpanId.get -> string?
 Ogooreck.API.RecordedMeasurement.SpanId.init -> void
 static Ogooreck.API.ApiSpecification.On(Ogooreck.API.ApiSpecification! app, Ogooreck.API.TestStep! step) -> Ogooreck.API.TestStep!
 static Ogooreck.API.ApiSpecification.On<TProgram>(Ogooreck.API.ApiSpecification<TProgram!>! app, Ogooreck.API.TestStep! step) -> Ogooreck.API.TestStep!
+Ogooreck.API.ChangeSignal
+Ogooreck.API.ChangeSignal.ChangeSignal() -> void
+Ogooreck.API.ChangeSignal.Fail(System.Exception! error) -> void
+Ogooreck.API.ChangeSignal.Next.get -> System.Threading.Tasks.Task!
+Ogooreck.API.ChangeSignal.Notify() -> void
