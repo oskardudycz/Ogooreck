@@ -28,8 +28,9 @@ internal sealed class TrackedConsumer<TKey, TValue>(IConsumer<TKey, TValue> inne
 
     public void RememberMemberId()
     {
-        if (HasPolled)
-            MemberId = Inner.MemberId;
+        lock (gate)
+            if (!disposed && HasPolled)
+                MemberId = Inner.MemberId;
     }
 
     public bool InsideConsume => Volatile.Read(ref inside) > 0;
