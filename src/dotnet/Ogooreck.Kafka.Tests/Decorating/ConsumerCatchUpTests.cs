@@ -116,6 +116,57 @@ public class ConsumerCatchUpTests(KafkaBroker broker): IDisposable
             .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
+    [Fact]
+    public async Task DecoratedConsumerThatRejoinsItsGroup_IsStillRecognizedAsOwnConsumer()
+    {
+        var app = AppSettings.Own(await broker.NewTopic());
+        var services = new AppServicesPlugin();
+        await using var shop = new KafkaApi(broker, app,
+            new ExtraConsumerPlugin(broker, $"audit-{Guid.NewGuid()}"), Messaging.Kafka, services);
+        await shop.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
+
+        var audit = services.Services.GetServices<IConsumer<string, string>>().First();
+        using (var firstJoin = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            audit.Subscribe(app.Topic);
+            var firstPolling = Poll(audit, firstJoin.Token);
+            while (audit.Assignment.Count == 0 || string.IsNullOrEmpty(audit.MemberId))
+                await Task.Delay(TimeSpan.FromMilliseconds(20), ct);
+            await shop.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
+            await firstJoin.CancelAsync();
+            await firstPolling;
+        }
+
+        var firstMemberId = audit.MemberId;
+        audit.Unsubscribe();
+        audit.Subscribe(app.Topic);
+        using var rejoined = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var polling = Poll(audit, rejoined.Token);
+        while (audit.Assignment.Count == 0 || string.IsNullOrEmpty(audit.MemberId) || audit.MemberId == firstMemberId)
+            await Task.Delay(TimeSpan.FromMilliseconds(20), ct);
+
+        await shop.Given()
+            .When(CheckOut(cartId))
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
+
+        await rejoined.CancelAsync();
+        await polling;
+        audit.Close();
+    }
+
+    private static Task Poll(IConsumer<string, string> consumer, CancellationToken ct) =>
+        Task.Run(() =>
+        {
+            try
+            {
+                while (true)
+                    consumer.Consume(ct);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, CancellationToken.None);
+
     private async Task ConsumeUntilJoined(IConsumer<string, string> consumer, string topic)
     {
         consumer.Subscribe(topic);
