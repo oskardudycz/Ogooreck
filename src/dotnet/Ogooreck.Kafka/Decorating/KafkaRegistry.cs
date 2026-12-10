@@ -11,7 +11,7 @@ internal sealed class KafkaRegistry<TKey, TValue>
 
     public ConcurrentDictionary<TopicPartitionOffsetKey, int> Reads { get; } = new();
 
-    public KafkaSignal Changed { get; } = new();
+    public ChangeSignal Changed { get; } = new();
 }
 
 internal sealed record TopicPartitionOffsetKey(string Topic, int Partition, long Offset);

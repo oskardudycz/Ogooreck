@@ -14,16 +14,9 @@ internal sealed class InProcessTelemetry: ITelemetrySource
     private readonly Lock collecting = new();
     private readonly Lock opening = new();
     private readonly Dictionary<ActivitySpanId, Activity> open = [];
-    private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly ChangeSignal changed = new();
 
-    public Task Changed
-    {
-        get
-        {
-            lock (opening)
-                return changed.Task;
-        }
-    }
+    public Task Changed => changed.Next;
 
     public IReadOnlyList<RecordedSpan> Open()
     {
@@ -98,15 +91,9 @@ internal sealed class InProcessTelemetry: ITelemetrySource
 
     private void Opening(Action change)
     {
-        TaskCompletionSource signalled;
         lock (opening)
-        {
             change();
-            signalled = changed;
-            changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        }
-
-        signalled.SetResult();
+        changed.Notify();
     }
 
     internal static string StringOf(object? value) =>
