@@ -7,6 +7,7 @@ namespace Ogooreck.Kafka;
 
 internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, string[] topics): IAsyncDisposable
 {
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(20);
     private readonly CancellationTokenSource stopping = new();
     private readonly Lock gate = new();
     private readonly ConcurrentQueue<ActivityEvent> happened = new();
@@ -53,7 +54,9 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
             {
                 Happened($"assigned partitions: {string.Join(", ", partitions.OrderBy(partition => partition.Topic).ThenBy(partition => partition.Partition.Value).Select(partition => $"{partition.Topic} [{partition.Partition.Value}]"))}");
                 var ends = partitions.Select(partition =>
-                    new TopicPartitionOffset(partition, EndOf(assigning, partition, requestTimeout))).ToList();
+                    new TopicPartitionOffset(partition,
+                        PartitionOffsets.EndOf(() => assigning.QueryWatermarkOffsets(partition, requestTimeout),
+                            partition, Happened, RetryDelay, stopping.Token))).ToList();
                 assigned.TrySetResult();
                 return ends;
             })
@@ -61,21 +64,6 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
         consumer.Subscribe(topics);
         consuming = Task.Run(() => Consume(consumer));
         await assigned.Task;
-    }
-
-    private Offset EndOf(IConsumer<string, string> consumer, TopicPartition partition, TimeSpan requestTimeout)
-    {
-        while (true)
-        {
-            try
-            {
-                return consumer.QueryWatermarkOffsets(partition, requestTimeout).High;
-            }
-            catch (KafkaException exception) when (exception.Error.Code == ErrorCode.NotLeaderForPartition && !stopping.IsCancellationRequested)
-            {
-                Happened($"Kafka error: {partition.Topic} [{partition.Partition.Value}]: {exception.Error.Reason}");
-            }
-        }
     }
 
     private void Happened(string name) => happened.Enqueue(new ActivityEvent(name));

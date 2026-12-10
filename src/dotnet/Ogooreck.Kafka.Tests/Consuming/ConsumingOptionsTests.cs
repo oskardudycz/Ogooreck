@@ -91,7 +91,7 @@ public class ConsumingOptionsTests(KafkaBroker broker)
     [Fact]
     public async Task StartingTheConsumingPluginRightAfterItsTopicIsCreated_StartsOnceThePartitionsAnswer()
     {
-        var topic = await broker.NewTopic(partitions: 100);
+        var topic = await broker.NewTopic();
         await using var kafka = KafkaPlugin.Consuming(() => Task.FromResult(broker.BootstrapServers), [topic]);
         await using var shop = broker.PublishOnly.With(spec => spec.Use(kafka));
 
