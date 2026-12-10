@@ -33,6 +33,11 @@ public sealed class EchoServer: IAsyncDisposable
             port = context.Connection.LocalPort,
             traceparent = context.Request.Headers["traceparent"].ToString()
         }));
+        app.MapGet("/redirect", (HttpResponse response) =>
+        {
+            response.Headers.Location = "/echo";
+            return Results.StatusCode(StatusCodes.Status303SeeOther);
+        });
         app.Start();
         var address = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!
             .Addresses.Single());

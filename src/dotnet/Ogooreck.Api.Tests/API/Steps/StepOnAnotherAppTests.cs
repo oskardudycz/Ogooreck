@@ -119,6 +119,21 @@ public class StepOnAnotherAppTests
             .Then([ExpectPublished(new OrderPlaced(cartId)), ExpectAppended(new CartClosed(cartId))], ct);
     }
 
+    [Fact]
+    public async Task StartingAGivenWhenThenInsideAnotherRunsStep_FailsPointingToOn()
+    {
+        await using var carts = new ApiSpecification<Program>();
+        await using var orders = new ApiSpecification<Program>();
+
+        var error = await Assert.ThrowsAsync<Ogooreck.Assertions.AssertionException>(() =>
+            carts.Given(Action(ctx => orders.Given(AddProduct(cartId, "socks")).When(GetCart(cartId)).Then([ExpectResponse(OK)], ctx.CancellationToken)))
+                .When(GetCart(cartId))
+                .Then([ExpectResponse(NotFound)], ct));
+
+        Assert.Contains("Given step 1 action", error.Message);
+        Assert.Contains("On(otherApp, step)", error.Message);
+    }
+
     private sealed class SharedExpiries(Channel<string> expiries, CartExpiries progress, bool handles): ISpecificationPlugin
     {
         public void Register(SpecificationPluginRegistration registration)

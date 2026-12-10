@@ -46,6 +46,9 @@ public sealed class WhenApiSpecificationBuilder
     /// </example>
     public async Task Then(Expectation[] expectations, CancellationToken ct)
     {
+        if (SpecificationSettings.RunningStep is { } outerStep)
+            throw new AssertionException(
+                $"A Given/When/Then run started inside {outerStep}. Use On(otherApp, step) to run a step on another app in the same scenario.");
         using var run = Diagnostics.Start("Ogooreck Given/When/Then", Diagnostics.Runs)
             .Tag("code.function.name", caller.Test)
             .Tag(Diagnostics.TestCaseName, caller.Test)
@@ -146,40 +149,38 @@ public sealed class WhenApiSpecificationBuilder
         new(responses.ToArray(), steps.ToArray(), "Then", $"00-{traceId}-{ActivitySpanId.CreateRandom()}-01", settings.Publishing,
             settings.AppendingToStream, json, settings.Clock, ct);
 
-    private async Task<StartedHost> Before(Diagnostics run, string firstStep, CancellationToken ct)
+    private Task<StartedHost> Before(Diagnostics run, string firstStep, CancellationToken ct) =>
+        StartApp(host, settings, run, firstStep, ct);
+
+    private async Task StartOthers(Diagnostics run, string firstStep, CancellationToken ct)
     {
-        if (host.IsValueCreated && settings.Started)
-            return host.Value;
+        foreach (var other in others)
+            await StartApp(other.Host, other.Settings, run, firstStep, ct);
+    }
+
+    private static async Task<StartedHost> StartApp(Lazy<StartedHost> appHost, SpecificationSettings appSettings,
+        Diagnostics run, string firstStep, CancellationToken ct)
+    {
+        if (appHost.IsValueCreated && appSettings.Started)
+            return appHost.Value;
 
         using var before = Diagnostics.Start("Before", Diagnostics.Starts, run);
         StartedHost started;
-        if (host.IsValueCreated)
-            started = host.Value;
+        if (appHost.IsValueCreated)
+            started = appHost.Value;
         else
             using (var startingApp = Diagnostics.Start("start app", null, before))
                 try
                 {
-                    started = host.Value;
+                    started = appHost.Value;
                 }
                 catch (Exception exception)
                 {
                     startingApp.Fail(exception);
                     throw;
                 }
-        await settings.EnsureStarted(firstStep, settings.Json ?? started.Json, before, ct);
+        await appSettings.EnsureStarted(firstStep, appSettings.Json ?? started.Json, before, ct);
         return started;
-    }
-
-    private async Task StartOthers(Diagnostics run, string firstStep, CancellationToken ct)
-    {
-        foreach (var other in others)
-        {
-            if (other.Settings.Started)
-                continue;
-            using var before = Diagnostics.Start("Before", Diagnostics.Starts, run);
-            var started = other.Host.Value;
-            await other.Settings.EnsureStarted(firstStep, other.Settings.Json ?? started.Json, before, ct);
-        }
     }
 
     private static void ThrowIfCancelledBefore(string phase, CancellationToken ct)
@@ -219,6 +220,7 @@ public sealed class WhenApiSpecificationBuilder
             sending = handler;
             using (client)
             {
+                SpecificationSettings.RunningStep = $"{phase} {step.Kind}";
                 try
                 {
                     return await step.Run(client,
@@ -228,6 +230,7 @@ public sealed class WhenApiSpecificationBuilder
                 }
                 finally
                 {
+                    SpecificationSettings.RunningStep = null;
                     lastRequest = handler.LastRequest;
                 }
             }
