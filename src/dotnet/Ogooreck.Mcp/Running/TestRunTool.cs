@@ -36,9 +36,11 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
 
         var runs = repeat ?? (repeatFor is null ? 1 : int.MaxValue);
         var repeating = Stopwatch.StartNew();
+        var outliers = new DurationOutliers();
         for (var attempt = 1; ; attempt++)
         {
-            var result = await RunOnce(path, arguments ?? [], hangTimeout, coverage, coverageFiles, coverageTop, coverageSort, attempt, ct);
+            var (result, ran) = await RunOnce(path, arguments ?? [], hangTimeout, coverage, coverageFiles, coverageTop, coverageSort, attempt, ct);
+            outliers.Record(ran);
             if (!Stops(result, repeatUntil) && attempt < runs
                 && (repeatFor is null || repeating.Elapsed < TimeSpan.FromSeconds(repeatFor.Value)))
                 continue;
@@ -48,7 +50,7 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
             if (result.FailedTests.Length > 0 || result.ExitCode != 0)
                 activity.SetStatus(ActivityStatusCode.Error,
                     $"{result.FailedTests.Length} failed tests, exit code {result.ExitCode}");
-            return result;
+            return result with { DurationOutliers = outliers.Detect() };
         }
     }
 
@@ -58,7 +60,7 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
             : repeatUntil is null || result.FailedTests.Any(test =>
                 Regex.IsMatch($"{test.Name}\n{test.Message}", repeatUntil, RegexOptions.IgnoreCase));
 
-    private async Task<TestRunResult> RunOnce(string path, string[] arguments, double? hangTimeout, string? coverage,
+    private async Task<(TestRunResult Result, TrxResult[] Ran)> RunOnce(string path, string[] arguments, double? hangTimeout, string? coverage,
         string? coverageFiles, int coverageTop, CoverageSort coverageSort, int attempt, CancellationToken ct)
     {
         var spans = new CollectedSpans();
@@ -86,10 +88,11 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
                     .Select(run => new FailedRun(sources.Location(run), run.Error!, run.SpanId)).ToArray(),
                 sameFailure.Names[1..]))
             .ToArray();
-        var buildErrors = BuildErrorsIn(process.Output);
+        var buildErrors = BuildDiagnostics.Errors(process.Output, sources);
+        var buildWarnings = BuildDiagnostics.Warnings(process.Output, sources);
         string[] runErrors = [.. TrxResults.RunErrors(results.FullName), .. DotnetTestOutput.FailuresOutsideTests(process.Output), .. reported.Counts.Total == 0 && !process.Hung && buildErrors.Length == 0 ? ["No test ran."] : Array.Empty<string>()];
 
-        return new TestRunResult(
+        var result = new TestRunResult(
             process.Hung ? "hung" : process.ExitCode != 0 || failedTests.Length > 0 || runErrors.Length > 0 ? "failed" : "passed",
             process.ExitCode,
             process.Runner,
@@ -104,7 +107,9 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
                 .Select(test => new SlowTest(test.Test.Name, test.Test.Framework, test.Test.Duration.TotalSeconds,
                     tree.CoveredBySpansOf(test.Span).TotalSeconds))
                 .ToArray(),
+            [],
             buildErrors,
+            buildWarnings,
             runErrors,
             tree.Spans.Count,
             await JsonFiles.Write(SpansFile(), tree.Spans, ct),
@@ -118,6 +123,7 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
                 .ToArray(),
             CoverageReports.Read(results.FullName, coverage, coverageFiles, coverageTop, coverageSort, sources),
             results.FullName);
+        return (result, ran.Select(item => item.Test).ToArray());
     }
 
     private static string ThrownAt(TrxResult test)
@@ -141,21 +147,10 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
                 ["test.framework"] = test.Framework,
                 ["test.case.result.status"] = test.Passed ? "pass" : "fail"
             });
-
-    private BuildError[] BuildErrorsIn(string[] output) =>
-        output.Select(line => BuildErrorLine().Match(line)).Where(match => match.Success)
-            .Select(match => new BuildError(
-                $"{Path.GetRelativePath(sources.Root, match.Groups["file"].Value)}:{match.Groups["line"].Value}",
-                match.Groups["code"].Value, match.Groups["message"].Value))
-            .Distinct()
-            .ToArray();
-
-    [GeneratedRegex(@"^(?<file>[^(]+)\((?<line>\d+),\d+\): error (?<code>\w+): (?<message>.*?)(?: \[[^\]]+\])?$")]
-    private static partial Regex BuildErrorLine();
 }
 
 public sealed record TestRunResult(string Status, int ExitCode, string Runner, string ResultsFrom, string? LostDetails, double Seconds, int Attempts, TestCounts Tests, string[] Frameworks,
-    FailedTest[] FailedTests, SlowTest[] SlowestTests, BuildError[] BuildErrors, string[] RunErrors, int Spans, string SpansFile, string[] OutputTail, string[] RunningWhenAborted, NeverEndedSpan[] NeverEnded,
+    FailedTest[] FailedTests, SlowTest[] SlowestTests, DurationOutlier[] DurationOutliers, BuildError[] BuildErrors, BuildWarning[] BuildWarnings, string[] RunErrors, int Spans, string SpansFile, string[] OutputTail, string[] RunningWhenAborted, NeverEndedSpan[] NeverEnded,
     Coverage[] Coverage, string ResultsDirectory);
 
 public sealed record TestCounts(int Total, int Passed, int Failed, int Skipped);
@@ -166,6 +161,10 @@ public sealed record FailedRun(string Location, string Error, string SpanId);
 
 public sealed record SlowTest(string Name, string Framework, double Seconds, double SpanSeconds);
 
+public sealed record DurationOutlier(string Name, string Framework, double MinSeconds, double MedianSeconds, double MaxSeconds, double Ratio);
+
 public sealed record BuildError(string Location, string Code, string Message);
+
+public sealed record BuildWarning(string Location, string Code, string Message, int Count);
 
 public sealed record NeverEndedSpan(string TraceId, string SpanId, string[] EndedChildren);

@@ -107,6 +107,57 @@ public class BuildingTestRunTests(McpServer server): IClassFixture<McpServer>
         }
     }
 
+    [Fact]
+    public async Task RunningTestsOfAProjectWithBuildWarnings_GroupsThemByCodeWithCounts()
+    {
+        var project = Directory.CreateTempSubdirectory("ogooreck-mcp-warnings-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(project.FullName, "Warnings.Tests.csproj"),
+                """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net11.0</TargetFramework>
+                    <OutputType>Exe</OutputType>
+                    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+                    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.2" />
+                    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" PrivateAssets="all" />
+                  </ItemGroup>
+                </Project>
+                """,
+                TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(project.FullName, "WarningTests.cs"),
+                """
+                using Xunit;
+                public class WarningTests
+                {
+                    [Fact]
+                    public void PassesWithWarnings()
+                    {
+                        int first;
+                        int second;
+                        Assert.True(true);
+                    }
+                }
+                """,
+                TestContext.Current.CancellationToken);
+
+            var run = await server.TestRun(project.FullName, build: true);
+
+            Assert.Equal("passed", run.Status);
+            var warning = Assert.Single(run.BuildWarnings, item => item.Code == "CS0168");
+            Assert.Equal("WarningTests.cs:7", warning.Location);
+            Assert.Equal(2, warning.Count);
+        }
+        finally
+        {
+            project.Delete(true);
+        }
+    }
+
     private async Task<TestRunResult> RunBroken(DirectoryInfo project)
     {
         await File.WriteAllTextAsync(Path.Combine(project.FullName, "Broken.Tests.csproj"),
