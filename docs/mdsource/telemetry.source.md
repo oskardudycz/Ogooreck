@@ -44,9 +44,7 @@ Each test becomes a trace in the Aspire dashboard, Jaeger, an OpenTelemetry Coll
 
 The service is named after the test project unless you set `OTEL_SERVICE_NAME`. Ogooreck reads the other standard `OTEL_*` variables too, such as `OTEL_EXPORTER_OTLP_PROTOCOL` and `OTEL_EXPORTER_OTLP_HEADERS`.
 
-An app started with `For<Program>()` runs in the test process, so its spans are already in that export. Ogooreck starts the app with `OTEL_SDK_DISABLED=true`, so the app's own OpenTelemetry setup doesn't send each span a second time. When a test checks what that setup collects, set `OGOORECK_OTLP_EXPORT=false`: Ogooreck then exports nothing and leaves the app's setup on.
-
-While it exports, Ogooreck listens to every `ActivitySource`. Code that behaves differently when its source has a listener can pass with the export on and fail without it, so run such a test with plain `dotnet test` too.
+An app started with `For<Program>()` runs in the test process, so Ogooreck exports its spans once and suppresses the app's own OTLP exporter (`OTEL_SDK_DISABLED=true`) to avoid duplicates. Set `OGOORECK_OTLP_EXPORT=false` when a test needs to exercise the app's own OpenTelemetry setup directly.
 
 An app in its own process sends its own spans. They carry the step's trace id, because Ogooreck sends the `traceparent` header with each request, so they only need to reach the same backend:
 

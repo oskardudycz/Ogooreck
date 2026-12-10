@@ -23,7 +23,7 @@ Call these before the first step. Each replaces a default.
 |---|---|
 | `ApiSpecification<Program>`, `ApiSpecification.For<Program>()` | Starts the app in process with `WebApplicationFactory<Program>` on the first step |
 | `For<Program>(factory => factory.WithWebHostBuilder(...))` | Changes the host: settings, services |
-| `ApiSpecification.For(async () => address)` | Uses an app that runs out of process |
+| `ApiSpecification.For(async () => address)` | Uses an app that runs out of process (redirects aren't followed, matching in-process tests) |
 | `ApiSpecification.For(host)` | Uses a host you built with `UseTestServer()` |
 | `.Use(plugin)` | Adds a plugin; repeatable |
 | `.Deadline(TimeSpan)` | How long a catch-up or an expectation may wait before it fails; 30 seconds by default |
