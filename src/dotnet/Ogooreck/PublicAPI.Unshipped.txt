@@ -37,3 +37,5 @@ Ogooreck.API.ChangeSignal.ChangeSignal() -> void
 Ogooreck.API.ChangeSignal.Fail(System.Exception! error) -> void
 Ogooreck.API.ChangeSignal.Next.get -> System.Threading.Tasks.Task!
 Ogooreck.API.ChangeSignal.Notify() -> void
+static Ogooreck.API.ApiSpecification.ExpectGauge(string! name, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! tags, double value) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.WithoutCatchUp(Ogooreck.API.TestStep! step) -> Ogooreck.API.TestStep!

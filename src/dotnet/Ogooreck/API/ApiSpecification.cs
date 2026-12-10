@@ -420,6 +420,16 @@ public partial class ApiSpecification
     /// </example>
     public static TestStep Attempt(TestStep request) => new AttemptStep(request);
 
+    /// <summary>
+    /// A step that runs without waiting for catch-ups afterwards, so the next step can run while the app's reaction is still in flight.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// await api.Given(WithoutCatchUp(PlaceOrder(orderId))).When(CancelOrder(orderId)).Then([ExpectResponse(OK)], ct);
+    /// </code>
+    /// </example>
+    public static TestStep WithoutCatchUp(TestStep step) => new WithoutCatchUpStep(step);
+
     /// <summary>A Given or When step that runs on another app of the same test. Its catch-ups, recordings, traces and metrics count in this run, which waits until no app of the run records anything new.</summary>
     /// <example>
     /// <code>
@@ -451,7 +461,8 @@ public partial class ApiSpecification
     /// <remarks>
     /// Each attempt gets a fresh trace id. Spans and measurements of every attempt count for the test; messages count only from the final attempt.
     /// When the response expectations pass, catch-up runs and the other expectations run once. At the deadline the test fails with the last response.
-    /// It is allowed only as the When step, and it takes only a <c>Request(...)</c> step.
+    /// In When, it stops when all response expectations pass; in Given, it stops when the request succeeds (a status below 400).
+    /// It takes only a <c>Request(...)</c> step.
     /// </remarks>
     /// <example>
     /// <code>

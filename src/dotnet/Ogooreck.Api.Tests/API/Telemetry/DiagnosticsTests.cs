@@ -86,6 +86,35 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     }
 
     [Fact]
+    public async Task RunningATestThroughAHelper_NamesTheTestNotTheHelper()
+    {
+        await RunInHelper(cartId);
+
+        var run = RunOf($"When request GET /carts/{cartId}");
+        var test = $"{typeof(DiagnosticsTests).FullName}.{nameof(RunningATestThroughAHelper_NamesTheTestNotTheHelper)}";
+        Assert.Equal(test, run.GetTagItem("test.case.name"));
+    }
+
+    [Fact]
+    public async Task RunningOutsideATestContext_NamesTheCallingMethod()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        Task running;
+        using (ExecutionContext.SuppressFlow())
+            running = Task.Run(() => RunOutsideContext(cartId, ct), ct);
+        await running;
+
+        var run = RunOf($"When request GET /carts/{cartId}");
+        Assert.Equal($"{typeof(DiagnosticsTests).FullName}.{nameof(RunOutsideContext)}", run.GetTagItem("test.case.name"));
+    }
+
+    private Task RunInHelper(Guid id) =>
+        api.Given().When(GetCart(id)).Then([ExpectError(NotFound)], TestContext.Current.CancellationToken);
+
+    private Task RunOutsideContext(Guid id, CancellationToken ct) =>
+        api.Given().When(GetCart(id)).Then([ExpectError(NotFound)], ct);
+
+    [Fact]
     public async Task RunningATestInsideItsOwnSpan_NestsTheRunUnderIt()
     {
         using var testSpans = new ActivityListener

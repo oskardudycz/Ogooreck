@@ -150,6 +150,49 @@ public partial class ApiSpecification
         })
         { WaitsForSpans = true, WaitsForMetrics = true };
 
+    /// <summary>
+    /// Checks the current value of gauge <paramref name="name"/>, summed across series whose tags include <paramref name="tags"/>,
+    /// after the Given and When steps have run.
+    /// </summary>
+    /// <remarks>
+    /// Unlike <see cref="ExpectMetric"/>, this checks the gauge's latest reported value rather than its increase during the When step,
+    /// so Given steps can establish the state the gauge reflects.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// await api.Given(PlaceOrder(orderId))
+    ///     .When(GetOrder(orderId))
+    ///     .Then([ExpectGauge("orders.in_progress", new Dictionary&lt;string, string&gt; { ["cart.id"] = orderId.ToString() }, 1)], ct);
+    /// </code>
+    /// </example>
+    public static Expectation ExpectGauge(string name, IReadOnlyDictionary<string, string> tags, double value) =>
+        new(async outcome =>
+        {
+            var call = $"ExpectGauge({name}, {SpanTree.Describe(tags)}, {Format(value)})";
+            RequireTelemetry(outcome, call);
+
+            if (outcome.Telemetry.ChecksMetricsOnce)
+            {
+                var found = await outcome.Telemetry.Value($"{outcome.When}: {call}", name, tags, outcome.CancellationToken);
+                if (found != value)
+                    throw new AssertionException(
+                        $"{outcome.When}: {call}: expected value {Format(value)}, but found {Describe(found)}.");
+                return;
+            }
+
+            await Waiting.Until(outcome, call, () => outcome.Telemetry.MeasurementsArrived,
+                async ct =>
+                {
+                    var found = await outcome.Telemetry.Value($"{outcome.When}: {call}", name, tags, ct);
+                    return found == value ? null : Describe(found);
+                },
+                found =>
+                    $"{outcome.When}: {call}: expected value {Format(value)}, but found {found} when the deadline of {outcome.Deadline} passed.");
+        })
+        { WaitsForSpans = true, WaitsForMetrics = true };
+
+    private static string Describe(double? value) => value is { } found ? Format(found) : "none";
+
     private static void RequireTelemetry(Outcome outcome, string call)
     {
         if (outcome.Telemetry.IsOff)

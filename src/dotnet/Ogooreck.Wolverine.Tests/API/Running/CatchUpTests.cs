@@ -85,6 +85,17 @@ public class CatchUpTests(AppApi api, BareApp app)
     }
 
     [Fact]
+    public async Task RunningAStepWithoutCatchUp_SkipsWolverinesStepTracker()
+    {
+        await using var spec = AppApi.WithDeadline(TwoSeconds);
+        spec.Clock(new PassingClock());
+
+        await spec.Given()
+            .When(WithoutCatchUp(StartHeartbeat(Guid.NewGuid())))
+            .Then([ExpectResponse(NoContent)], TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task RunningWithoutACatchUp_StartsTheNextStepAtOnce()
     {
         await using var spec = app.With(setup => setup.Clock(new FakeTimeProvider()));

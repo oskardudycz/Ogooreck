@@ -23,6 +23,7 @@ internal sealed class OnStep(IRunApp app, TestStep step): TestStep
         {
             OnStep on => on.App,
             AttemptStep attempt => AppOf(attempt.Step),
+            WithoutCatchUpStep without => AppOf(without.Step),
             _ => null
         };
 }

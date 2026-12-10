@@ -88,14 +88,7 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
     {
         if (settings.Telemetry is not OtlpReceiver { WaitsForMetricsExport: true })
             await Collect(where, ct);
-        var measurements = settings.Measurements.Items();
-        var continued = Continued(
-            settings.Telemetry is InProcessTelemetry source ? [.. settings.Spans.Items(), .. source.Open()] : settings.Spans.Items(),
-            traceIds.Keys);
-        var counted = measurements
-            .Select((measurement, index) => (Measurement: measurement, BeforeBaseline: index < baseline))
-            .Where(each => each.Measurement.Instrument == name && HasTags(each.Measurement, tags) && Counts(each.Measurement, continued))
-            .ToList();
+        var counted = MatchingMeasurements(name, tags);
 
         var delta = counted
             .Where(each => !each.Measurement.IsCumulative && !each.BeforeBaseline)
@@ -111,6 +104,30 @@ internal sealed class TestTelemetry(SpecificationSettings settings)
             });
 
         return delta + cumulative;
+    }
+
+    public async Task<double?> Value(string where, string name, IReadOnlyDictionary<string, string> tags,
+        CancellationToken ct)
+    {
+        if (settings.Telemetry is not OtlpReceiver { WaitsForMetricsExport: true })
+            await Collect(where, ct);
+        var counted = MatchingMeasurements(name, tags);
+        return counted.Count == 0
+            ? null
+            : counted.GroupBy(each => SeriesOf(each.Measurement)).Sum(series => series.Last().Measurement.Value);
+    }
+
+    private List<(RecordedMeasurement Measurement, bool BeforeBaseline)> MatchingMeasurements(string name,
+        IReadOnlyDictionary<string, string> tags)
+    {
+        var measurements = settings.Measurements.Items();
+        var continued = Continued(
+            settings.Telemetry is InProcessTelemetry source ? [.. settings.Spans.Items(), .. source.Open()] : settings.Spans.Items(),
+            traceIds.Keys);
+        return measurements
+            .Select((measurement, index) => (Measurement: measurement, BeforeBaseline: index < baseline))
+            .Where(each => each.Measurement.Instrument == name && HasTags(each.Measurement, tags) && Counts(each.Measurement, continued))
+            .ToList();
     }
 
     private async Task Collect(string where, CancellationToken ct)

@@ -555,6 +555,58 @@ public class OtlpReceiverTests
     }
 
     [Fact]
+    public async Task ExpectingAGaugeOverOtlp_ChecksItsLatestValueEvenWhenSetInGiven()
+    {
+        await using var receiver = OtlpReceiver.Start();
+        await using var api = For(() => Task.FromResult(new Uri("http://localhost"))).Telemetry(receiver);
+        var tags = new Dictionary<string, string> { ["cart.id"] = "7" };
+        var cart = Text("cart.id", "7");
+
+        await api.Given(Action(_ => ExportMetrics(receiver, MetricsRequest(Gauge("orders.in_progress", NumberPoint(2, cart))))))
+            .When(Action(_ => Task.CompletedTask))
+            .Then([ExpectGauge("orders.in_progress", tags, 2)], Ct);
+    }
+
+    [Fact]
+    public async Task ExpectingAGaugeOverOtlpWithWaitForMetricsExport_ChecksOnceAfterExport()
+    {
+        await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true });
+        await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
+            .Telemetry(receiver)
+            .Clock(new FakeTimeProvider());
+        var tags = new Dictionary<string, string> { ["cart.id"] = "7" };
+        var cart = Text("cart.id", "7");
+
+        var then = api.Given()
+            .When(Action(_ => Task.CompletedTask))
+            .Then([ExpectGauge("orders.in_progress", tags, 3)], Ct);
+        while (!then.IsCompleted)
+            await ExportMetrics(receiver, MetricsRequest(Gauge("orders.in_progress", NumberPoint(3, cart))));
+
+        await then;
+    }
+
+    [Fact]
+    public async Task ExpectingAGaugeOverOtlpThatNeverMatches_FailsAtTheDeadline()
+    {
+        await using var receiver = OtlpReceiver.Start();
+        await using var api = For(() => Task.FromResult(new Uri("http://localhost")))
+            .Telemetry(receiver)
+            .Clock(new PassingClock())
+            .Deadline(TimeSpan.FromSeconds(2));
+        var tags = new Dictionary<string, string> { ["cart.id"] = "7" };
+        var cart = Text("cart.id", "7");
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            api.Given(Action(_ => ExportMetrics(receiver, MetricsRequest(Gauge("orders.in_progress", NumberPoint(1, cart))))))
+                .When(Action(_ => Task.CompletedTask))
+                .Then([ExpectGauge("orders.in_progress", tags, 2)], Ct));
+
+        Assert.Contains("ExpectGauge(orders.in_progress, {cart.id=7}, 2): expected value 2, but found 1 when the deadline of 00:00:02 passed.",
+            error.Message);
+    }
+
+    [Fact]
     public async Task ExpectingATraceOverOtlp_SeesTheSpansOfTheStepsTrace()
     {
         await using var receiver = OtlpReceiver.Start();
