@@ -24,7 +24,10 @@ public class BackgroundTestRunTests(McpServer server): IClassFixture<McpServer>
             }
         };
 
-        var result = await server.Client.CallToolWithPollingAsync(call, cancellationToken: TestContext.Current.CancellationToken);
+        var ct = TestContext.Current.CancellationToken;
+        await using var projectLock = await ProjectLock.Acquire(Fixture, exclusive: false, ct);
+
+        var result = await server.Client.CallToolWithPollingAsync(call, cancellationToken: ct);
 
         Assert.Contains("io.modelcontextprotocol/tasks", server.Client.ServerCapabilities.Extensions!.Keys);
         Assert.Equal(new TestCounts(1, 1, 0, 0), Structured<TestRunResult>(result).Tests);
