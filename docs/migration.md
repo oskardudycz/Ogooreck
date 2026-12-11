@@ -99,7 +99,7 @@ public Task ReadingACreatedCartByItsId_ShowsItOpen() =>
                 new Cart(ctx.CreatedId(), [], CartStatus.Open, 0)))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L31-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCreatedId' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L32-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCreatedId' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Name reusable sequences with `TestStep[]`, and join them with `Scenario(existing, more...)`:
@@ -147,10 +147,10 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
         api.Given(checkedOutCart)
             .When(CheckOut(cartId))
             .Then([ExpectError(Conflict,
-                new { title = "Cart already closed" })], ct);
+                new ProblemDetails { Title = "Cart already closed" })], ct);
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartScenarioTests.cs#L9-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiScenario' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartScenarioTests.cs#L10-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiScenario' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Split a chain that checks several behaviours into separate tests. For example, checking out belongs in When for the test of checkout's status, and in Given for the test that reads the placed order. Fixtures share the app and its connections; Given builds each test's business state.
