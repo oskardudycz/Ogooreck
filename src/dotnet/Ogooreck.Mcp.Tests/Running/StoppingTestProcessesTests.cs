@@ -15,7 +15,7 @@ public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServ
     public async Task RunningAHangingTestWithAHangTimeout_StopsTheRunAndNamesTheTest()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~NeverComes", "--", "xUnit.Explicit=on"],
-            hangTimeout: 0.1);
+            hangTimeout: 0.5);
 
         Assert.Equal("hung", run.Status);
         Assert.Equal([HangingTest], run.RunningWhenAborted);
