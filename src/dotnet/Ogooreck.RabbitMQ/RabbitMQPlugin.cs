@@ -34,11 +34,13 @@ namespace Ogooreck.RabbitMQ;
 /// </example>
 public sealed partial class RabbitMQPlugin: IDerivedPlugin
 {
+    private readonly CallOrder order;
     private readonly PluginSettings settings;
 
-    private RabbitMQPlugin(Recorded<RabbitMQMessage> published, PluginSettings settings, object? origin)
+    private RabbitMQPlugin(Recorded<RabbitMQMessage> published, CallOrder order, PluginSettings settings, object? origin)
     {
         Published = published;
+        this.order = order;
         this.settings = settings;
         Origin = origin ?? this;
     }
@@ -60,7 +62,8 @@ public sealed partial class RabbitMQPlugin: IDerivedPlugin
     /// public static readonly RabbitMQPlugin RabbitMQ = RabbitMQPlugin.Decorating();
     /// </code>
     /// </example>
-    public static RabbitMQPlugin Decorating() => new(new Recorded<RabbitMQMessage>(), new PluginSettings(), null);
+    public static RabbitMQPlugin Decorating() =>
+        new(new Recorded<RabbitMQMessage>(), new CallOrder(), new PluginSettings(), null);
 
     /// <summary>
     /// Creates a plugin that connects to RabbitMQ on its own, binds a temporary exclusive queue to <paramref name="exchanges"/>
@@ -216,7 +219,7 @@ public sealed partial class RabbitMQPlugin: IDerivedPlugin
     {
         registration.Services(services =>
         {
-            var host = new HostState(Published, settings.Attempts, settings.Headers);
+            var host = new HostState(Published, order, settings.Attempts, settings.Headers);
             services.AddKeyedSingleton(Origin, host);
             services.Decorate<IConnection>(host.Decorate);
             if (settings.Publishing is { } publishing)
@@ -248,7 +251,7 @@ public sealed partial class RabbitMQPlugin: IDerivedPlugin
                 $"RabbitMQ plugin: WaitingOnlyFor names queue {string.Join(", ", missing)}, but the app consumes only: {string.Join(", ", consumed)}.");
     }
 
-    private RabbitMQPlugin With(PluginSettings changed) => new(Published, changed, Origin);
+    private RabbitMQPlugin With(PluginSettings changed) => new(Published, order, changed, Origin);
 
     private Observed Observe(RabbitMQMessage message) =>
         settings.Read?.Invoke(message)

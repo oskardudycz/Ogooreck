@@ -7,6 +7,8 @@ internal sealed class KafkaRegistry<TKey, TValue>
 {
     public Recorded<KafkaMessage<TKey, TValue>> Published { get; } = new();
 
+    public CallOrder Order { get; } = new();
+
     public ConcurrentDictionary<TrackedConsumer<TKey, TValue>, byte> Consumers { get; } = new();
 
     public ConcurrentDictionary<TopicPartitionOffsetKey, int> Reads { get; } = new();

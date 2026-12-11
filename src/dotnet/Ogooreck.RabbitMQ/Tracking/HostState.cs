@@ -6,10 +6,9 @@ using RabbitMQ.Client;
 
 namespace Ogooreck.RabbitMQ;
 
-internal sealed class HostState(Recorded<RabbitMQMessage> published, int attempts, MessageHeaders headers)
+internal sealed class HostState(Recorded<RabbitMQMessage> published, CallOrder order, int attempts, MessageHeaders headers)
 {
     private readonly Lock gate = new();
-    private readonly CallOrder order = new(arguments => HeaderOf((IReadOnlyBasicProperties)arguments[3]!, headers.Traceparent));
     private readonly ConcurrentDictionary<string, ProbeArrival> probes = new();
     private readonly Dictionary<string, int> decoratedConsumers = [];
     private readonly Dictionary<string, int> running = [];
@@ -43,7 +42,8 @@ internal sealed class HostState(Recorded<RabbitMQMessage> published, int attempt
 
     public IChannel Decorate(IChannel inner)
     {
-        var recording = CallRecorder.Wrap(inner, nameof(IChannel.BasicPublishAsync), Published, order);
+        var recording = CallRecorder.Wrap(inner, nameof(IChannel.BasicPublishAsync), Published, order,
+            arguments => HeaderOf((IReadOnlyBasicProperties)arguments[3]!, headers.Traceparent));
         return ChannelProxy.Create(recording, new ChannelState(inner), this);
     }
 

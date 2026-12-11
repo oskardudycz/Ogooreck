@@ -364,4 +364,30 @@ public class DecorationTests
         Assert.Empty(beforeOrderPlaced);
         Assert.Equal([["OrderPlaced", fromTheRequest], ["ShipOrder", fromAConsumer]], recorded);
     }
+
+    [Fact]
+    public async Task RecordingCallsOfTwoServicesSharingACallOrderWithPerServiceTraceparent_RecordsThemInCallOrder()
+    {
+        const string fromAppA = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+        const string fromAppB = "00-0af7651916cd43dd8448eb211c80319c-53995c3f42cd8ad8-01";
+        var recorded = new List<object?[]>();
+        var order = new CallOrder();
+        var appAOutbox = new TracedOutbox();
+        var appBOutbox = new TracedOutbox();
+        var appA = CallRecorder.Wrap<ITracedOutbox>(appAOutbox, nameof(ITracedOutbox.SendAsync), recorded.Add, order,
+            arguments => (string?)arguments[1]);
+        var appB = CallRecorder.Wrap<ITracedOutbox>(appBOutbox, nameof(ITracedOutbox.SendAsync), recorded.Add, order,
+            arguments => (string?)arguments[1]);
+
+        var eventA = appA.SendAsync("EventA", fromAppA);
+        var commandB = appB.SendAsync("CommandB", fromAppB);
+        appBOutbox.Deliveries["CommandB"].SetResult();
+        await commandB;
+        var beforeEventA = recorded.ToArray();
+        appAOutbox.Deliveries["EventA"].SetResult();
+        await eventA;
+
+        Assert.Empty(beforeEventA);
+        Assert.Equal([["EventA", fromAppA], ["CommandB", fromAppB]], recorded);
+    }
 }

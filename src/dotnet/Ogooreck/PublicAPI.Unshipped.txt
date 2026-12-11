@@ -45,3 +45,4 @@ static Ogooreck.API.ApiSpecification.ExpectGauge(string! name, System.Collection
 static Ogooreck.API.ApiSpecification.ExpectPublishedInAnyOrder(params object![]! expected) -> Ogooreck.API.Expectation!
 static Ogooreck.API.ApiSpecification.ExpectPublishedInAnyOrderIn<T>(Ogooreck.API.Recorded<T>! recorded, params object![]! expected) -> Ogooreck.API.Expectation!
 static Ogooreck.API.ApiSpecification.WithoutCatchUp(Ogooreck.API.TestStep! step) -> Ogooreck.API.TestStep!
+static Ogooreck.API.CallRecorder.Wrap<TService>(TService! inner, string! method, System.Action<object?[]!>! record, Ogooreck.API.CallOrder! order, System.Func<object?[]!, string?>! traceparentOf) -> TService!

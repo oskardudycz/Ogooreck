@@ -37,10 +37,30 @@ public static class CallRecorder
     /// </code>
     /// </example>
     public static TService Wrap<TService>(TService inner, string method, Action<object?[]> record, CallOrder order)
+        where TService : class =>
+        WrapCore(inner, method, record, order, null);
+
+    /// <summary>
+    /// Returns a proxy like <see cref="Wrap{TService}(TService, string, Action{object[]}, CallOrder)"/> that reads each call's W3C <c>traceparent</c> with <paramref name="traceparentOf"/>,
+    /// so services wrapped with different header settings or signatures can still share one <paramref name="order"/>.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// var channel = CallRecorder.Wrap(inner, nameof(IChannel.BasicPublishAsync), Record, order,
+    ///     arguments =&gt; HeaderOf((IReadOnlyBasicProperties)arguments[3]!, headers.Traceparent));
+    /// </code>
+    /// </example>
+    public static TService Wrap<TService>(TService inner, string method, Action<object?[]> record, CallOrder order,
+        Func<object?[], string?> traceparentOf)
+        where TService : class =>
+        WrapCore(inner, method, record, order, traceparentOf);
+
+    private static TService WrapCore<TService>(TService inner, string method, Action<object?[]> record, CallOrder order,
+        Func<object?[], string?>? traceparentOf)
         where TService : class
     {
         var proxy = DispatchProxy.Create<TService, RecordingProxy<TService>>();
-        ((RecordingProxy<TService>)(object)proxy).Initialize(inner, method, record, order);
+        ((RecordingProxy<TService>)(object)proxy).Initialize(inner, method, record, order, traceparentOf);
         return proxy;
     }
 
@@ -50,13 +70,16 @@ public static class CallRecorder
         private string method = null!;
         private Action<object?[]> record = null!;
         private CallOrder order = null!;
+        private Func<object?[], string?>? traceparentOf;
 
-        public void Initialize(TService inner, string method, Action<object?[]> record, CallOrder order)
+        public void Initialize(TService inner, string method, Action<object?[]> record, CallOrder order,
+            Func<object?[], string?>? traceparentOf)
         {
             this.inner = inner;
             this.method = method;
             this.record = record;
             this.order = order;
+            this.traceparentOf = traceparentOf;
         }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
@@ -66,7 +89,7 @@ public static class CallRecorder
                 return called.Invoke(inner, BindingFlags.DoNotWrapExceptions, null, args, null);
 
             var arguments = args!;
-            var call = order.Called(record, arguments);
+            var call = order.Called(record, arguments, traceparentOf);
             object? result;
             try
             {

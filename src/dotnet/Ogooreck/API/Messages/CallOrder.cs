@@ -37,9 +37,9 @@ public sealed class CallOrder
     /// </example>
     public CallOrder(Func<object?[], string?> traceparentOf) => this.traceparentOf = traceparentOf;
 
-    internal Call Called(Action<object?[]> record, object?[] arguments)
+    internal Call Called(Action<object?[]> record, object?[] arguments, Func<object?[], string?>? traceparent = null)
     {
-        var traceId = ActivityContext.TryParse(traceparentOf(arguments), null, out var context) ? context.TraceId : default;
+        var traceId = ActivityContext.TryParse((traceparent ?? traceparentOf)(arguments), null, out var context) ? context.TraceId : default;
         var call = new Call(record, traceId);
         lock (gate)
         {
