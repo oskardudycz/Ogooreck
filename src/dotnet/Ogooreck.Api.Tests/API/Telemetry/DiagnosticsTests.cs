@@ -4,6 +4,7 @@ using System.Diagnostics.Metrics;
 using System.Runtime.CompilerServices;
 using Ogooreck.API;
 using Ogooreck.Assertions;
+using Ogooreck.Testing;
 using Xunit;
 using static System.Net.HttpStatusCode;
 using static Ogooreck.Api.Tests.Fixtures.ShopRequests;
@@ -182,13 +183,14 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
     public async Task HostThatDoesNotStartInTime_FailsTheRunAndItsStartSpan()
     {
         await using var app = For(() => new TaskCompletionSource<Uri>().Task)
-            .StartTimeout(TimeSpan.FromMilliseconds(50));
+            .Clock(new PassingClock())
+            .StartTimeout(TimeSpan.FromMinutes(1));
 
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             app.Given().When(GetCart(cartId)).Then([ExpectError(NotFound)], TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            "Starting the host did not finish within 00:00:00.0500000. Give the app more time with StartTimeout(...) if it starts slowly, or check what it waits for at startup.",
+            "Starting the host did not finish within 00:01:00. Give the app more time with StartTimeout(...) if it starts slowly, or check what it waits for at startup.",
             error.Message);
         var start = spans.Stopped.Single(span => span.DisplayName == "start app" && span.StatusDescription == error.Message);
         Assert.Equal(ActivityStatusCode.Error, start.Status);

@@ -34,8 +34,7 @@ public sealed class SharedRuns: IAsyncDisposable
     {
         var server = new McpServer();
         await server.InitializeAsync();
-        return new SharedRun(server, await server.TestRun(project, arguments, build: build, coverage: coverage?.Library,
-            coverageFiles: coverage?.Files, coverageTop: coverage?.Top ?? 25, coverageSort: coverage?.Sort ?? "uncovered"));
+        return new SharedRun(server, await server.TestRun(project, arguments, build: build, coverage: coverage));
     }
 
     public async ValueTask DisposeAsync()

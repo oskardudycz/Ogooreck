@@ -14,18 +14,24 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
 
     [McpServerTool(Name = "ogooreck_test_run", Title = "Run tests", ReadOnly = false, Destructive = false, OpenWorld = false,
         UseStructuredContent = true)]
-    [Description("Runs the tests of a .NET test project and collects the spans of the tests, Ogooreck and the tested app. Returns the status, \"failed\" when a test failed, the run ended with an error or the runner reported an error outside the tests, such as a fixture whose cleanup threw after its tests passed, with the runner's text in RunErrors, or no test ran, with \"No test ran.\" in RunErrors, and \"hung\" when hangTimeout stopped it; the test counts, the slowest tests, each with SpanSeconds, the part of its time that the spans carrying its name in test.case.name cover, such as its Ogooreck runs, so the rest is time that no span explains, such as waiting for a lock or work without spans, which ogooreck_critical_path shows; the target frameworks the tests ran on, the JSON file in SpansFile that holds the spans of the run, for ogooreck_import_spans, the folder in ResultsDirectory that keeps the TRX and coverage reports of the run as the test frameworks and coverlet wrote them, to read what they reported, such as a failure without a stack trace or the lines a library's coverage missed, the code coverage of each library when asked, and each failed test with its message and the source location and span id of its Ogooreck runs, to pass to ogooreck_concurrent_spans. Tests that failed with the same message, thrown from the same place outside the tests themselves, such as all tests of an app that doesn't start, are listed once: under the first of them by name, with its stack trace, the others in FailedTheSameWay and the runs of all of them. Every project runs with dotnet test in the mode it needs, whatever the repository's global.json selects: a Microsoft.Testing.Platform project in the Microsoft.Testing.Platform mode, a VSTest project in the VSTest mode, chosen for this run only, without changing the repository's global.json. The results come from a TRX report, named in ResultsFrom: the VSTest TRX logger, or on Microsoft.Testing.Platform the TRX option that every test project of the run offers, --report-trx from the Microsoft.Testing.Extensions.TrxReport extension or --report-xunit-trx from xUnit v3, so no project needs an extra package. When no such option exists, ResultsFrom is \"dotnet test output\": the status, the counts and the failed tests come from the dotnet test output, and LostDetails says what is missing. As with dotnet test, a project with several target frameworks runs on each of them unless --framework picks one. Each test that ran also gets a span under the dotnet test span that ran it, named after the test, timed from the test results and with its target framework in test.framework, so ogooreck_concurrent_spans shows what ran during any test, also one that doesn't use Ogooreck, and ogooreck_critical_path follows the run through its tests. Then call ogooreck_test_spans, ogooreck_find_spans, ogooreck_concurrent_spans, ogooreck_slowest_steps, ogooreck_critical_path or ogooreck_export_spans. The run sets OTEL_EXPORTER_OTLP_ENDPOINT, which makes Ogooreck in the test project export its spans and listen to every ActivitySource. Code that behaves differently when its ActivitySource has a listener can then pass here and fail in a plain dotnet test, so if a test passes here but fails in CI, run it with plain dotnet test too.")]
+    [Description("""
+        Runs the tests of a .NET test project and collects the spans of the tests, Ogooreck and the tested app.
+        Returns the status ("passed", "failed", or "hung" when hangTimeout stopped it), test counts, target frameworks, slowest tests with SpanSeconds (the part covered by spans carrying test.case.name), build errors and warnings, errors outside tests in RunErrors, code coverage when asked, SpansFile and ResultsDirectory, and each failed test (grouping identical setup/external failures under FailedTheSameWay) with the file, line and span id of its Ogooreck runs.
+        Runs VSTest projects in VSTest mode and Microsoft.Testing.Platform projects in Microsoft.Testing.Platform mode regardless of the repository's global.json, reading TRX reports (--logger trx, --report-trx, or --report-xunit-trx) or falling back to "dotnet test output" with LostDetails.
+        Adds a span per test under the dotnet test span with test.case.name, test.framework and test.case.result.status so ogooreck_concurrent_spans and ogooreck_critical_path cover every test.
+        Sets OTEL_EXPORTER_OTLP_ENDPOINT, which makes Ogooreck export spans and listen to every ActivitySource; if a test passes here and fails in CI, run plain dotnet test too.
+        """)]
     public async Task<TestRunResult> TestRun(
-        [Description("Path to the test project (.csproj or .fsproj) or its folder, or to a solution (.slnx or .sln), relative to the working directory. A solution runs all its test projects in one dotnet test --solution, in the Microsoft.Testing.Platform mode that its global.json must select; prefer it to one call per project.")] string project,
-        [Description("Extra arguments for dotnet test, passed as given, for example [\"--framework\", \"net11.0\", \"--filter\", \"FullyQualifiedName~CartTests\"] for a VSTest project. On Microsoft.Testing.Platform the filter depends on the test framework: [\"--filter-class\", \"*CartTests\"] or [\"--filter-method\", \"*PlacingAnOrder*\"] for xUnit v3, [\"--treenode-filter\", \"/*/*/CartTests/*\"] for TUnit and MSTest. Run only the tests you need. Pass \"--no-build\" when the project is already built and unchanged, to skip its build and restore.")] string[]? arguments = null,
-        [Description("How many times to run the tests at most: 1 by default, and no limit when repeatFor is set. The runs stop at the first one that has a failed test or ends with an error, and its spans are kept. Use it to catch a flaky test.")] int? repeat = null,
-        [Description("Seconds to keep running the tests while they pass, for example 600. The runs stop at the first failure, or at the first run that ends once this time has passed. Use it to catch a flaky test when you don't know how many runs it needs.")] double? repeatFor = null,
-        [Description("Regular expression, matched ignoring case against the name and the message of each failed test, for example \"TimeoutException\". The repeated runs then stop only at a run with a matching failure, so another flaky failure doesn't end the search; a run that ends with an error and no failed test still stops them.")] string? repeatUntil = null,
-        [Description("Seconds without a new span from the tests, counted from their first Ogooreck span, before the run is stopped as hung, for example 0.5, for a VSTest or Microsoft.Testing.Platform project or solution. Ogooreck sends spans every 50 ms. The result then has the status \"hung\", names in RunningWhenAborted the tests whose Ogooreck spans were under a span that never ended, and lists those spans in NeverEnded. A step that takes longer than this without an inner span ending, such as the first request to a cold app, counts as hung too, so set it above the longest such step. Tests without Ogooreck runs are never stopped by it: pass the runner's own hang options in arguments for them, [\"--blame-hang-timeout\", \"30s\"] for VSTest or [\"--hangdump\", \"--hangdump-timeout\", \"30s\"] for Microsoft.Testing.Platform. Use it when a test hangs.")] double? hangTimeout = null,
-        [Description("Name of a library assembly, for example \"Ogooreck\", to collect its code coverage with coverlet: the test project needs coverlet.collector for VSTest, or coverlet.MTP for Microsoft.Testing.Platform. To collect instead the coverage that each test project's own coverlet settings configure, such as a testconfig.json, leave this out and pass \"--coverlet\" in arguments on Microsoft.Testing.Platform: Coverage then lists every library in the reports. Each entry of Coverage has the covered and valid lines and branches, the uncovered lines of each file as ranges, and the lines with partly covered branches of each file, listing at most coverageTop files, in the order coverageSort sets, with the number of all such files in UncoveredFiles and PartlyCoveredFiles, leaving out the code generated under obj/, as the build's coverage check does. A Debug build has more lines and branches than a Release one, so pass [\"--configuration\", \"Release\"] in arguments to count what a Release build's check counts. Lines.Valid is 0 when the tests never loaded the library. Use it to find the code that no test reaches.")] string? coverage = null,
-        [Description("Text that the repository path of a file must contain for coverage to count and list it, for example \"src/dotnet/Ogooreck/API/Telemetry/\". Use it to see the coverage of one folder or file.")] string? coverageFiles = null,
-        [Description("How many files coverage lists at most, in UncoveredLines and in PartlyCoveredBranches.")] int coverageTop = 25,
-        [Description("How coverage orders the files it lists: \"uncovered\" puts the files with the most uncovered lines, or the most lines with partly covered branches, first; \"file\" orders them by path.")] CoverageSort coverageSort = CoverageSort.Uncovered,
+        [Description("Path to the test project (.csproj or .fsproj) or its folder, or to a solution (.slnx or .sln), relative to the working directory. A solution runs in Microsoft.Testing.Platform mode (selected in global.json).")] string project,
+        [Description("Extra arguments for dotnet test, for example [\"--framework\", \"net11.0\", \"--filter\", \"FullyQualifiedName~CartTests\"] (VSTest), [\"--filter-class\", \"*CartTests\"] (xUnit v3 MTP), or [\"--treenode-filter\", \"/*/*/CartTests/*\"] (TUnit/MSTest). Pass \"--no-build\" when unchanged.")] string[]? arguments = null,
+        [Description("Maximum attempts: 1 by default, unlimited when repeatFor is set. Stops at the first failure or run error.")] int? repeat = null,
+        [Description("Seconds to keep repeating while tests pass, for example 600. Stops at the first failure or once this time has passed.")] double? repeatFor = null,
+        [Description("Case-insensitive regex matched against failed test name and message so repeated runs stop only on a matching failure.")] string? repeatUntil = null,
+        [Description("Seconds without a new non-wait-state span after the first Ogooreck span before stopping the run as \"hung\", reporting RunningWhenAborted and NeverEnded (with WaitState). Set above the longest single step; pass runner hang options in arguments for tests without Ogooreck runs.")] double? hangTimeout = null,
+        [Description("Assembly name to collect coverlet coverage for (e.g. \"Ogooreck\"), or omit and pass \"--coverlet\" in arguments on MTP to collect every library configured by testconfig.json. Pass [\"--configuration\", \"Release\"] to match Release coverage checks.")] string? coverage = null,
+        [Description("Repository path substring filter for coverage files, for example \"src/dotnet/Ogooreck/API/Telemetry/\".")] string? coverageFiles = null,
+        [Description("Maximum files listed in UncoveredLines and PartlyCoveredBranches.")] int coverageTop = 25,
+        [Description("Order of listed coverage files: \"uncovered\" puts most uncovered first; \"file\" orders by path.")] CoverageSort coverageSort = CoverageSort.Uncovered,
         CancellationToken ct = default)
     {
         var path = Path.GetFullPath(project);
@@ -45,20 +51,10 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
                 && (repeatFor is null || clock.GetElapsedTime(repeating) < TimeSpan.FromSeconds(repeatFor.Value)))
                 continue;
 
-            activity.SetTag("process.exit.code", result.ExitCode);
-            activity.SetTag("ogooreck.mcp.attempts", attempt);
-            if (result.FailedTests.Length > 0 || result.ExitCode != 0)
-                activity.SetStatus(ActivityStatusCode.Error,
-                    $"{result.FailedTests.Length} failed tests, exit code {result.ExitCode}");
+            RecordOutcome(activity, result, attempt);
             return result with { DurationOutliers = outliers.Detect() };
         }
     }
-
-    private static bool Stops(TestRunResult result, string? repeatUntil) =>
-        result.FailedTests.Length == 0
-            ? result.ExitCode != 0
-            : repeatUntil is null || result.FailedTests.Any(test =>
-                Regex.IsMatch($"{test.Name}\n{test.Message}", repeatUntil, RegexOptions.IgnoreCase));
 
     private async Task<(TestRunResult Result, TrxResult[] Ran)> RunOnce(string path, string[] arguments, double? hangTimeout, string? coverage,
         string? coverageFiles, int coverageTop, CoverageSort coverageSort, int attempt, CancellationToken ct)
@@ -68,18 +64,56 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
         var results = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ogooreck-results", RunName()));
         var started = clock.GetTimestamp();
         var process = await new TestRunner(receiver, spans, clock).Run(path, arguments, results.FullName, hangTimeout, coverage, ct);
+        var seconds = clock.GetElapsedTime(started).TotalSeconds;
+
         var trx = TrxResults.Read(results.FullName);
-        var reported = process.ResultsFrom == TestRunner.DotnetTestOutput
-            ? DotnetTestOutput.Read(process.Output)
-            : new TestResults(new TestCounts(trx.Count, trx.Count(test => test.Passed), trx.Count(test => test.Failed), trx.Count(test => test.Skipped)),
-                trx.Select(test => test.Framework).Distinct().Order().ToArray(), [.. trx]);
-        var tests = reported.Tests;
-        var ran = trx.Where(test => !test.Skipped).Select(test => (Test: test, Span: SpanOf(test, process.Span))).ToArray();
+        var reported = ReadReportedResults(process, trx);
+        var ran = AttachTestSpans(spans, trx, process.Span);
+        var tree = new SpanTree(spans.All());
+        var failedTests = GroupFailedTests(reported.Tests, tree);
+        var buildErrors = BuildDiagnostics.Errors(process.Output, sources);
+        var runErrors = ReadRunErrors(process, results.FullName, reported, buildErrors);
+
+        var result = new TestRunResult
+        {
+            Status = StatusOf(process, failedTests, runErrors),
+            ExitCode = process.ExitCode,
+            Runner = process.Runner,
+            ResultsFrom = process.ResultsFrom,
+            LostDetails = process.ResultsFrom == TestRunner.DotnetTestOutput ? DotnetTestOutput.LostDetails : null,
+            Seconds = seconds,
+            Attempts = attempt,
+            Tests = reported.Counts,
+            Frameworks = reported.Frameworks,
+            FailedTests = failedTests,
+            SlowestTests = SlowestTests(ran, tree),
+            DurationOutliers = [],
+            BuildErrors = buildErrors,
+            BuildWarnings = BuildDiagnostics.Warnings(process.Output, sources),
+            RunErrors = runErrors,
+            Spans = tree.Spans.Count,
+            SpansFile = await JsonFiles.Write(SpansFile(), tree.Spans, ct),
+            OutputTail = OutputTailOf(process, failedTests, buildErrors),
+            RunningWhenAborted = tree.TestsRunningUnderSpansThatNeverEnded(),
+            NeverEnded = NeverEndedSpans(tree),
+            Coverage = CoverageReports.Read(results.FullName, coverage, coverageFiles, coverageTop, coverageSort, sources),
+            ResultsDirectory = results.FullName
+        };
+        return (result, ran.Select(item => item.Test).ToArray());
+    }
+
+    private (TrxResult Test, CollectedSpan Span)[] AttachTestSpans(CollectedSpans spans, IReadOnlyList<TrxResult> trx, CollectedSpan dotnetTest)
+    {
+        var ran = trx.Where(test => !test.Skipped).Select(test => (Test: test, Span: SpanOf(test, dotnetTest))).ToArray();
         spans.Add(ran.Select(test => test.Span));
         collected.Replace(spans.All());
-        var tree = new SpanTree(spans.All());
+        return ran;
+    }
+
+    private FailedTest[] GroupFailedTests(TrxResult[] tests, SpanTree tree)
+    {
         var failedRuns = tree.Runs.Where(run => run.Error is not null).ToLookup(SpanTree.TestOf);
-        var failedTests = tests.Where(test => test.Failed)
+        return tests.Where(test => test.Failed)
             .GroupBy(test => (test.Message, ThrownAt: ThrownAt(test)))
             .Select(sameFailure => (First: sameFailure.MinBy(test => test.Name, StringComparer.Ordinal)!,
                 Names: sameFailure.Select(test => test.Name).Distinct().Order(StringComparer.Ordinal).ToArray()))
@@ -88,44 +122,61 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
                     .Select(run => new FailedRun(sources.Location(run), run.Error!, run.SpanId)).ToArray(),
                 sameFailure.Names[1..]))
             .ToArray();
-        var buildErrors = BuildDiagnostics.Errors(process.Output, sources);
-        var buildWarnings = BuildDiagnostics.Warnings(process.Output, sources);
-        string[] runErrors = [.. TrxResults.RunErrors(results.FullName), .. DotnetTestOutput.FailuresOutsideTests(process.Output), .. reported.Counts.Total == 0 && !process.Hung && buildErrors.Length == 0 ? ["No test ran."] : Array.Empty<string>()];
+    }
 
-        var result = new TestRunResult(
-            process.Hung ? "hung" : process.ExitCode != 0 || failedTests.Length > 0 || runErrors.Length > 0 ? "failed" : "passed",
-            process.ExitCode,
-            process.Runner,
-            process.ResultsFrom,
-            process.ResultsFrom == TestRunner.DotnetTestOutput ? DotnetTestOutput.LostDetails : null,
-            clock.GetElapsedTime(started).TotalSeconds,
-            attempt,
-            reported.Counts,
-            reported.Frameworks,
-            failedTests,
-            ran.OrderByDescending(test => test.Test.Duration).Take(SlowestTestsShown)
-                .Select(test => new SlowTest(test.Test.Name, test.Test.Framework, test.Test.Duration.TotalSeconds,
-                    tree.CoveredBySpansOf(test.Span).TotalSeconds))
-                .ToArray(),
-            [],
-            buildErrors,
-            buildWarnings,
-            runErrors,
-            tree.Spans.Count,
-            await JsonFiles.Write(SpansFile(), tree.Spans, ct),
-            process.ExitCode != 0 && failedTests.Length == 0 && buildErrors.Length == 0
-                ? process.Output.Where(line => line.Length > 0).TakeLast(OutputTailLines).ToArray()
-                : [],
-            tree.TestsRunningUnderSpansThatNeverEnded(),
-            tree.OgooreckSpansUnderSpansThatNeverEnded()
-                .Select(children => new NeverEndedSpan(children.First().TraceId, children.Key,
-                    children.Select(child => child.Name).ToArray(),
-                    children.LastOrDefault(child => child.Attributes.ContainsKey("ogooreck.wait.progress"))
-                        ?.Attribute("ogooreck.wait.progress")))
-                .ToArray(),
-            CoverageReports.Read(results.FullName, coverage, coverageFiles, coverageTop, coverageSort, sources),
-            results.FullName);
-        return (result, ran.Select(item => item.Test).ToArray());
+    private static TestResults ReadReportedResults(TestProcess process, IReadOnlyList<TrxResult> trx) =>
+        process.ResultsFrom == TestRunner.DotnetTestOutput
+            ? DotnetTestOutput.Read(process.Output)
+            : new TestResults(
+                new TestCounts(trx.Count, trx.Count(test => test.Passed), trx.Count(test => test.Failed), trx.Count(test => test.Skipped)),
+                trx.Select(test => test.Framework).Distinct().Order().ToArray(),
+                [.. trx]);
+
+    private static string[] ReadRunErrors(TestProcess process, string resultsDirectory, TestResults reported, BuildError[] buildErrors) =>
+        [
+            .. TrxResults.RunErrors(resultsDirectory),
+            .. DotnetTestOutput.FailuresOutsideTests(process.Output),
+            .. reported.Counts.Total == 0 && !process.Hung && buildErrors.Length == 0 ? ["No test ran."] : Array.Empty<string>()
+        ];
+
+    private static string StatusOf(TestProcess process, FailedTest[] failedTests, string[] runErrors) =>
+        process.Hung ? "hung"
+        : process.ExitCode != 0 || failedTests.Length > 0 || runErrors.Length > 0 ? "failed"
+        : "passed";
+
+    private static SlowTest[] SlowestTests((TrxResult Test, CollectedSpan Span)[] ran, SpanTree tree) =>
+        ran.OrderByDescending(test => test.Test.Duration)
+            .Take(SlowestTestsShown)
+            .Select(test => new SlowTest(test.Test.Name, test.Test.Framework, test.Test.Duration.TotalSeconds,
+                tree.CoveredBySpansOf(test.Span).TotalSeconds))
+            .ToArray();
+
+    private static string[] OutputTailOf(TestProcess process, FailedTest[] failedTests, BuildError[] buildErrors) =>
+        process.ExitCode != 0 && failedTests.Length == 0 && buildErrors.Length == 0
+            ? process.Output.Where(line => line.Length > 0).TakeLast(OutputTailLines).ToArray()
+            : [];
+
+    private static NeverEndedSpan[] NeverEndedSpans(SpanTree tree) =>
+        tree.OgooreckSpansUnderSpansThatNeverEnded()
+            .Select(children => new NeverEndedSpan(children.First().TraceId, children.Key,
+                children.Select(child => child.Name).ToArray(),
+                children.LastOrDefault(child => child.Attributes.ContainsKey("ogooreck.wait.progress"))
+                    ?.Attribute("ogooreck.wait.progress")))
+            .ToArray();
+
+    private static bool Stops(TestRunResult result, string? repeatUntil) =>
+        result.FailedTests.Length == 0
+            ? result.ExitCode != 0
+            : repeatUntil is null || result.FailedTests.Any(test =>
+                Regex.IsMatch($"{test.Name}\n{test.Message}", repeatUntil, RegexOptions.IgnoreCase));
+
+    private static void RecordOutcome(Activity activity, TestRunResult result, int attempts)
+    {
+        activity.SetTag("process.exit.code", result.ExitCode);
+        activity.SetTag("ogooreck.mcp.attempts", attempts);
+        if (result.FailedTests.Length > 0 || result.ExitCode != 0)
+            activity.SetStatus(ActivityStatusCode.Error,
+                $"{result.FailedTests.Length} failed tests, exit code {result.ExitCode}");
     }
 
     private static string ThrownAt(TrxResult test)
@@ -150,23 +201,3 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
                 ["test.case.result.status"] = test.Passed ? "pass" : "fail"
             });
 }
-
-public sealed record TestRunResult(string Status, int ExitCode, string Runner, string ResultsFrom, string? LostDetails, double Seconds, int Attempts, TestCounts Tests, string[] Frameworks,
-    FailedTest[] FailedTests, SlowTest[] SlowestTests, DurationOutlier[] DurationOutliers, BuildError[] BuildErrors, BuildWarning[] BuildWarnings, string[] RunErrors, int Spans, string SpansFile, string[] OutputTail, string[] RunningWhenAborted, NeverEndedSpan[] NeverEnded,
-    Coverage[] Coverage, string ResultsDirectory);
-
-public sealed record TestCounts(int Total, int Passed, int Failed, int Skipped);
-
-public sealed record FailedTest(string Name, string? Message, string StackTrace, FailedRun[] Runs, string[] FailedTheSameWay);
-
-public sealed record FailedRun(string Location, string Error, string SpanId);
-
-public sealed record SlowTest(string Name, string Framework, double Seconds, double SpanSeconds);
-
-public sealed record DurationOutlier(string Name, string Framework, double MinSeconds, double MedianSeconds, double MaxSeconds, double Ratio);
-
-public sealed record BuildError(string Location, string Code, string Message);
-
-public sealed record BuildWarning(string Location, string Code, string Message, int Count);
-
-public sealed record NeverEndedSpan(string TraceId, string SpanId, string[] EndedChildren, string? WaitState = null);

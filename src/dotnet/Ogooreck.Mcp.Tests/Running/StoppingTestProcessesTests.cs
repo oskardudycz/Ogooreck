@@ -66,7 +66,9 @@ public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServ
     [Fact]
     public async Task CancellingATestRun_StopsTheTestProcess()
     {
-        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var ct = TestContext.Current.CancellationToken;
+        await using var projectLock = await ProjectLock.Acquire(Fixture, exclusive: false, ct);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var run = server.Client.CallToolAsync("ogooreck_test_run",
             new Dictionary<string, object?>
             {
@@ -74,26 +76,24 @@ public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServ
                 ["arguments"] = new[] { "--no-build", "--configuration", Configuration, "--filter", "FullyQualifiedName~NeverComes", "--", "xUnit.Explicit=on" }
             },
             cancellationToken: cancel.Token).AsTask();
-        await Until(() => Process.GetProcessesByName(Fixture).Length > 0, TimeSpan.FromMinutes(2));
+        using var process = await WaitForProcess(Fixture, TimeSpan.FromMinutes(2), ct);
 
         await cancel.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
-        await Until(() => Process.GetProcessesByName(Fixture).Length == 0, TimeSpan.FromSeconds(30));
+        await process.WaitForExitAsync(ct).WaitAsync(TimeSpan.FromSeconds(30), ct);
+        Assert.Empty(Process.GetProcessesByName(Fixture));
     }
 
     private static async Task<TestRunResult> RunUntilHung(string project, string[] arguments, Func<CollectedSpan, bool> ready)
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var projectLock = await McpServer.LockProject(project);
         var observed = new CollectedSpans();
         await using var observer = SpanReceiver.Start(observed);
         var clock = new TestClock();
-        var tool = new TestRunTool(new CollectedSpans(), new SpanForwarding(new Uri(observer.Endpoint, "v1/traces")), new SourceFiles(), clock);
+        await using var inProcess = await McpServer.StartInProcess(clock, new Uri(observer.Endpoint, "v1/traces"));
 
-        var running = tool.TestRun(Path.Combine(SourceDirectory, project),
-            ["--no-build", "--configuration", Configuration, .. arguments],
-            hangTimeout: HangTimeoutSeconds, ct: ct);
+        var running = inProcess.TestRun(project, arguments, hangTimeout: HangTimeoutSeconds);
 
         await WaitForSpan(observer, observed, ready, running, ct);
         return await AdvanceUntilStopped(running, clock, TimeSpan.FromSeconds(HangTimeoutSeconds), ct);
@@ -107,10 +107,9 @@ public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServ
             var received = observer.Received;
             if (observed.All().Any(predicate))
                 return;
-            var first = await Task.WhenAny(received, running);
+            var first = await Task.WhenAny(received, running).WaitAsync(ct);
             if (first == running)
                 Assert.Fail($"The test run finished with status '{(await running).Status}' before the expected span arrived.");
-            ct.ThrowIfCancellationRequested();
         }
     }
 
@@ -121,19 +120,28 @@ public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServ
         {
             var nextTimer = clock.NextTimer;
             clock.Advance(step);
-            await Task.WhenAny(running, nextTimer, Task.Delay(TimeSpan.FromMilliseconds(20), ct));
+            await Task.WhenAny(running, nextTimer).WaitAsync(ct);
         }
 
         return await running;
     }
 
-    private static async Task Until(Func<bool> condition, TimeSpan timeout)
+    private static async Task<Process> WaitForProcess(string name, TimeSpan timeout, CancellationToken ct)
     {
-        var deadline = DateTime.UtcNow + timeout;
-        while (!condition())
+        var started = TimeProvider.System.GetTimestamp();
+        while (true)
         {
-            Assert.True(DateTime.UtcNow < deadline, $"The condition did not hold within {timeout}.");
-            await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
+            var processes = Process.GetProcessesByName(name);
+            if (processes.Length > 0)
+            {
+                for (var index = 1; index < processes.Length; index++)
+                    processes[index].Dispose();
+                return processes[0];
+            }
+
+            Assert.True(TimeProvider.System.GetElapsedTime(started) < timeout,
+                $"Process '{name}' did not start within {timeout}.");
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, ct);
         }
     }
 }

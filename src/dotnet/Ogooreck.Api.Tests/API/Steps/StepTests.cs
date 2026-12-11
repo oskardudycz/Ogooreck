@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Ogooreck.Api.Tests.API.Messages.Fixtures;
 using Ogooreck.API;
 using Ogooreck.Assertions;
@@ -593,13 +594,8 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
     private static WebApplicationFactory<Program> WithFixedTime(WebApplicationFactory<Program> factory,
         DateTimeOffset now) =>
         factory.WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(new FixedTime(now))));
+            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(new FakeTimeProvider(now))));
 
     private sealed class FixedTimeApi(DateTimeOffset now): ApiSpecification<Program>(
         factory => WithFixedTime(factory, now), spec => spec);
-
-    private sealed class FixedTime(DateTimeOffset now): TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }
