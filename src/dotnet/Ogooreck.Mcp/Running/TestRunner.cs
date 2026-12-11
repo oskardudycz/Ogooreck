@@ -143,12 +143,16 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
 
     private async Task<bool> StoppedWhenSilent(Process process, Task exited, TimeSpan limit, CancellationToken ct)
     {
-        var silence = Timeout.InfiniteTimeSpan;
+        DateTimeOffset? stopAt = null;
+        var seenProgress = 0;
         while (true)
         {
             var received = receiver.Received;
+            var remaining = stopAt is { } at
+                ? TimeSpan.FromTicks(Math.Max(0, (at - DateTimeOffset.UtcNow).Ticks))
+                : Timeout.InfiniteTimeSpan;
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            var silent = Task.Delay(silence, timer.Token);
+            var silent = Task.Delay(remaining, timer.Token);
             var first = await Task.WhenAny(exited, received, silent);
             await timer.CancelAsync();
             if (first == exited)
@@ -160,10 +164,16 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
                 return true;
             }
 
-            if (collected.All().Any(span => span.Scope == "Ogooreck"))
-                silence = limit;
+            var all = collected.All();
+            var progress = all.Count(span => !IsWaitState(span));
+            if (stopAt is null ? all.Any(span => span.Scope == "Ogooreck") : progress > seenProgress)
+                stopAt = DateTimeOffset.UtcNow + limit;
+            seenProgress = progress;
         }
     }
+
+    private static bool IsWaitState(CollectedSpan span) =>
+        span.Scope == "Ogooreck" && span.Attributes.ContainsKey("ogooreck.wait.progress");
 
     private static CollectedSpan SpanOf(Activity activity, string[] commandArguments, int exitCode) =>
         new("Ogooreck.Mcp", "", McpTracing.Source.Name, activity.TraceId.ToHexString(), activity.SpanId.ToHexString(),

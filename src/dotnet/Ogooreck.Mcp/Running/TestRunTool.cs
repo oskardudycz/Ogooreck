@@ -119,7 +119,9 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
             tree.TestsRunningUnderSpansThatNeverEnded(),
             tree.OgooreckSpansUnderSpansThatNeverEnded()
                 .Select(children => new NeverEndedSpan(children.First().TraceId, children.Key,
-                    children.Select(child => child.Name).ToArray()))
+                    children.Select(child => child.Name).ToArray(),
+                    children.LastOrDefault(child => child.Attributes.ContainsKey("ogooreck.wait.progress"))
+                        ?.Attribute("ogooreck.wait.progress")))
                 .ToArray(),
             CoverageReports.Read(results.FullName, coverage, coverageFiles, coverageTop, coverageSort, sources),
             results.FullName);
@@ -167,4 +169,4 @@ public sealed record BuildError(string Location, string Code, string Message);
 
 public sealed record BuildWarning(string Location, string Code, string Message, int Count);
 
-public sealed record NeverEndedSpan(string TraceId, string SpanId, string[] EndedChildren);
+public sealed record NeverEndedSpan(string TraceId, string SpanId, string[] EndedChildren, string? WaitState = null);

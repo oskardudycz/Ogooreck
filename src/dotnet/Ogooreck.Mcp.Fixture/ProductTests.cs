@@ -39,6 +39,27 @@ public class ProductTests
             .Then([ExpectResponse(OK)], TestContext.Current.CancellationToken);
     }
 
+    [Fact(Explicit = true)]
+    public async Task WaitingOnACatchUpThatNeverFinishes_HangsWithWaitState()
+    {
+        await using var api = For<Program>().CatchUp(new StuckCatchUp());
+
+        await api.Given()
+            .When(RegisterProduct())
+            .Then([ExpectResponse(Created)], TestContext.Current.CancellationToken);
+    }
+
+    private sealed class StuckCatchUp: ICatchUp
+    {
+        public async Task CatchUp(CatchUpContext context)
+        {
+            context.NotCaughtUp("OrderStatus projection", "processed up to event 2 of 5");
+            await Task.Delay(TimeSpan.FromMilliseconds(80), context.Token);
+            context.NotCaughtUp("OrderStatus projection", "processed up to event 3 of 5");
+            await Task.Delay(Timeout.Infinite, context.Token);
+        }
+    }
+
     [Fact(Skip = "Shows how a skipped test is counted.")]
     public void RegisteringAProductWithoutAName_IsSkipped() { }
 
