@@ -6,7 +6,7 @@ using ModelContextProtocol;
 
 namespace Ogooreck.Mcp;
 
-public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
+public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected, TimeProvider clock)
 {
     public const string VSTest = "VSTest";
     public const string TestingPlatform = "Microsoft.Testing.Platform";
@@ -131,7 +131,8 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
         var output = process.StandardOutput.ReadToEndAsync(ct);
         var errors = process.StandardError.ReadToEndAsync(ct);
         var exited = process.WaitForExitAsync(ct);
-        var hung = hangTimeout is { } seconds && await StoppedWhenSilent(process, exited, TimeSpan.FromSeconds(seconds), ct);
+        var hung = hangTimeout is { } seconds
+                   && await StoppedWhenSilent(() => process.Kill(entireProcessTree: true), exited, TimeSpan.FromSeconds(seconds), ct);
         await exited;
         var lines = ((await output) + (await errors)).Split('\n', StringSplitOptions.TrimEntries);
         activity.SetTag("process.exit.code", process.ExitCode);
@@ -141,7 +142,7 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
         return (process.ExitCode, lines, span, hung);
     }
 
-    private async Task<bool> StoppedWhenSilent(Process process, Task exited, TimeSpan limit, CancellationToken ct)
+    internal async Task<bool> StoppedWhenSilent(Action stop, Task exited, TimeSpan limit, CancellationToken ct)
     {
         DateTimeOffset? stopAt = null;
         var seenProgress = 0;
@@ -149,10 +150,10 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
         {
             var received = receiver.Received;
             var remaining = stopAt is { } at
-                ? TimeSpan.FromTicks(Math.Max(0, (at - DateTimeOffset.UtcNow).Ticks))
+                ? TimeSpan.FromTicks(Math.Max(0, (at - clock.GetUtcNow()).Ticks))
                 : Timeout.InfiniteTimeSpan;
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            var silent = Task.Delay(remaining, timer.Token);
+            var silent = Task.Delay(remaining, clock, timer.Token);
             var first = await Task.WhenAny(exited, received, silent);
             await timer.CancelAsync();
             if (first == exited)
@@ -160,14 +161,14 @@ public sealed class TestRunner(SpanReceiver receiver, CollectedSpans collected)
             if (first == silent)
             {
                 ct.ThrowIfCancellationRequested();
-                process.Kill(entireProcessTree: true);
+                stop();
                 return true;
             }
 
             var all = collected.All();
             var progress = all.Count(span => !IsWaitState(span));
             if (stopAt is null ? all.Any(span => span.Scope == "Ogooreck") : progress > seenProgress)
-                stopAt = DateTimeOffset.UtcNow + limit;
+                stopAt = clock.GetUtcNow() + limit;
             seenProgress = progress;
         }
     }

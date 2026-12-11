@@ -53,12 +53,19 @@ public sealed class McpServer: IAsyncLifetime
         return result;
     }
 
-    private static async Task<ProjectLocks> ProjectFiles(Dictionary<string, object?> run)
+    internal static Task<IAsyncDisposable> LockProject(string project, bool rewritesFiles = false) =>
+        LockProjectFiles(project, rewritesFiles);
+
+    private static Task<IAsyncDisposable> ProjectFiles(Dictionary<string, object?> run)
     {
         var arguments = run.GetValueOrDefault("arguments") as string[] ?? [];
         var rewritesFiles = (run.GetValueOrDefault("coverage") is not null || arguments.Contains("--coverlet") || !arguments.Contains("--no-build"))
                             && !arguments.Contains("--artifacts-path");
-        var project = $"{run["project"]}";
+        return LockProjectFiles($"{run["project"]}", rewritesFiles);
+    }
+
+    private static async Task<IAsyncDisposable> LockProjectFiles(string project, bool rewritesFiles)
+    {
         using var waiting = Calls.StartActivity($"wait for the files of {ProjectName(project)}");
         waiting?.SetTag("ogooreck.mcp.tests.exclusive", rewritesFiles);
         var locks = new List<FileStream>();

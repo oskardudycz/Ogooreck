@@ -51,12 +51,11 @@ public class ProductTests
 
     private sealed class StuckCatchUp: ICatchUp
     {
-        public async Task CatchUp(CatchUpContext context)
+        public Task CatchUp(CatchUpContext context)
         {
             context.NotCaughtUp("OrderStatus projection", "processed up to event 2 of 5");
-            await Task.Delay(TimeSpan.FromMilliseconds(80), context.Token);
             context.NotCaughtUp("OrderStatus projection", "processed up to event 3 of 5");
-            await Task.Delay(Timeout.Infinite, context.Token);
+            return Task.Delay(Timeout.Infinite, context.Token);
         }
     }
 

@@ -7,7 +7,7 @@ using ModelContextProtocol.Server;
 namespace Ogooreck.Mcp;
 
 [McpServerToolType]
-public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding forwarding, SourceFiles sources)
+public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding forwarding, SourceFiles sources, TimeProvider clock)
 {
     private const int OutputTailLines = 30;
     private const int SlowestTestsShown = 10;
@@ -35,14 +35,14 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
         activity.SetTag("ogooreck.mcp.arguments", arguments ?? []);
 
         var runs = repeat ?? (repeatFor is null ? 1 : int.MaxValue);
-        var repeating = Stopwatch.StartNew();
+        var repeating = clock.GetTimestamp();
         var outliers = new DurationOutliers();
         for (var attempt = 1; ; attempt++)
         {
             var (result, ran) = await RunOnce(path, arguments ?? [], hangTimeout, coverage, coverageFiles, coverageTop, coverageSort, attempt, ct);
             outliers.Record(ran);
             if (!Stops(result, repeatUntil) && attempt < runs
-                && (repeatFor is null || repeating.Elapsed < TimeSpan.FromSeconds(repeatFor.Value)))
+                && (repeatFor is null || clock.GetElapsedTime(repeating) < TimeSpan.FromSeconds(repeatFor.Value)))
                 continue;
 
             activity.SetTag("process.exit.code", result.ExitCode);
@@ -66,8 +66,8 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
         var spans = new CollectedSpans();
         await using var receiver = SpanReceiver.Start(spans, forwarding.To);
         var results = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ogooreck-results", RunName()));
-        var stopwatch = Stopwatch.StartNew();
-        var process = await new TestRunner(receiver, spans).Run(path, arguments, results.FullName, hangTimeout, coverage, ct);
+        var started = clock.GetTimestamp();
+        var process = await new TestRunner(receiver, spans, clock).Run(path, arguments, results.FullName, hangTimeout, coverage, ct);
         var trx = TrxResults.Read(results.FullName);
         var reported = process.ResultsFrom == TestRunner.DotnetTestOutput
             ? DotnetTestOutput.Read(process.Output)
@@ -98,7 +98,7 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
             process.Runner,
             process.ResultsFrom,
             process.ResultsFrom == TestRunner.DotnetTestOutput ? DotnetTestOutput.LostDetails : null,
-            stopwatch.Elapsed.TotalSeconds,
+            clock.GetElapsedTime(started).TotalSeconds,
             attempt,
             reported.Counts,
             reported.Frameworks,
@@ -134,10 +134,10 @@ public sealed partial class TestRunTool(CollectedSpans collected, SpanForwarding
         return top is null || top.StartsWith($"at {test.Name.Split('(')[0]}(", StringComparison.Ordinal) ? test.Name : top;
     }
 
-    private static string SpansFile() =>
+    private string SpansFile() =>
         Path.Combine(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "ogooreck-spans")).FullName, $"{RunName()}.json");
 
-    private static string RunName() => $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
+    private string RunName() => $"{clock.GetUtcNow():yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
 
     private static CollectedSpan SpanOf(TrxResult test, CollectedSpan dotnetTest) =>
         new("Ogooreck.Mcp", "", McpTracing.Source.Name, dotnetTest.TraceId, ActivitySpanId.CreateRandom().ToHexString(),
