@@ -282,6 +282,14 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
             if (own.Length == 0)
                 return;
 
+            await WaitUntilReady(own, context);
+            if (plugin.catchingUpWith is null)
+                await CheckForOutsiders(own, own[0], context).WaitAsync(context.Token);
+            CheckWaitingOnlyFor(own);
+        }
+
+        private async Task WaitUntilReady(TrackedConsumer<TKey, TValue>[] own, CatchUpContext context)
+        {
             using (var waiting = KafkaTracing.Source.StartActivity("Kafka wait for the consumers' assignment and fetching")!)
             {
                 string? last = null;
@@ -308,10 +316,6 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
                     foreach (var (partition, end) in await EndOffsets(consumer).WaitAsync(context.Token))
                         consumer.Baseline[partition] = end;
                 }
-
-            if (plugin.catchingUpWith is null)
-                await CheckForOutsiders(own, own[0], context).WaitAsync(context.Token);
-            CheckWaitingOnlyFor(own);
         }
 
         public async Task CatchUp(CatchUpContext context)
@@ -412,6 +416,17 @@ public sealed partial class KafkaPlugin<TKey, TValue>: IDerivedPlugin
         private async Task<TrackedConsumer<TKey, TValue>[]> Joined(TrackedConsumer<TKey, TValue>[] consumers,
             CatchUpContext context)
         {
+            var deferred = consumers.Where(consumer => consumer.GroupId is null && IsDeferredAtStart(consumer)).ToArray();
+            if (deferred.Length > 0)
+            {
+                var existing = await deferred[0]
+                    .Ask(admin => Task.Run(() => KafkaGroups.ExistingTopics(admin, registration.Deadline)))
+                    .WaitAsync(context.Token);
+                var available = deferred.Where(consumer => consumer.Topics.All(existing.Contains)).ToArray();
+                if (available.Length > 0)
+                    await WaitUntilReady(available, context);
+            }
+
             foreach (var consumer in consumers)
                 consumer.RememberMemberId();
             var joinedLater = consumers.Where(consumer => consumer.GroupId is null && !string.IsNullOrEmpty(consumer.MemberId))

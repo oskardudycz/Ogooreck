@@ -5,6 +5,12 @@ namespace Ogooreck.Kafka;
 
 internal static class KafkaGroups
 {
+    public static HashSet<string> ExistingTopics(IAdminClient admin, TimeSpan timeout)
+    {
+        using (KafkaTracing.Source.StartActivity("Kafka GetMetadata"))
+            return [.. admin.GetMetadata(timeout).Topics.Select(topic => topic.Topic)];
+    }
+
     public static async Task<IReadOnlyList<ConsumerGroupDescription>> DescribeActive(IAdminClient admin, TimeSpan timeout)
     {
         ListConsumerGroupsResult listing;

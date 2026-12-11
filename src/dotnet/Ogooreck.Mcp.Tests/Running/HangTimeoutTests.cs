@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Ogooreck.Mcp.Tests.Fixtures;
+using Ogooreck.Testing;
 using Xunit;
 
 namespace Ogooreck.Mcp.Tests.Running;
@@ -18,7 +18,7 @@ public class HangTimeoutTests
         var clock = new TestClock();
         var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopped = false;
-        var watching = new TestRunner(receiver, spans, clock).StoppedWhenSilent(() => stopped = true, exited.Task, Limit, ct);
+        var watching = new HangWatch(receiver, spans, clock).StopWhenSilent(() => stopped = true, exited.Task, Limit, ct);
 
         await Send(receiver, spans, Span("MyApp", "GET /products"));
         clock.Advance(TimeSpan.FromHours(1));
@@ -36,7 +36,7 @@ public class HangTimeoutTests
         var clock = new TestClock();
         var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopped = false;
-        var watching = new TestRunner(receiver, spans, clock).StoppedWhenSilent(() => stopped = true, exited.Task, Limit, ct);
+        var watching = new HangWatch(receiver, spans, clock).StopWhenSilent(() => stopped = true, exited.Task, Limit, ct);
 
         var armed = clock.NextTimer;
         await Send(receiver, spans, Span("Ogooreck", "Before"));
@@ -66,7 +66,7 @@ public class HangTimeoutTests
         var clock = new TestClock();
         var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopped = false;
-        var watching = new TestRunner(receiver, spans, clock).StoppedWhenSilent(() => stopped = true, exited.Task, Limit, ct);
+        var watching = new HangWatch(receiver, spans, clock).StopWhenSilent(() => stopped = true, exited.Task, Limit, ct);
 
         var armed = clock.NextTimer;
         await Send(receiver, spans, Span("Ogooreck", "Before"));
@@ -97,7 +97,7 @@ public class HangTimeoutTests
         var clock = new TestClock();
         var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopped = false;
-        var watching = new TestRunner(receiver, spans, clock).StoppedWhenSilent(() => stopped = true, exited.Task, Limit, ct);
+        var watching = new HangWatch(receiver, spans, clock).StopWhenSilent(() => stopped = true, exited.Task, Limit, ct);
 
         var armed = clock.NextTimer;
         await Send(receiver, spans, Span("Ogooreck", "Before"));
