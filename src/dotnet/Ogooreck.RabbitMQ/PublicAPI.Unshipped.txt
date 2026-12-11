@@ -1,1 +1,15 @@
 #nullable enable
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.Headers(Ogooreck.API.MessageHeaders! names) -> Ogooreck.RabbitMQ.RabbitMQConsumingPlugin!
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.Json(System.Text.Json.JsonSerializerOptions! options) -> Ogooreck.RabbitMQ.RabbitMQConsumingPlugin!
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.MessageTypes(params System.Type![]! types) -> Ogooreck.RabbitMQ.RabbitMQConsumingPlugin!
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.MessageTypes(System.Func<string!, System.Type?>! lookupType) -> Ogooreck.RabbitMQ.RabbitMQConsumingPlugin!
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.Origin.get -> object!
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.Published.get -> Ogooreck.API.Recorded<Ogooreck.RabbitMQ.RabbitMQMessage!>!
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.QuietFor(System.TimeSpan period) -> Ogooreck.RabbitMQ.RabbitMQConsumingPlugin!
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.Read(System.Func<Ogooreck.RabbitMQ.RabbitMQMessage!, Ogooreck.API.Observed!>! read) -> Ogooreck.RabbitMQ.RabbitMQConsumingPlugin!
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.Register(Ogooreck.API.SpecificationPluginRegistration! registration) -> void
+Ogooreck.RabbitMQ.RabbitMQConsumingPlugin.WaitingForQueues(params string![]! waitedQueues) -> Ogooreck.RabbitMQ.RabbitMQConsumingPlugin!
+static Ogooreck.RabbitMQ.RabbitMQPlugin.Consuming(string! connectionString, params string![]! exchanges) -> Ogooreck.RabbitMQ.RabbitMQConsumingPlugin!
+static Ogooreck.RabbitMQ.RabbitMQPlugin.Consuming(System.Func<System.Threading.Tasks.Task<string!>!>! connectionString, params string![]! exchanges) -> Ogooreck.RabbitMQ.RabbitMQConsumingPlugin!
