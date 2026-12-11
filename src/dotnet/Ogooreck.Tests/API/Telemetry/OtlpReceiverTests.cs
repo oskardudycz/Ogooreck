@@ -342,14 +342,18 @@ public class OtlpReceiverTests
     [Fact]
     public async Task CollectingWhileWaitingForMetricsExports_StopsWaitingForASenderSilentForTwiceItsInterval()
     {
-        var clock = new FakeTimeProvider();
+        var clock = new TestClock();
         await using var receiver = OtlpReceiver.Start(new OtlpReceiverOptions { WaitForMetricsExport = true }, clock);
         Attached(receiver);
         await ExportEvery500Milliseconds(receiver, clock, AppExport, CliExport);
 
         var collecting = receiver.Collect(Ct);
+        var afterFirst = clock.NextTimer;
         await Post(receiver, "v1/metrics", AppExport);
+        await afterFirst.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        var afterSecond = clock.NextTimer;
         await Post(receiver, "v1/metrics", AppExport);
+        await afterSecond.WaitAsync(TimeSpan.FromSeconds(10), Ct);
         Assert.False(collecting.IsCompleted);
         clock.Advance(TimeSpan.FromSeconds(1));
 

@@ -49,10 +49,9 @@ public class OwnAppTests(KafkaBroker broker)
 
         await shop.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct);
 
-        await broker.NewTopic(topic);
-        await shop.Given()
+        await shop.Given(Action(_ => broker.NewTopic(topic)))
             .When(CheckOut(cartId))
-            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId))], ct);
+            .Then([ExpectPublishedIn(Messaging.Kafka.Published, new CartConfirmed(cartId), new OrderPlaced(cartId), new ShipOrder(cartId))], ct);
     }
 
     [Fact]

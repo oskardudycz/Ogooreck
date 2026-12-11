@@ -8,7 +8,8 @@ namespace Ogooreck.Kafka;
 /// The caller owns it and disposes it, which stops its consumer.
 /// </summary>
 /// <remarks>
-/// It can't see the app's consumers, so it has no catch-up. Use <c>ExpectPublished</c> to check that the expected messages arrive in order.
+/// Without <see cref="QuietFor"/> or <see cref="WaitingForGroups"/>, it has no catch-up and checks published messages as they arrive.
+/// Add <see cref="QuietFor"/> or <see cref="WaitingForGroups"/> to wait until the broker is quiet after each step, so <c>ExpectNothingPublished</c> and exact <c>ExpectPublished</c> / <c>ExpectPublishedInAnyOrder</c> work out of process.
 /// Every option returns a plugin that shares this plugin's recorder and consumer, so a test class can read the messages differently without a second consumer.
 /// </remarks>
 /// <example>

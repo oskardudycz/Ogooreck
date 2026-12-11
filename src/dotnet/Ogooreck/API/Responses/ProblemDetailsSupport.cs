@@ -24,7 +24,7 @@ internal static class ProblemDetailsSupport
             throw new AssertionException(
                 $"{outcome.When}: problem details: expected Content-Type <{MediaType}>, but found <{mediaType ?? "(none)"}>.");
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(outcome.CancellationToken);
         using var document = ParseObject(body, outcome);
         var root = document.RootElement;
 

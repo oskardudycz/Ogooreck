@@ -1,6 +1,6 @@
-using Microsoft.Extensions.Time.Testing;
 using Ogooreck.API;
 using Ogooreck.Assertions;
+using Ogooreck.Testing;
 using Xunit;
 using static Ogooreck.API.ApiSpecification;
 
@@ -74,14 +74,13 @@ public class UnorderedMessagesTests
     public async Task ExpectingPublishedInAnyOrderWithoutCatchUp_FailsAtDeadlineWhenOneNeverArrives()
     {
         var recorded = new Recorded<Observed>();
-        var clock = new FakeTimeProvider();
         var id = Guid.NewGuid();
         await using var spec = For(() => Task.FromResult(new Uri("http://localhost")))
-            .Clock(clock)
+            .Clock(new PassingClock())
             .Deadline(TimeSpan.FromSeconds(1))
             .Recording(recorded, item => item);
 
-        var running = Assert.ThrowsAsync<AssertionException>(() =>
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
             spec.Given()
                 .When(Action(ctx =>
                 {
@@ -89,13 +88,7 @@ public class UnorderedMessagesTests
                     return Task.CompletedTask;
                 }))
                 .Then([ExpectPublishedInAnyOrder(new First(id), new Second(id))], Ct));
-        while (!running.IsCompleted)
-        {
-            clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(5, Ct);
-        }
 
-        var error = await running;
         Assert.Contains("expected message 2 (Second) did not arrive", error.Message);
     }
 }
