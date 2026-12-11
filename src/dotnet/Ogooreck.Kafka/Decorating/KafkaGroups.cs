@@ -39,4 +39,32 @@ internal static class KafkaGroups
         return listed.ResultInfos.ToDictionary(info => info.TopicPartitionOffsetError.TopicPartition,
             info => info.TopicPartitionOffsetError.Offset.Value);
     }
+
+    public static async Task<Dictionary<string, Dictionary<TopicPartition, Offset>>> CommittedOffsets(IAdminClient admin,
+        IReadOnlyCollection<ConsumerGroupTopicPartitions> groups, TimeSpan timeout)
+    {
+        List<ListConsumerGroupOffsetsResult> listed;
+        using (KafkaTracing.Source.StartActivity("Kafka ListConsumerGroupOffsets"))
+            listed = await admin.ListConsumerGroupOffsetsAsync(groups,
+                new ListConsumerGroupOffsetsOptions { RequestTimeout = timeout });
+        return listed.ToDictionary(
+            result => result.Group,
+            result => result.Partitions.ToDictionary(entry => entry.TopicPartition, entry => entry.Offset));
+    }
+
+    public static string? LagReport(IReadOnlyCollection<TopicPartition> assigned,
+        IReadOnlyDictionary<TopicPartition, Offset> committed, IReadOnlyDictionary<TopicPartition, long> ends)
+    {
+        if (assigned.Count == 0)
+            return "has no assigned partitions";
+
+        var behind = assigned
+            .OrderBy(partition => partition.Topic)
+            .ThenBy(partition => partition.Partition.Value)
+            .Select(partition => (Partition: partition, Committed: committed[partition], End: ends[partition]))
+            .Where(item => item.End > 0 && (item.Committed == Offset.Unset || item.Committed.Value < item.End))
+            .Select(item => $"{item.Partition.Topic} partition {item.Partition.Partition.Value} committed {item.Committed}, end {item.End}")
+            .ToArray();
+        return behind.Length == 0 ? null : $"has not caught up: {string.Join(", ", behind)}";
+    }
 }

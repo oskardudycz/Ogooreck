@@ -19,17 +19,24 @@ namespace Ogooreck.Kafka;
 /// </example>
 public sealed class KafkaConsumingPlugin: IDerivedPlugin, IAsyncDisposable
 {
+    private static readonly TimeSpan DefaultQuietPeriod = TimeSpan.FromMilliseconds(200);
+
     private readonly KafkaConsumption consumption;
     private readonly KafkaReading<string, string> reading;
+    private readonly TimeSpan? quietFor;
+    private readonly string[] groups;
 
-    internal KafkaConsumingPlugin(KafkaConsumption consumption) : this(consumption, KafkaReading<string, string>.Default, null)
+    internal KafkaConsumingPlugin(KafkaConsumption consumption) : this(consumption, KafkaReading<string, string>.Default, null, [], null)
     {
     }
 
-    private KafkaConsumingPlugin(KafkaConsumption consumption, KafkaReading<string, string> reading, object? origin)
+    private KafkaConsumingPlugin(KafkaConsumption consumption, KafkaReading<string, string> reading, TimeSpan? quietFor,
+        string[] groups, object? origin)
     {
         this.consumption = consumption;
         this.reading = reading;
+        this.quietFor = quietFor;
+        this.groups = groups;
         Origin = origin ?? this;
     }
 
@@ -50,7 +57,7 @@ public sealed class KafkaConsumingPlugin: IDerivedPlugin, IAsyncDisposable
     /// kafka.MessageTypes(typeof(OrderPlaced), typeof(ShipOrder))
     /// </code>
     /// </example>
-    public KafkaConsumingPlugin MessageTypes(params Type[] types) => With(reading.With(reader => reader.MessageTypes(types)));
+    public KafkaConsumingPlugin MessageTypes(params Type[] types) => With(reading: reading.With(reader => reader.MessageTypes(types)));
 
     /// <summary>Gives the plugin's own lookup from the type header's value to a type, returning null for an unknown one.</summary>
     /// <example>
@@ -59,7 +66,7 @@ public sealed class KafkaConsumingPlugin: IDerivedPlugin, IAsyncDisposable
     /// </code>
     /// </example>
     public KafkaConsumingPlugin MessageTypes(Func<string, Type?> lookupType) =>
-        With(reading.With(reader => reader.MessageTypes(lookupType)));
+        With(reading: reading.With(reader => reader.MessageTypes(lookupType)));
 
     /// <summary>Sets the app's own header names.</summary>
     /// <example>
@@ -67,7 +74,7 @@ public sealed class KafkaConsumingPlugin: IDerivedPlugin, IAsyncDisposable
     /// kafka.Headers(new MessageHeaders { MessageType = "message-type" })
     /// </code>
     /// </example>
-    public KafkaConsumingPlugin Headers(MessageHeaders names) => With(reading.With(reader => reader.Headers(names)));
+    public KafkaConsumingPlugin Headers(MessageHeaders names) => With(reading: reading.With(reader => reader.Headers(names)));
 
     /// <summary>Sets the JSON options that read the message bodies. The default is <see cref="JsonSerializerOptions.Web"/>.</summary>
     /// <example>
@@ -75,7 +82,7 @@ public sealed class KafkaConsumingPlugin: IDerivedPlugin, IAsyncDisposable
     /// kafka.Json(new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower })
     /// </code>
     /// </example>
-    public KafkaConsumingPlugin Json(JsonSerializerOptions options) => With(reading.With(reader => reader.Json(options)));
+    public KafkaConsumingPlugin Json(JsonSerializerOptions options) => With(reading: reading.With(reader => reader.Json(options)));
 
     /// <summary>Replaces the reader entirely: the function turns a recorded message into an <see cref="Observed"/>.</summary>
     /// <example>
@@ -84,13 +91,43 @@ public sealed class KafkaConsumingPlugin: IDerivedPlugin, IAsyncDisposable
     /// </code>
     /// </example>
     public KafkaConsumingPlugin Read(Func<KafkaMessage<string, string>, Observed> read) =>
-        With(reading with { Custom = read });
+        With(reading: reading with { Custom = read });
+
+    /// <summary>
+    /// Enables idle catch-up after each step: waits until no new message arrives on the recorded topics
+    /// (and every group named with <see cref="WaitingForGroups"/> has zero lag) for <paramref name="period"/>.
+    /// With this catch-up, <c>ExpectNothingPublished</c> and exact <c>ExpectPublished</c> / <c>ExpectPublishedInAnyOrder</c> work on out-of-process apps.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// kafka.QuietFor(TimeSpan.FromMilliseconds(200))
+    /// </code>
+    /// </example>
+    public KafkaConsumingPlugin QuietFor(TimeSpan period) => With(quietFor: period);
+
+    /// <summary>
+    /// Enables idle catch-up after each step and waits until each listed Kafka consumer group has committed up to the end offset of every assigned partition
+    /// and the topics stay quiet (for 200 ms by default, or the period passed to <see cref="QuietFor"/>).
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// kafka.WaitingForGroups("shipping", "notifications")
+    /// </code>
+    /// </example>
+    public KafkaConsumingPlugin WaitingForGroups(params string[] consumerGroups) =>
+        With(quietFor: quietFor ?? DefaultQuietPeriod, groups: [.. groups, .. consumerGroups]);
 
     /// <inheritdoc />
-    public void Register(SpecificationPluginRegistration registration) =>
-        registration
-            .Recording(Published, reading.Read)
-            .Starting(new Start(consumption, registration));
+    public void Register(SpecificationPluginRegistration registration)
+    {
+        if (quietFor is { } period)
+            registration.Recording(Published, reading.Read,
+                new QuietCatchUp<KafkaMessage<string, string>>(Published, () => registration.Clock, period,
+                    groups.Length == 0 ? null : context => consumption.IsQuiet(groups, context, registration.Deadline)));
+        else
+            registration.Recording(Published, reading.Read);
+        registration.Starting(new Start(consumption, registration));
+    }
 
     /// <summary>Stops the consumer. It is safe to call on any plugin made from this one.</summary>
     /// <example>
@@ -100,7 +137,9 @@ public sealed class KafkaConsumingPlugin: IDerivedPlugin, IAsyncDisposable
     /// </example>
     public ValueTask DisposeAsync() => consumption.DisposeAsync();
 
-    private KafkaConsumingPlugin With(KafkaReading<string, string> changed) => new(consumption, changed, Origin);
+    private KafkaConsumingPlugin With(KafkaReading<string, string>? reading = null, TimeSpan? quietFor = null,
+        string[]? groups = null) =>
+        new(consumption, reading ?? this.reading, quietFor ?? this.quietFor, groups ?? this.groups, Origin);
 
     private sealed class Start(KafkaConsumption consumption, SpecificationPluginRegistration registration): ICatchUp
     {
