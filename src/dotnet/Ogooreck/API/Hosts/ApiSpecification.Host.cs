@@ -478,7 +478,7 @@ public partial class ApiSpecification: IDisposable, IAsyncDisposable, IRunApp
         Uri uri;
         try
         {
-            uri = address().WaitAsync(settings.StartTimeout).GetAwaiter().GetResult();
+            uri = address().WaitAsync(settings.StartTimeout, settings.Clock).GetAwaiter().GetResult();
         }
         catch (TimeoutException)
         {

@@ -17,6 +17,19 @@ public class ClockTests(ApiSpecification<Program> api): IClassFixture<ApiSpecifi
     private readonly CancellationToken ct = TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task StartingAHostThatNeverReturnsAnAddress_FailsAtTheClocksStartTimeout()
+    {
+        await using var spec = For(() => new TaskCompletionSource<Uri>().Task)
+            .Clock(new PassingClock())
+            .StartTimeout(OneMinute);
+
+        var error = await Assert.ThrowsAsync<AssertionException>(() =>
+            spec.Given().When(GetCart(cartId)).Then([ExpectResponse(OK)], ct));
+
+        Assert.StartsWith("Starting the host did not finish within 00:01:00.", error.Message);
+    }
+
+    [Fact]
     public async Task ExpectationThatNeverHolds_FailsAtTheClocksDeadline()
     {
         var recorded = new Recorded<Observed>();

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
 using ModelContextProtocol.Protocol;
 using Ogooreck.Mcp.Tests.Fixtures;
 using Xunit;
@@ -43,7 +44,13 @@ public class RepeatedTestRunTests(McpServer server): IClassFixture<McpServer>
     [Fact]
     public async Task RepeatingTestsForAWhile_StopsOnceTheTimeHasPassed()
     {
-        var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~RespondsWithCreated"], repeatFor: 0.05);
+        await using var projectLock = await McpServer.LockProject(Fixture);
+        var clock = new FakeTimeProvider { AutoAdvanceAmount = TimeSpan.FromSeconds(10) };
+        var tool = new TestRunTool(new CollectedSpans(), new SpanForwarding(null), new SourceFiles(), clock);
+
+        var run = await tool.TestRun(Path.Combine(SourceDirectory, Fixture),
+            ["--no-build", "--configuration", Configuration, "--filter", "FullyQualifiedName~RespondsWithCreated"],
+            repeatFor: 10, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, run.Attempts);
         Assert.Equal(0, run.ExitCode);

@@ -29,6 +29,7 @@
 
     <ItemGroup>
         <None Include="$(RepositoryRoot)README.md" Pack="true" PackagePath="\" />
+        <InternalsVisibleTo Include="Ogooreck.Mcp.Tests" />
     </ItemGroup>
 
 </Project>

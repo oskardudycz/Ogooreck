@@ -17,6 +17,7 @@ internal static class McpHost
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+        builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(new CollectedSpans());
         builder.Services.AddSingleton(new SpanForwarding(
             System.Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT") is { Length: > 0 } endpoint
