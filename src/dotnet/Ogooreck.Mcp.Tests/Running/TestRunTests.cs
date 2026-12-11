@@ -14,7 +14,7 @@ public class TestRunTests(McpServer server, SharedRuns runs): IClassFixture<McpS
     {
         var run = (await runs.Of(Fixture)).Result;
 
-        Assert.Equal(new TestCounts(10, 2, 1, 7), run.Tests);
+        Assert.Equal(new TestCounts(11, 2, 1, 8), run.Tests);
         Assert.Empty(run.NeverEnded);
         var failed = Assert.Single(run.FailedTests);
         Assert.Equal(FailingTest, failed.Name);

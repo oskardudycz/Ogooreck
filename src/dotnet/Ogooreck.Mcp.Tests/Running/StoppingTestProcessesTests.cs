@@ -24,6 +24,18 @@ public class StoppingTestProcessesTests(McpServer server): IClassFixture<McpServ
     }
 
     [Fact]
+    public async Task RunningAHangingCatchUpWithAHangTimeout_StopsItAndReportsItsWaitState()
+    {
+        var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~HangsWithWaitState", "--", "xUnit.Explicit=on"],
+            hangTimeout: 0.4);
+
+        Assert.Equal("hung", run.Status);
+        Assert.Equal([$"{Fixture}.ProductTests.WaitingOnACatchUpThatNeverFinishes_HangsWithWaitState"], run.RunningWhenAborted);
+        Assert.Contains(run.NeverEnded, span => span.WaitState == "OrderStatus projection: processed up to event 3 of 5.");
+        Assert.Empty(Process.GetProcessesByName(Fixture));
+    }
+
+    [Fact]
     public async Task RunningTestsThatFinishWithAHangTimeout_PassesWithoutStoppingThem()
     {
         var run = await server.TestRun(Fixture, ["--filter", "FullyQualifiedName~RespondsWithCreated"], hangTimeout: 5);
