@@ -65,8 +65,8 @@ Call these before the first step. Each replaces a default.
 | Redirect or page | `RedirectsTo(...)`, `HtmlContaining(...)` inside `ExpectResponse`; `HtmlContaining(ctx => [...])` for values known only after Given or When |
 | Anything else about the response | `Satisfying(response => ...)` inside `ExpectResponse` |
 | Any response check with values known only after Given or When | `ExpectResponse(status, ctx => [...])`, which builds the checks once the status matches |
-| Rejected request | `ExpectError(status, problemDetails)` |
-| Published messages | `ExpectPublished(...)`, `ExpectNothingPublished()`, `ExpectPublishedIn(recorder, ...)` |
+| Rejected request | `ExpectError(status)`, `ExpectError(status, new ProblemDetails { ... })` or `new ValidationProblemDetails(...)` |
+| Published messages | `ExpectPublished(...)`, `ExpectPublishedInAnyOrder(...)`, `ExpectNothingPublished()`, `ExpectPublishedIn(recorder, ...)`, `ExpectPublishedInAnyOrderIn(recorder, ...)` |
 | Appended events | `ExpectAppended(...)`, `ExpectNothingAppended()`, `ExpectAppendedIn(recorder, ...)` |
 | Which message caused which | `ExpectCausation(Published(message, Sent(command)))`, with `Published`, `Sent` and `Appended` |
 | A message a consumer failed on | The plugin's check, listed [below](#what-each-plugin-waits-for); `ExpectConsumerFailure(message)` and `ExpectConsumerSkip(message)` for a catch-up of your own; `ExpectConsumerFailure()` for any consumer failure, also one that names no message |
@@ -82,13 +82,14 @@ Call these before the first step. Each replaces a default.
 | `MartenPlugin` | Each async projection and subscription has processed the events the step appended | `ExpectProjectionSkipped<TView>(event)` when Marten skipped the event, `ExpectProjectionFailure<TView>(event)` when skipping is off and the projection stopped |
 | `KafkaPlugin.Decorating()` | Each consumer of the app has read up to the end offsets and polls again | `ExpectConsumerGroupFailure(group, message)` |
 | `RabbitMQPlugin.Decorating()` | A probe sent through each consumed queue has come back, and no handler is running | `ExpectQueueConsumerRejected(queue, message)` when the consumer rejected it without requeue, `ExpectQueueConsumerFailure(queue, message)` when RabbitMQ kept redelivering it |
-| `KafkaPlugin.Consuming(...)` | Never: it reads topics from the test, for an app out of process | |
+| `KafkaPlugin.Consuming(...)` | With `QuietFor(...)` or `WaitingForGroups(...)`: when the watched groups have zero lag and the topics stay quiet; without them, never | |
+| `RabbitMQPlugin.Consuming(...)` | With `QuietFor(...)` or `WaitingForQueues(...)`: when the watched queues have zero ready messages and the exchanges stay quiet; without them, never | |
 
 - Call each check on the plugin, for example `Messaging.Wolverine.ExpectDeadLettered(message)`. It passes only when that plugin's consumer failed on the message.
 - A message tried more than `ConsumerFailsAfter(attempts)` times, 3 by default, fails the step at once.
 - `WaitingOnlyFor(...)` limits the Marten, Kafka and RabbitMQ plugins to some projections, consumer groups or queues. On Marten, it takes a view type or the names of projections and subscriptions, and `NotWaitingFor(...)` skips the projections and subscriptions it names. On Kafka, `NotWaitingAtStartFor(...)` skips waiting at startup for consumers whose topics are created later. Pass the limited plugin to `Use(...)` in the specification for all its tests, or in `api.With(...)` for the tests of one class on a shared app.
 - Run Wolverine tests that expect failed or dead-lettered messages one at a time, as Wolverine's docs keep tracked-session tests in one collection.
-- With `KafkaPlugin.Consuming(...)`, `ExpectPublished` passes as soon as the expected messages arrive, in order with others between them. `ExpectNothingPublished` always fails, because Ogooreck can't know when the app is done.
+- With `KafkaPlugin.Consuming(...)` or `RabbitMQPlugin.Consuming(...)`, add `QuietFor(...)` (and `WaitingForGroups(...)` or `WaitingForQueues(...)` when the app consumes too) so `ExpectNothingPublished` and exact `ExpectPublished` / `ExpectPublishedInAnyOrder` know when the app is quiet. Without them, `ExpectPublished` passes as soon as the expected messages arrive and `ExpectNothingPublished` fails.
 
 ## Message headers
 
@@ -106,7 +107,7 @@ Pass your own `MessageHeaders` to the plugin's `Headers(...)` when your app uses
 
 | Tool | Returns |
 |---|---|
-| `ogooreck_test_run` | The status, counts, slowest tests, duration outliers (in repeated runs), build errors, build warnings and failed tests of a run; with `coverage` or `--coverlet`, code coverage; with `repeat`, `repeatFor` or `repeatUntil`, runs until a failure; with `hangTimeout`, stops a hung run |
+| `ogooreck_test_run` | The status, counts, slowest tests, duration outliers (in repeated runs), build errors, build warnings and failed tests of a run; with `coverage` or `--coverlet`, code coverage; with `repeat`, `repeatFor` or `repeatUntil`, runs until a failure; with `hangTimeout`, stops a hung run and includes the latest catch-up `WaitState` on each `NeverEnded` span |
 | `ogooreck_test_spans` | The span tree of a test |
 | `ogooreck_scenario_diagram` | A Mermaid sequence diagram of a test's steps and messages |
 | `ogooreck_find_spans` | Spans by name, error or attribute |

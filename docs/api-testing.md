@@ -136,10 +136,10 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
         api.Given(checkedOutCart)
             .When(CheckOut(cartId))
             .Then([ExpectError(Conflict,
-                new { title = "Cart already closed" })], ct);
+                new ProblemDetails { Title = "Cart already closed" })], ct);
 }
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartScenarioTests.cs#L9-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiScenario' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartScenarioTests.cs#L10-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiScenario' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Given(scenario, more...)` adds steps for one test, and `Scenario(scenario, more...)` builds another reusable array. A scenario can mix requests with the [published messages, appended events and actions](#set-up-the-state-with-events-messages-and-time) below.
@@ -161,7 +161,7 @@ public Task AddingAProduct_ShowsItInTheCart() =>
                 ETag(WeakETag(1)))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L17-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiGetCart' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L18-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiGetCart' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: ApiPostCreated -->
@@ -177,7 +177,7 @@ public Task CheckingOut_RespondsWithTheOrderAndItsLocation() =>
                 Body(new { status = "Placed" }))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L74-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiPostCreated' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L75-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiPostCreated' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A request with a stale `If-Match` version gets a different answer than one with the current version:
@@ -197,7 +197,7 @@ public Task CheckingOutWithAnOutdatedVersion_IsRejected() =>
         .When(CheckOut(cartId, version: 1))
         .Then([ExpectError(PreconditionFailed)], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L44-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiIfMatch' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L45-L59' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiIfMatch' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Ogooreck doesn't follow redirects — neither in process nor against a URL host — so the test sees what the app answered:
@@ -225,7 +225,7 @@ public Task ViewingThePageOfACheckedOutCart_ShowsTheOrderPlaced() =>
         .When(Get($"/orders/{cartId}/page"))
         .Then([ExpectResponse(OK, HtmlContaining("Order placed"))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L98-L120' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L102-L124' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiRedirectsAndHtml' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The sample shop keeps a guest's cart in a cookie: opening a cart sets it, and `GET /cart` shows the cart named in it. The first test checks the cookie that opening a cart sets. The second tests that a returning guest sees their cart, so its `GET /cart` sends the cookie back with `SendCookies = true`:
@@ -253,7 +253,7 @@ public Task ReturningToTheShop_ShowsTheCartFromTheCookie() =>
             ExpectResponse(OK, Body(new { products = new[] { "socks" } }))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L122-L144' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCookies' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L126-L148' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCookies' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Ogooreck keeps the cookies that the responses of a scenario set, and sends them with each request that has `SendCookies = true`; a request without it sends none. `RequestOptions` sets what a request sends besides its path and body: its query, its headers, and with `SendCookies`, the cookies. Ogooreck sends a cookie only to the paths and domains it allows, as a browser does, and drops it after its `Max-Age` on the scenario's clock, so a test can move a fake clock 30 days ahead and see `GET /cart` return 404. To use a cookie's value in a step or a check, read `ctx.Cookies`.
@@ -297,9 +297,12 @@ For a check on the raw HTTP response, use `Satisfying(response => ...)`. The sta
 public Task ViewingACartThatDoesNotExist_IsNotFound() =>
     api.Given()
         .When(GetCart(cartId))
-        .Then([ExpectError(NotFound, new { title = "Cart not found" })], ct);
+        .Then([
+            ExpectError(NotFound,
+                new ProblemDetails { Title = "Cart not found" })
+        ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L88-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiErrors' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L89-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiErrors' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A Given request that fails stops the test with its step, status and body. Wrap a Given request that may fail, such as reading an order that may not exist yet, in `Attempt(...)`.
@@ -320,7 +323,7 @@ public Task ReadingACreatedCartByItsId_ShowsItOpen() =>
                 new Cart(ctx.CreatedId(), [], CartStatus.Open, 0)))
         ], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L31-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCreatedId' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L32-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiCreatedId' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `ctx.Responses` holds all earlier responses, for anything else a step needs from them.
@@ -338,7 +341,7 @@ public Task OpeningTheLocationOfThePlacedOrder_ShowsTheOrder() =>
             .Single().Headers.Location!.OriginalString))
         .Then([ExpectResponse(OK, Body(new { status = "Placed" }))], ct);
 ```
-<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L146-L156' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiEarlierResponses' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/dotnet/Ogooreck.Api.Tests/Carts/CartsApiTests.cs#L150-L160' title='Snippet source file'>snippet source</a> | <a href='#snippet-ApiEarlierResponses' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `ctx.ResponsesOf(method, path)` returns the responses to that request in the order they arrived, and `Single()`, `First()`, `Last()` or an index picks one. When no response matches, the step fails and lists the requests the steps sent. `ctx.LastResponse` is the latest response of any request. `ctx.Steps` lists every earlier step with its requests and responses, including each attempt of `Eventually`, and the messages it published and the events it appended.

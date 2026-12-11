@@ -96,6 +96,8 @@ snippet: RabbitMQPublishSetup
 
 The exchange, the queues and their bindings must exist: Ogooreck creates none.
 
+For an app that runs out of process (such as Aspire), use `RabbitMQPlugin.Consuming(connectionString, exchanges)` — it binds a temporary exclusive queue to those exchanges and records every routed message. Add `.QuietFor(...)` (and `.WaitingForQueues(...)` when the app consumes queues) to wait until the broker is quiet after each step, just as `KafkaPlugin.Consuming(...)` does with `.QuietFor(...)` and `.WaitingForGroups(...)`. When a flow spans several topics or exchanges whose arrival order varies, use `ExpectPublishedInAnyOrder(...)`.
+
 ## When a consumer fails on a message
 
 What happens next depends on what the tool does with the message:
@@ -142,7 +144,7 @@ A plugin implements `ISpecificationPlugin`. Its `Register` method can add servic
 
 snippet: FakeClockPlugin
 
-For another messaging tool, decorate the app's own service with `services.Decorate<TService>(...)`, record its calls with `CallRecorder.Wrap(...)`, read the recommended headers with `MessageReader`, and wake waiting catch-ups without polling using `ChangeSignal`. Register an `IMessagePublisher` or `IStreamAppender` with `TryAdd`, as the Wolverine and Marten plugins do, so an app can still use its own.
+For another messaging tool, decorate the app's own service with `services.Decorate<TService>(...)`, record its calls with `CallRecorder.Wrap(...)`, read the recommended headers with `MessageReader`, wake waiting catch-ups without polling using `ChangeSignal`, and reuse `QuietCatchUp<T>` for out-of-process broker idle waits. Register an `IMessagePublisher` or `IStreamAppender` with `TryAdd`, as the Wolverine and Marten plugins do, so an app can still use its own.
 
 ## Message headers
 

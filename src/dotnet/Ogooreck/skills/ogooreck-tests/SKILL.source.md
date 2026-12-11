@@ -84,8 +84,8 @@ Then lists the expectations of the When step, run in order; the first that fails
 | Redirect or HTML page | `RedirectsTo(...)`, `HtmlContaining(...)` inside `ExpectResponse`; `HtmlContaining(ctx => [...])` for server-generated ids or values captured in Given or When; redirects aren't followed |
 | Anything else about the response | `Satisfying(response => ...)` inside `ExpectResponse` |
 | Any response check with server-generated ids or earlier responses | `ExpectResponse(status, ctx => [...])`, for example `ExpectResponse(Found, ctx => [RedirectsTo($"/carts/{ctx.CreatedId()}")])`; it builds the checks once the status matches |
-| Rejected request | `ExpectError(status, problemDetails)` |
-| Messages the app published | `ExpectPublished(...)`, exact and in order; `ExpectNothingPublished()` |
+| Rejected request | `ExpectError(status)`, `ExpectError(status, new ProblemDetails { ... })` or `new ValidationProblemDetails(...)` |
+| Messages the app published | `ExpectPublished(...)` (exact and in order), `ExpectPublishedInAnyOrder(...)` (exact, any order); `ExpectNothingPublished()` |
 | Events the app appended | `ExpectAppended(...)`; `ExpectNothingAppended()` |
 | Which caused which | `ExpectCausation(Published(message, Sent(command)))`, nodes `Published`, `Sent`, `Appended` |
 | A message a consumer failed on | The plugin's check, listed in [A message a consumer failed on](#a-message-a-consumer-failed-on) |
@@ -189,7 +189,7 @@ snippet: WolverineEventually
 ### What the plugins need from you
 
 - Kafka: set a low `fetch.wait.max.ms` on the app's consumers in the test app. Otherwise each step waits that long for the consumers' next poll. If a consumer subscribes to a topic that doesn't exist at startup, pass `NotWaitingAtStartFor(topics...)` on the Kafka plugin so startup doesn't wait for it before the test creates the topic.
-- Kafka with `Consuming(...)`, for an app in another process: Ogooreck can't know when the app is done, so `ExpectNothingPublished` always fails.
+- Kafka with `Consuming(...)` and RabbitMQ with `Consuming(...)`, for an app in another process: add `.QuietFor(...)` (and `.WaitingForGroups(...)` or `.WaitingForQueues(...)` when the app consumes) so catch-up knows when the app is quiet and `ExpectNothingPublished` works. Without them, `ExpectNothingPublished` fails.
 - Wolverine: run the tests that expect failed or dead-lettered messages one at a time.
 - To wait for only some consumers, use `WaitingOnlyFor(...)` on the plugin, for example `EventStore.Marten.WaitingOnlyFor<CartView>()`, or `WaitingOnlyFor("KafkaProducer")` for a Marten subscription. To skip some, such as a subscription that forwards events to a broker the tests don't read, use `EventStore.Marten.NotWaitingFor("KafkaProducer")`. The choice holds for every test of the specification; for one test class of a shared app, pass it to `api.With(spec => spec.Use(EventStore.Marten.NotWaitingFor("KafkaProducer")))`, and the other tests still wait for all of them.
 - For a consumer that no plugin knows, add `CatchUp(ct => ...)`, or `api.With(spec => spec.CatchUp(...))` for one test.
@@ -247,7 +247,7 @@ Ask which test takes longest, whether it always does, what makes it long, and wh
 
 ### A hanging test
 
-- Pass `hangTimeout`, for example 0.5: the run stops once the tests send no span for that many seconds after their first Ogooreck span, on VSTest and Microsoft.Testing.Platform alike. `RunningWhenAborted` names the hung test and `NeverEnded` lists the spans whose parent never ended. A test without any Ogooreck span hung before its first step; use the runner's own hang dump for it.
+- Pass `hangTimeout`, for example 0.5: the run stops once the tests send no span for that many seconds after their first Ogooreck span, on VSTest and Microsoft.Testing.Platform alike. `RunningWhenAborted` names the hung test and `NeverEnded` lists the spans whose parent never ended, along with the latest catch-up `WaitState` if a catch-up or step tracker reported progress. A test without any Ogooreck span hung before its first step; use the runner's own hang dump for it.
 
 ### Passes here, fails elsewhere
 
