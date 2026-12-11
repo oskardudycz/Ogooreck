@@ -30,6 +30,30 @@ public partial class ApiSpecification
     public static Expectation ExpectPublishedIn<T>(Recorded<T> recorded, params object[] expected) =>
         new(ExpectMessages(PublishedWording, Named(recorded), expected));
 
+    /// <summary>
+    /// Checks the messages the When step published, as <see cref="ExpectPublished"/> does, without requiring a fixed arrival order.
+    /// Use it when one flow spans several topics or exchanges whose messages arrive in any order.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// ExpectPublishedInAnyOrder(new OrderPlaced(cartId), new ShipOrder(cartId))
+    /// </code>
+    /// </example>
+    public static Expectation ExpectPublishedInAnyOrder(params object[] expected) =>
+        new(ExpectMessages(PublishedWording, null, expected, inOrder: false));
+
+    /// <summary>
+    /// Checks the messages the When step published on <paramref name="recorded"/>, as <see cref="ExpectPublishedInAnyOrder"/> does,
+    /// without requiring a fixed arrival order.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// ExpectPublishedInAnyOrderIn(kafka.Published, new OrderPlaced(cartId), new ShipOrder(cartId))
+    /// </code>
+    /// </example>
+    public static Expectation ExpectPublishedInAnyOrderIn<T>(Recorded<T> recorded, params object[] expected) =>
+        new(ExpectMessages(PublishedWording, Named(recorded), expected, inOrder: false));
+
     /// <summary>Checks that the When step published nothing, on the specification's recorder of published messages. It needs a catch-up function on that recorder.</summary>
     /// <example>
     /// <code>
@@ -91,15 +115,18 @@ public partial class ApiSpecification
     private static readonly MessageWording AppendedWording = new(RecordingRole.Appended, "ExpectAppended", "ExpectNothingAppended", "event", "appended", "Appended");
 
     private static Func<Outcome, Task> ExpectMessages(MessageWording wording, (object Recorded, string Name)? recorder,
-        object[] expected) =>
+        object[] expected, bool inOrder = true) =>
         async outcome =>
         {
-            var call = recorder is { } named ? $"{wording.Check}In({named.Name}, ...)" : $"{wording.Check}(...)";
+            var check = inOrder ? wording.Check : $"{wording.Check}InAnyOrder";
+            var call = recorder is { } named ? $"{check}In({named.Name}, ...)" : $"{check}(...)";
             var recording = RecordingFor(recorder?.Recorded, wording, call, ExpectInForm, outcome);
             if (!recording.HasCatchUp)
             {
                 await Waiting.Until(outcome, call, () => Task.WhenAny(recording.Next, outcome.Telemetry.SpansArrived),
-                    _ => Task.FromResult(SubsequenceMismatch(wording, recording.MessagesOf(outcome), expected, outcome)),
+                    _ => Task.FromResult(inOrder
+                        ? SubsequenceMismatch(wording, recording.MessagesOf(outcome), expected, outcome)
+                        : UnorderedSubsetMismatch(wording, recording.MessagesOf(outcome), expected, outcome)),
                     found => $"{outcome.When}: {call}: {found}");
                 return;
             }
@@ -111,7 +138,7 @@ public partial class ApiSpecification
                 {
                     var spansMayStillArrive = outcome.Telemetry.SpansMayStillArrive;
                     published = recording.MessagesOf(outcome);
-                    difference = DifferenceOf(wording, published, expected);
+                    difference = DifferenceOf(wording, published, expected, inOrder);
                     return Task.FromResult(spansMayStillArrive ? difference : null);
                 },
                 _ => Failure());
@@ -176,19 +203,57 @@ public partial class ApiSpecification
     private static string RegistrationOf(MessageWording wording) =>
         wording.Role == RecordingRole.Published ? "Recording(...)" : "Appending(...)";
 
-    private static string? DifferenceOf(MessageWording wording, IReadOnlyList<object> published, object[] expected)
+    private static string? DifferenceOf(MessageWording wording, IReadOnlyList<object> published, object[] expected, bool inOrder)
     {
         if (published.Count != expected.Length)
             return $"expected {expected.Length} {wording.Item}{(expected.Length == 1 ? "" : "s")}, but the When step {wording.Verb} {published.Count}.";
 
-        for (var index = 0; index < expected.Length; index++)
+        if (inOrder)
         {
-            var difference = DifferenceOfOne(wording, published[index], expected[index], index);
-            if (difference is not null)
-                return difference;
+            for (var index = 0; index < expected.Length; index++)
+            {
+                var difference = DifferenceOfOne(wording, published[index], expected[index], index);
+                if (difference is not null)
+                    return difference;
+            }
+
+            return null;
+        }
+
+        var missing = FirstMissingInAnyOrder(wording, published, expected);
+        return missing is { } indexMissing
+            ? $"{wording.Item} {indexMissing + 1} ({expected[indexMissing].GetType().Name}) was not {wording.Verb}."
+            : null;
+    }
+
+    private static int? FirstMissingInAnyOrder(MessageWording wording, IReadOnlyList<object> published, object[] expected)
+    {
+        var used = new bool[published.Count];
+        for (var expectedIndex = 0; expectedIndex < expected.Length; expectedIndex++)
+        {
+            var matched = false;
+            for (var actualIndex = 0; actualIndex < published.Count; actualIndex++)
+                if (!used[actualIndex] && DifferenceOfOne(wording, published[actualIndex], expected[expectedIndex], expectedIndex) is null)
+                {
+                    used[actualIndex] = true;
+                    matched = true;
+                    break;
+                }
+
+            if (!matched)
+                return expectedIndex;
         }
 
         return null;
+    }
+
+    private static string? UnorderedSubsetMismatch(MessageWording wording, IReadOnlyList<object> published, object[] expected,
+        Outcome outcome)
+    {
+        var missing = FirstMissingInAnyOrder(wording, published, expected);
+        return missing is { } index
+            ? $"after {outcome.Deadline}, expected {wording.Item} {index + 1} ({expected[index].GetType().Name}) did not arrive.{Environment.NewLine}{Transcript("Expected", expected, outcome)}{Transcript($"{wording.Title} by the When step", published, outcome)}"
+            : null;
     }
 
     private static string? DifferenceOfOne(MessageWording wording, object published, object expected, int index)

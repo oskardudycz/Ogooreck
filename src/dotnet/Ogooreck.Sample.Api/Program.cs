@@ -80,7 +80,7 @@ var instance = Guid.NewGuid();
 var carts = new ConcurrentDictionary<string, Cart>();
 var orders = new ConcurrentDictionary<string, Order>();
 var prices = new Dictionary<string, decimal> { ["socks"] = 7.5m, ["shoes"] = 49.9m };
-var cartNotFound = new { title = "Cart not found" };
+var cartNotFound = Results.Problem(title: "Cart not found", statusCode: StatusCodes.Status404NotFound);
 
 meter.CreateObservableCounter("carts.open", () => carts.Values.Count(cart => cart.Status == CartStatus.Open));
 
@@ -136,10 +136,17 @@ app.MapPost("/carts", (HttpResponse response) =>
 app.MapGet("/cart", (HttpRequest request) =>
     request.Cookies.TryGetValue("cart", out var id) && carts.TryGetValue(id, out var cart)
         ? Results.Ok(cart)
-        : Results.NotFound(cartNotFound));
+        : cartNotFound);
 
 app.MapPost("/carts/{id}/products", (string id, AddProductRequest request) =>
 {
+    if (string.IsNullOrWhiteSpace(request.Product))
+        return Results.ValidationProblem(
+            new Dictionary<string, string[]> { ["product"] = ["Product is required"] },
+            detail: "Provide a product name.",
+            instance: $"/carts/{id}/products",
+            type: "https://example.com/problems/invalid-product");
+
     var cart = carts.GetOrAdd(id, Cart.Empty);
 
     if (cart.Status != CartStatus.Open)
@@ -161,7 +168,7 @@ app.MapPost("/carts/{id}/products/form", (string id, [FromForm] string product, 
 app.MapDelete("/carts/{id}/products/{product}", (string id, string product, HttpRequest request) =>
 {
     if (!carts.TryGetValue(id, out var cart))
-        return Results.NotFound(cartNotFound);
+        return cartNotFound;
     if (!MatchesVersion(request, cart))
         return Results.StatusCode(StatusCodes.Status412PreconditionFailed);
 
@@ -172,7 +179,7 @@ app.MapDelete("/carts/{id}/products/{product}", (string id, string product, Http
 app.MapGet("/carts/{id}", (string id, HttpResponse response) =>
 {
     if (!carts.TryGetValue(id, out var cart))
-        return Results.NotFound(cartNotFound);
+        return cartNotFound;
 
     response.Headers.ETag = ETagOf(cart);
     response.Headers["X-Version"] = cart.Version.ToString();
@@ -187,7 +194,7 @@ app.MapGet("/carts/{id}/page", (string id) =>
 app.MapPost("/carts/{id}/checkout", (string id, TimeProvider time, HttpRequest request, HttpResponse response) =>
 {
     if (!carts.TryGetValue(id, out var cart))
-        return Results.NotFound(cartNotFound);
+        return cartNotFound;
     if (!MatchesVersion(request, cart))
         return Results.StatusCode(StatusCodes.Status412PreconditionFailed);
     if (cart.Status != CartStatus.Open)

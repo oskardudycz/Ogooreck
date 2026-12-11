@@ -370,7 +370,8 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
                 .Then([ExpectResponse(NotFound)], TestContext.Current.CancellationToken));
 
         Assert.Contains("404", error.Message);
-        Assert.Contains("""{"title":"Cart not found"}""", error.Message);
+        Assert.Contains("Problem: Cart not found.", error.Message);
+        Assert.Contains("\"title\":\"Cart not found\"", error.Message);
         Assert.Equal(0, whenRuns);
     }
 
@@ -404,7 +405,8 @@ public class StepTests(ApiSpecification<Program> api): IClassFixture<ApiSpecific
                 .Then([ExpectResponse(NotFound)], TestContext.Current.CancellationToken));
 
         Assert.Contains($"Given step 1 request GET /carts/{cartId} failed with 404 NotFound", error.Message);
-        Assert.Contains("""Body: {"title":"Cart not found"}""", error.Message);
+        Assert.Contains("Problem: Cart not found. Body:", error.Message);
+        Assert.Contains("\"title\":\"Cart not found\"", error.Message);
     }
 
     [Fact]

@@ -21,7 +21,7 @@ internal sealed class StepCatchUp: IDisposable
     private long? deadlineStarted;
 
     public StepCatchUp(SpecificationSettings settings, RunApps apps, JsonSerializerOptions json, Func<ConsumerReport, bool> expected,
-        Func<string> where, CancellationToken ct)
+        Func<string> where, Diagnostics stepSpan, CancellationToken ct)
     {
         this.settings = settings;
         this.apps = apps;
@@ -33,7 +33,7 @@ internal sealed class StepCatchUp: IDisposable
         stopTimer = new CancellationTokenSource(Timeout.InfiniteTimeSpan, settings.Clock);
         stopWait = CancellationTokenSource.CreateLinkedTokenSource(ct, stopTimer.Token);
         progress = new CatchUpProgress(expected,
-            report => new AssertionException($"{where()}: {report.DescribeFailure(json)}", report.Error!));
+            report => new AssertionException($"{where()}: {report.DescribeFailure(json)}", report.Error!), stepSpan);
     }
 
     public bool StepFinished { get; private set; }
@@ -118,8 +118,9 @@ internal sealed class StepCatchUp: IDisposable
             throw new AssertionException($"{where()}: the catch-up around the step failed: {failure.Message}", failure);
     }
 
-    public async Task AfterStep(string where, ICatchUp[] stepCatchUps)
+    public async Task AfterStep(string where, ICatchUp[] stepCatchUps, Diagnostics catchUpSpan)
     {
+        progress.WaitUnder(catchUpSpan);
         ICatchUp[] catchUps = [.. apps.CatchUps, .. stepCatchUps];
         if (catchUps.Length == 0)
             return;

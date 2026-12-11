@@ -226,6 +226,43 @@ public class DiagnosticsTests(ApiSpecification<Program> api): IClassFixture<ApiS
             instruments.Order());
     }
 
+    [Fact]
+    public async Task ReportingCatchUpProgress_EmitsWaitStateSpansWhenStateChanges()
+    {
+        await using var app = api.With(spec => spec.CatchUp(new ReportingCatchUp()));
+
+        await app.Given()
+            .When(GetCart(cartId))
+            .Then([ExpectError(NotFound)], TestContext.Current.CancellationToken);
+
+        var run = RunOf($"When request GET /carts/{cartId}");
+        var catchUp = Named("catch-up", run);
+        var waitStates = spans.Stopped
+            .Where(span => span.ParentSpanId == catchUp.SpanId && span.DisplayName == "wait state")
+            .OrderBy(span => span.StartTimeUtc)
+            .Select(span => span.GetTagItem("ogooreck.wait.progress")?.ToString())
+            .ToArray();
+        Assert.Equal(
+        [
+            "first: 1 left.",
+            "first: 1 left. second: 2 left.",
+            "second: 2 left."
+        ], waitStates);
+    }
+
+    private sealed class ReportingCatchUp: ICatchUp
+    {
+        public Task CatchUp(CatchUpContext context)
+        {
+            context.NotCaughtUp("first", "1 left");
+            context.NotCaughtUp("first", "1 left");
+            context.NotCaughtUp("second", "2 left");
+            context.CaughtUp("first");
+            context.CaughtUp("second");
+            return Task.CompletedTask;
+        }
+    }
+
     public void Dispose() => spans.Dispose();
 
     private Activity RunOf(string whenStep)

@@ -7,6 +7,7 @@ namespace Ogooreck.API;
 internal sealed class Diagnostics: IDisposable
 {
     public const string TestCaseName = "test.case.name";
+    public const string WaitProgress = "ogooreck.wait.progress";
 
     private static readonly ActivitySource Source = new("Ogooreck");
     private static readonly Meter Meter = new("Ogooreck");
@@ -88,6 +89,18 @@ internal sealed class Diagnostics: IDisposable
     {
         activity.DisplayName = name;
         return this;
+    }
+
+    public void WaitState(string progress)
+    {
+        var previous = Activity.Current;
+        Activity.Current = null;
+        using (var state = Source.StartActivity("wait state", ActivityKind.Internal, activity.Context)!)
+        {
+            state.SetTag(TestCaseName, activity.GetTagItem(TestCaseName));
+            state.SetTag(WaitProgress, progress);
+        }
+        Activity.Current = previous;
     }
 
     public async Task Within(Func<Task> run)

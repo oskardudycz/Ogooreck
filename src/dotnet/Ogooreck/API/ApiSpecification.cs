@@ -530,7 +530,7 @@ public partial class ApiSpecification
 
             if (response.StatusCode != status)
                 throw new AssertionException(
-                    $"{outcome.When}: status: expected <{Describe(status)}>, but found <{Describe(response.StatusCode)}>. Body: {await response.Content.ReadAsStringAsync()}");
+                    $"{outcome.When}: status: expected <{Describe(status)}>, but found <{Describe(response.StatusCode)}>. {await ProblemDetailsSupport.DescribeBody(response)}");
 
             foreach (var expectation in expectations(outcome.Context))
                 await expectation.Verify(response, outcome);
@@ -550,8 +550,22 @@ public partial class ApiSpecification
     /// ExpectError(Conflict, new { title = "Cart is closed" })
     /// </code>
     /// </example>
+    [Obsolete("Pass a ProblemDetails (or ValidationProblemDetails) instance to ExpectError(HttpStatusCode, ProblemDetails), or use ExpectResponse(status, Body(...)) for non-ProblemDetails error bodies.")]
     public static Expectation ExpectError(HttpStatusCode status, object problemDetails) =>
         ExpectResponse(status, Body(problemDetails));
+
+    /// <summary>
+    /// Checks that the When step returned an RFC 9457 Problem Details response (<c>application/problem+json</c>) with <paramref name="status"/>,
+    /// verifying every non-null field on <paramref name="problemDetails"/> (including <c>Errors</c> on <c>ValidationProblemDetails</c> / <c>HttpValidationProblemDetails</c> and <c>Extensions</c>).
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// ExpectError(BadRequest, new HttpValidationProblemDetails(
+    ///     new Dictionary&lt;string, string[]&gt; { ["product"] = ["Product is required"] }))
+    /// </code>
+    /// </example>
+    public static Expectation ExpectError(HttpStatusCode status, Microsoft.AspNetCore.Mvc.ProblemDetails problemDetails) =>
+        ExpectResponse(status, new ResponseExpectation((response, outcome) => ProblemDetailsSupport.Verify(response, outcome, problemDetails)));
 
     /// <summary>
     /// Matches the response JSON partially: every field of <paramref name="expected"/>, serialized with the specification's JSON options, must match.
