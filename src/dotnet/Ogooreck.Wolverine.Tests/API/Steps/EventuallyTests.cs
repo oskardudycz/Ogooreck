@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Time.Testing;
 using Ogooreck.API;
 using Ogooreck.Assertions;
@@ -130,7 +131,7 @@ public class EventuallyTests(AppApi api)
                 holds++;
                 return client.PostAsync($"/orders/{orderId}/holds", null, TestContext.Current.CancellationToken);
             })))
-            .Then([ExpectError(Conflict, new { title = "Hold limit reached" })], TestContext.Current.CancellationToken);
+            .Then([ExpectError(Conflict, new ProblemDetails { Title = "Hold limit reached" })], TestContext.Current.CancellationToken);
 
         Assert.Equal(3, holds);
     }

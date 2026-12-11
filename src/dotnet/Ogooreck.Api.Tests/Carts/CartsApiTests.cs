@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Ogooreck.API;
 using Xunit;
 using static System.Net.HttpStatusCode;
@@ -91,7 +92,10 @@ public class CartsApiTests(ApiSpecification<Program> api)
     public Task ViewingACartThatDoesNotExist_IsNotFound() =>
         api.Given()
             .When(GetCart(cartId))
-            .Then([ExpectError(NotFound, new { title = "Cart not found" })], ct);
+            .Then([
+                ExpectError(NotFound,
+                    new ProblemDetails { Title = "Cart not found" })
+            ], ct);
 
     #endregion
 

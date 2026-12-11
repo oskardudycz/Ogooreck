@@ -2,7 +2,8 @@ using Ogooreck.Assertions;
 
 namespace Ogooreck.API;
 
-internal sealed class CatchUpProgress(Func<ConsumerReport, bool> expected, Func<ConsumerReport, AssertionException> fail)
+internal sealed class CatchUpProgress(Func<ConsumerReport, bool> expected, Func<ConsumerReport, AssertionException> fail,
+    Diagnostics waitSpan)
 {
     private readonly Lock gate = new();
     private readonly List<string> firstReported = [];
@@ -11,6 +12,8 @@ internal sealed class CatchUpProgress(Func<ConsumerReport, bool> expected, Func<
     private readonly List<ConsumerReport> skips = [];
     private readonly List<AssertionException> raised = [];
     private readonly TaskCompletionSource unexpected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Diagnostics waitSpan = waitSpan;
+    private string lastEmitted = "";
 
     public Task Unexpected => unexpected.Task;
 
@@ -32,20 +35,41 @@ internal sealed class CatchUpProgress(Func<ConsumerReport, bool> expected, Func<
         }
     }
 
+    public void WaitUnder(Diagnostics span)
+    {
+        lock (gate)
+        {
+            waitSpan = span;
+            lastEmitted = "";
+        }
+    }
+
     public void NotCaughtUp(CatchUpContext reporter, string consumer, string progress)
     {
+        (Diagnostics Span, string State)? emit = null;
         lock (gate)
         {
             if (!firstReported.Contains(consumer))
                 firstReported.Add(consumer);
             behind[consumer] = (reporter, progress);
+            emit = NextWaitState();
         }
+
+        if (emit is { } state)
+            state.Span.WaitState(state.State);
     }
 
     public void CaughtUp(string consumer)
     {
+        (Diagnostics Span, string State)? emit = null;
         lock (gate)
+        {
             behind.Remove(consumer);
+            emit = NextWaitState();
+        }
+
+        if (emit is { } state)
+            state.Span.WaitState(state.State);
     }
 
     public void Skipped(ConsumerReport report)
@@ -93,6 +117,18 @@ internal sealed class CatchUpProgress(Func<ConsumerReport, bool> expected, Func<
     public string Describe()
     {
         lock (gate)
-            return string.Concat(firstReported.Where(behind.ContainsKey).Select(consumer => $" {consumer}: {behind[consumer].Progress}."));
+            return DescribeLocked();
+    }
+
+    private string DescribeLocked() =>
+        string.Concat(firstReported.Where(behind.ContainsKey).Select(consumer => $" {consumer}: {behind[consumer].Progress}."));
+
+    private (Diagnostics Span, string State)? NextWaitState()
+    {
+        var current = DescribeLocked();
+        if (current.Length == 0 || current == lastEmitted)
+            return null;
+        lastEmitted = current;
+        return (waitSpan, current.TrimStart());
     }
 }

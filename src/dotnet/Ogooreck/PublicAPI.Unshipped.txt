@@ -37,5 +37,11 @@ Ogooreck.API.ChangeSignal.ChangeSignal() -> void
 Ogooreck.API.ChangeSignal.Fail(System.Exception! error) -> void
 Ogooreck.API.ChangeSignal.Next.get -> System.Threading.Tasks.Task!
 Ogooreck.API.ChangeSignal.Notify() -> void
+Ogooreck.API.QuietCatchUp<T>
+Ogooreck.API.QuietCatchUp<T>.CatchUp(Ogooreck.API.CatchUpContext! context) -> System.Threading.Tasks.Task!
+Ogooreck.API.QuietCatchUp<T>.QuietCatchUp(Ogooreck.API.Recorded<T>! recorded, System.Func<System.TimeProvider!>! clock, System.TimeSpan quietFor, System.Func<Ogooreck.API.CatchUpContext!, System.Threading.Tasks.Task<bool>!>? isQuiet = null) -> void
+static Ogooreck.API.ApiSpecification.ExpectError(System.Net.HttpStatusCode status, Microsoft.AspNetCore.Mvc.ProblemDetails! problemDetails) -> Ogooreck.API.Expectation!
 static Ogooreck.API.ApiSpecification.ExpectGauge(string! name, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! tags, double value) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectPublishedInAnyOrder(params object![]! expected) -> Ogooreck.API.Expectation!
+static Ogooreck.API.ApiSpecification.ExpectPublishedInAnyOrderIn<T>(Ogooreck.API.Recorded<T>! recorded, params object![]! expected) -> Ogooreck.API.Expectation!
 static Ogooreck.API.ApiSpecification.WithoutCatchUp(Ogooreck.API.TestStep! step) -> Ogooreck.API.TestStep!

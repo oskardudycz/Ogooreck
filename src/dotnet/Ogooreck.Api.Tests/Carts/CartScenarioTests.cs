@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Ogooreck.API;
 using Xunit;
 using static System.Net.HttpStatusCode;
@@ -48,7 +49,7 @@ public class CartScenarioTests: IClassFixture<ApiSpecification<Program>>
         api.Given(checkedOutCart)
             .When(CheckOut(cartId))
             .Then([ExpectError(Conflict,
-                new { title = "Cart already closed" })], ct);
+                new ProblemDetails { Title = "Cart already closed" })], ct);
 }
 
 #endregion

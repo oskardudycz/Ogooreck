@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
 using Ogooreck.API;
 using Ogooreck.Assertions;
 using Xunit;
@@ -250,7 +251,7 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
     public Task ExpectingSomeOfTheProblemDetails_Passes() =>
         api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
             .When(AddProduct(cartId, "shoes"))
-            .Then([ExpectError(Conflict, new { title = "Cart already closed" })], TestContext.Current.CancellationToken);
+            .Then([ExpectError(Conflict, new ProblemDetails { Title = "Cart already closed" })], TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task ExpectingAnotherErrorStatus_FailsShowingBoth()
@@ -270,9 +271,9 @@ public class ResponseExpectationTests(ApiSpecification<Program> api): IClassFixt
         var error = await Assert.ThrowsAsync<AssertionException>(() =>
             api.Given(AddProduct(cartId, "socks"), CheckOut(cartId))
                 .When(AddProduct(cartId, "shoes"))
-                .Then([ExpectError(Conflict, new { title = "other" })], TestContext.Current.CancellationToken));
+                .Then([ExpectError(Conflict, new ProblemDetails { Title = "other" })], TestContext.Current.CancellationToken));
 
-        Assert.Contains("$[title]: expected <other>, but found <Cart already closed>", error.Message);
+        Assert.Contains("title: expected <other>, but found <Cart already closed>", error.Message);
     }
 
     [Fact]

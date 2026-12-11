@@ -97,7 +97,7 @@ public sealed class WhenApiSpecificationBuilder
 
                 if (response is not null && !step.MayFail && (int)response.StatusCode >= 400)
                     throw new AssertionException(
-                        $"{where} failed with {ApiSpecification.Describe(response.StatusCode)}, but a Given request must succeed; wrap it in Attempt(...) if it may fail. Body: {await response.Content.ReadAsStringAsync(ct)}");
+                        $"{where} failed with {ApiSpecification.Describe(response.StatusCode)}, but a Given request must succeed; wrap it in Attempt(...) if it may fail. {await ProblemDetailsSupport.DescribeBody(response, ct)}");
                 scenario.Add($"  {index + 1}. {where[(phase.Length + 1)..]}");
             }
         }
@@ -208,7 +208,8 @@ public sealed class WhenApiSpecificationBuilder
         HttpResponseMessage? response = null;
         var recorded = new RecordedStep(phase, apps.Recordings, telemetry, settings.Clock);
         string Where() => WhereOf(phase, step, sending?.LastRequest ?? lastRequest);
-        using var catchUp = new StepCatchUp(settings, apps, settings.Json ?? started.Json, expectedFailure, Where, ct);
+        using var span = Diagnostics.Start(phase, null, parent, phaseTag);
+        using var catchUp = new StepCatchUp(settings, apps, settings.Json ?? started.Json, expectedFailure, Where, span, ct);
 
         async Task<HttpResponseMessage?> Send(CancellationToken token)
         {
@@ -257,7 +258,7 @@ public sealed class WhenApiSpecificationBuilder
                 token.ThrowIfCancellationRequested();
                 if (settings.Clock.GetElapsedTime(firstAttempt) >= settings.Deadline)
                     throw new AssertionException(
-                        $"{Where()}: the response expectations still failed when the deadline of {settings.Deadline} passed, after {attempt} attempts. Last response: {ApiSpecification.Describe(sent.StatusCode)}. Body: {await sent.Content.ReadAsStringAsync(token)}. The last failure: {failure.Message}",
+                        $"{Where()}: the response expectations still failed when the deadline of {settings.Deadline} passed, after {attempt} attempts. Last response: {ApiSpecification.Describe(sent.StatusCode)}. {await ProblemDetailsSupport.DescribeBody(sent, token)}. The last failure: {failure.Message}",
                         failure);
                 await Task.Delay(Waiting.PollInterval, settings.Clock, token);
             }
@@ -268,7 +269,6 @@ public sealed class WhenApiSpecificationBuilder
 
         try
         {
-            using var span = Diagnostics.Start(phase, null, parent, phaseTag);
             using (Diagnostics.Measure(Diagnostics.Steps, phaseTag))
                 try
                 {
@@ -290,7 +290,7 @@ public sealed class WhenApiSpecificationBuilder
                 using (var catchingUp = Diagnostics.Start("catch-up", Diagnostics.CatchUps, span, phaseTag))
                     try
                     {
-                        await catchingUp.Within(() => catchUp.AfterStep(Where(), [.. stepCatchUps(Where)]));
+                        await catchingUp.Within(() => catchUp.AfterStep(Where(), [.. stepCatchUps(Where)], catchingUp));
                         if (catchUp.Skipped is { Length: > 0 } skipped)
                             catchingUp.Tag("ogooreck.catch_up.skipped", skipped);
                     }
