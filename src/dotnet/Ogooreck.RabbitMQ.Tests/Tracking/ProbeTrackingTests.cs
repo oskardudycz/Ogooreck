@@ -16,7 +16,7 @@ public class ProbeTrackingTests(RabbitMQBroker broker)
         await using var connection = await new ConnectionFactory { Uri = new Uri(broker.ConnectionString) }.CreateConnectionAsync(ct);
         await using var inner = await connection.CreateChannelAsync(cancellationToken: ct);
         var channel = new ChannelState(inner);
-        var host = new HostState(new Recorded<RabbitMQMessage>(), attempts: 3, new MessageHeaders());
+        var host = new HostState(new Recorded<RabbitMQMessage>(), new CallOrder(), attempts: 3, new MessageHeaders());
         host.ProbeArrived("second", new ProbeArrival(channel, 2));
         var changed = host.Changed;
 
@@ -32,7 +32,7 @@ public class ProbeTrackingTests(RabbitMQBroker broker)
         await using var connection = await new ConnectionFactory { Uri = new Uri(broker.ConnectionString) }.CreateConnectionAsync(ct);
         await using var inner = await connection.CreateChannelAsync(cancellationToken: ct);
         var channel = new ChannelState(inner);
-        var host = new HostState(new Recorded<RabbitMQMessage>(), attempts: 1, new MessageHeaders());
+        var host = new HostState(new Recorded<RabbitMQMessage>(), new CallOrder(), attempts: 1, new MessageHeaders());
         var body = "{}"u8.ToArray();
         var delivery = new Delivery(Queue, MessageKey.Of(Queue, body), new RabbitMQMessage("", Queue, new BasicProperties(), body));
         host.HandlerStarted(delivery, redelivered: false);
