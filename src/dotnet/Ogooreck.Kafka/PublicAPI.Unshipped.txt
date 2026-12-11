@@ -1,2 +1,4 @@
 #nullable enable
+Ogooreck.Kafka.KafkaConsumingPlugin.QuietFor(System.TimeSpan period) -> Ogooreck.Kafka.KafkaConsumingPlugin!
+Ogooreck.Kafka.KafkaConsumingPlugin.WaitingForGroups(params string![]! consumerGroups) -> Ogooreck.Kafka.KafkaConsumingPlugin!
 Ogooreck.Kafka.KafkaPlugin<TKey, TValue>.NotWaitingAtStartFor(params string![]! topics) -> Ogooreck.Kafka.KafkaPlugin<TKey, TValue>!

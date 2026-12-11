@@ -13,6 +13,8 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
     private readonly ConcurrentQueue<ActivityEvent> happened = new();
     private Task? started;
     private Task consuming = Task.CompletedTask;
+    private string? servers;
+    private IAdminClient? admin;
 
     public Recorded<KafkaMessage<string, string>> Published { get; } = new();
 
@@ -33,15 +35,57 @@ internal sealed class KafkaConsumption(Func<Task<string>> bootstrapServers, stri
         }
     }
 
+    public async Task<bool> IsQuiet(string[] groups, CatchUpContext context, TimeSpan requestTimeout)
+    {
+        var client = AdminClient();
+        var described = await KafkaGroups.Describe(client, groups, requestTimeout).WaitAsync(context.Token);
+        var assigned = described.ToDictionary(
+            group => group.GroupId,
+            group => group.Members.SelectMany(member => member.Assignment.TopicPartitions).Distinct().ToArray());
+        var allPartitions = assigned.Values.SelectMany(partitions => partitions).Distinct().ToArray();
+        var committed = allPartitions.Length == 0
+            ? new Dictionary<string, Dictionary<TopicPartition, Offset>>()
+            : await KafkaGroups.CommittedOffsets(client,
+                [.. assigned.Where(entry => entry.Value.Length > 0).Select(entry => new ConsumerGroupTopicPartitions(entry.Key, [.. entry.Value]))],
+                requestTimeout).WaitAsync(context.Token);
+        var ends = allPartitions.Length == 0
+            ? new Dictionary<TopicPartition, long>()
+            : await KafkaGroups.EndOffsets(client, allPartitions, requestTimeout).WaitAsync(context.Token);
+
+        var quiet = true;
+        foreach (var group in groups)
+        {
+            var partitions = assigned[group];
+            var report = KafkaGroups.LagReport(partitions, committed.GetValueOrDefault(group, []), ends);
+            var consumerName = $"Kafka consumer group {group}";
+            if (report is null)
+                context.CaughtUp(consumerName);
+            else
+            {
+                quiet = false;
+                context.NotCaughtUp(consumerName, report);
+            }
+        }
+
+        return quiet;
+    }
+
     public async ValueTask DisposeAsync()
     {
         await stopping.CancelAsync();
         await consuming;
+        admin?.Dispose();
+    }
+
+    private IAdminClient AdminClient()
+    {
+        lock (gate)
+            return admin ??= new AdminClientBuilder(new AdminClientConfig { BootstrapServers = servers! }).Build();
     }
 
     private async Task StartConsumer(TimeSpan requestTimeout)
     {
-        var servers = await bootstrapServers();
+        servers = await bootstrapServers();
         var assigned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
         {
