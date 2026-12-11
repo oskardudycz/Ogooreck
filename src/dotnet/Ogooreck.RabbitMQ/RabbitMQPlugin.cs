@@ -62,6 +62,31 @@ public sealed partial class RabbitMQPlugin: IDerivedPlugin
     /// </example>
     public static RabbitMQPlugin Decorating() => new(new Recorded<RabbitMQMessage>(), new PluginSettings(), null);
 
+    /// <summary>
+    /// Creates a plugin that connects to RabbitMQ on its own, binds a temporary exclusive queue to <paramref name="exchanges"/>
+    /// and records every message routed to them, for apps that run out of process. Dispose the returned plugin when the tests are done.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// await using var rabbit = RabbitMQPlugin.Consuming(connectionString, "shop").MessageTypes(typeof(OrderPlaced));
+    /// </code>
+    /// </example>
+    public static RabbitMQConsumingPlugin Consuming(string connectionString, params string[] exchanges) =>
+        Consuming(() => Task.FromResult(connectionString), exchanges);
+
+    /// <summary>
+    /// Creates a plugin that resolves the connection string when the first step starts, binds a temporary exclusive queue to <paramref name="exchanges"/>
+    /// and records every message routed to them, for apps that run out of process such as Aspire. Dispose the returned plugin when the tests are done.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// await using var rabbit = RabbitMQPlugin.Consuming(async () =&gt; await app.GetConnectionStringAsync("rabbitmq"), "shop")
+    ///     .MessageTypes(typeof(OrderPlaced));
+    /// </code>
+    /// </example>
+    public static RabbitMQConsumingPlugin Consuming(Func<Task<string>> connectionString, params string[] exchanges) =>
+        new(new RabbitMQConsumption(connectionString, exchanges));
+
     /// <summary>Returns a plugin that shares <see cref="Published"/> and finds the message types by the type header's <c>FullName</c>, then <c>Name</c>.</summary>
     /// <example>
     /// <code>
