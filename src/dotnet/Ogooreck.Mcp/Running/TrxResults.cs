@@ -22,14 +22,19 @@ public static class TrxResults
 
     private static IEnumerable<TrxResult> ResultsOf(XDocument trx)
     {
-        var methods = trx.Descendants(Trx + "TestMethod").ToDictionary(
-            method => (string)method.Parent!.Attribute("id")!);
+        var methods = trx.Descendants(Trx + "TestMethod")
+            .Where(IsTestMethod)
+            .ToDictionary(method => (string)method.Parent!.Attribute("id")!);
 
         return trx.Descendants(Trx + "UnitTestResult")
+            .Where(result => methods.ContainsKey((string)result.Attribute("testId")!))
             .GroupBy(result => ((string)result.Attribute("testId")!, (string?)result.Attribute("testName")))
             .Select(results => results.MinBy(StartTimeOf)!)
             .Select(result => ParseResult(result, methods[(string)result.Attribute("testId")!]));
     }
+
+    private static bool IsTestMethod(XElement method) =>
+        (string)method.Attribute("className")! != (string)method.Parent!.Attribute("id")!;
 
     private static TrxResult ParseResult(XElement result, XElement method) =>
         new(

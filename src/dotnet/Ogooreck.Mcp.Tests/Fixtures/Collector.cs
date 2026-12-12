@@ -44,7 +44,7 @@ internal static class Collector
     {
         var ct = TestContext.Current.CancellationToken;
         await using var collector = new ContainerBuilder(Image)
-            .WithResourceMapping(Encoding.UTF8.GetBytes(Config), "/etc/otelcol-contrib/config.yaml")
+            .WithResourceMapping(Encoding.UTF8.GetBytes(Config), FilePath.Of("/etc/otelcol-contrib/config.yaml"))
             .WithCreateParameterModifier(container => container.User = "0")
             .WithPortBinding(OtlpHttp, true)
             .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Everything is ready"))

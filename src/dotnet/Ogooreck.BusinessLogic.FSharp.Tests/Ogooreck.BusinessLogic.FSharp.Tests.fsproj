@@ -19,8 +19,8 @@
         <PackageReference Include="FsCheck" Version="3.6.0" />
         <PackageReference Include="FsCheck.Xunit.v3" Version="3.6.0" />
         <PackageReference Include="FSharp.UMX" Version="1.1.0" />
-        <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.2" />
-        <PackageReference Update="FSharp.Core" Version="11.0.100" />
+        <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+        <PackageReference Update="FSharp.Core" Version="11.0.102" />
     </ItemGroup>
 
     <ItemGroup>

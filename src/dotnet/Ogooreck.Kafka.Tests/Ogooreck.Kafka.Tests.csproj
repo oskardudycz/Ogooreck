@@ -9,8 +9,8 @@
 
     <ItemGroup>
         <PackageReference Include="Confluent.Kafka" Version="2.16.0" />
-        <PackageReference Include="Testcontainers.Kafka" Version="4.16.0" />
-        <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.2" />
+        <PackageReference Include="Testcontainers.Kafka" Version="4.17.0" />
+        <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
     </ItemGroup>
 
     <ItemGroup>
