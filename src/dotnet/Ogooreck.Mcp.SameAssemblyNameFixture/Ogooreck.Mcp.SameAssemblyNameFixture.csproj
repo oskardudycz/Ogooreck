@@ -13,8 +13,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="TUnit" Version="1.81.10" />
-        <PackageReference Include="coverlet.MTP" Version="10.1.0" />
+        <PackageReference Include="TUnit" Version="1.91.1" />
+        <PackageReference Include="coverlet.MTP" Version="10.1.1" />
     </ItemGroup>
 
     <ItemGroup>
